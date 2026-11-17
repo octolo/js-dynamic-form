@@ -1,0 +1,24 @@
+{
+  "name": "@js-dynamic-form/web-component",
+  "version": "0.1.0",
+  "description": "Web Component wrapper for js-dynamic-form.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./browser.js": "./browser/js-dynamic-form-element.js"
+  },
+  "files": [
+    "dist",
+    "browser"
+  ],
+  "dependencies": {
+    "js-dynamic-form": "^0.1.0"
+  },
+  "license": "MIT",
+  "sideEffects": true
+}

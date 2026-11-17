@@ -1,0 +1,45 @@
+# @js-dynamic-form/web-component
+
+Élément HTML pour `js-dynamic-form`. Le rendu, la validation et la lecture des
+valeurs restent ceux du cœur. L’élément n’utilise pas de Shadow DOM : le CSS
+du cœur s’applique tel quel, et il faut le charger explicitement.
+
+```bash
+npm install js-dynamic-form @js-dynamic-form/web-component
+```
+
+```html
+<link rel="stylesheet" href="node_modules/js-dynamic-form/base.css">
+<link rel="stylesheet" href="node_modules/js-dynamic-form/themes/default.css">
+<js-dynamic-form></js-dynamic-form>
+<script type="module">
+  import "@js-dynamic-form/web-component";
+
+  const form = document.querySelector("js-dynamic-form");
+  form.config = {
+    fields: [
+      { type: "field", inputType: "text", name: "name", label: "Nom", required: true }
+    ]
+  };
+  form.addEventListener("formchange", (event) => console.log(event.detail));
+  form.addEventListener("formsubmit", (event) => {
+    if (form.validate()) console.log(event.detail);
+  });
+</script>
+```
+
+`options.colorScheme` accepte `auto`, `light` ou `dark`. `auto` suit le système.
+Les autres options restent des propriétés JavaScript : l’élément n’expose pas
+d’attribut `color-scheme`.
+
+`config` vaut `undefined` tant qu’aucune configuration n’a été affectée. Chaque
+lecture renvoie cette même référence, sans créer d’objet. Affecter une nouvelle
+référence remplace le formulaire. Affecter `{ fields: [] }` affiche un
+formulaire vide. `values` relit les valeurs. `setErrors` et `clearErrors`
+délèguent au cœur. Rien n’est affiché tant que `config` est `undefined`.
+Retirer l’élément détruit le formulaire rendu. La configuration affectée est
+conservée et le formulaire est recréé si l’élément revient dans le document.
+
+Une page `file://` peut charger `js-dynamic-form/browser.js`, puis
+`@js-dynamic-form/web-component/browser.js`. L’exemple du dépôt est
+`examples/web-component/index.html`.

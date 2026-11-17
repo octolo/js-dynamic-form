@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Services iconiques — js-dynamic-form</title>
+  <link rel="stylesheet" href="../../packages/core/src/base.css">
+  <link rel="stylesheet" href="../../packages/core/src/themes/default.css">
+  <!-- Ces bibliothèques sont chargées par l’application de démonstration, pas par js-dynamic-form. -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+  <style>
+    body {
+      margin: 0;
+      background: #f6f7f9;
+      color: #202124;
+      font: 1rem/1.5 system-ui, sans-serif;
+    }
+
+    main {
+      width: min(72rem, calc(100% - 2rem));
+      margin: 2rem auto;
+    }
+
+    .demo-intro,
+    .demo-result,
+    #app {
+      margin-top: 1rem;
+      padding: 1.25rem;
+      border: 1px solid #d8dce3;
+      border-radius: 0.75rem;
+      background: #fff;
+    }
+
+    .demo-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 1.25rem;
+      padding: 0;
+      list-style: none;
+    }
+
+    .demo-legend code {
+      font-weight: 700;
+    }
+
+    .demo-result pre {
+      margin-bottom: 0;
+      white-space: pre-wrap;
+    }
+
+    .material-symbols-outlined {
+      font-variation-settings: "FILL" 1, "wght" 500, "GRAD" 0, "opsz" 24;
+    }
+
+    @media (max-width: 48rem) {
+      .jdf-form .jdf-row-fields {
+        flex-direction: column;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <p><a href="./index.html">← Exemple Vanilla principal</a></p>
+    <h1>Services iconiques</h1>
+    <section class="demo-intro">
+      <p>
+        Un champ peut recevoir autant de services que nécessaire. Chaque
+        service n’ajoute qu’une icône, à gauche ou à droite. Ici, trois
+        exemples : adresse préférée, démarchage et vérification.
+      </p>
+      <ul class="demo-legend">
+        <li><code>Unicode natif</code> : aucun CSS d’icônes</li>
+        <li><code>Material Symbols</code> : classe et nom du glyphe</li>
+        <li><code>Font Awesome</code> : classes CSS uniquement</li>
+      </ul>
+      <p>
+        Material Symbols et Font Awesome sont chargés par cette page. La
+        librairie de formulaire reçoit seulement des classes CSS et du texte.
+      </p>
+    </section>
+
+    <div id="app"></div>
+
+    <section class="demo-result">
+      <strong>Valeur retournée par readForm()</strong>
+      <pre id="out"></pre>
+    </section>
+  </main>
+
+  <script src="../../packages/core/browser/js-dynamic-form.js"></script>
+  <script>
+    const preferenceEmail = (name, label, services, repeatable) => {
+      const configuredServices = services.map((service) => {
+        if (repeatable || !service.exclusive) return service;
+        const { exclusive, required, ...configured } = service;
+        return configured;
+      });
+      return {
+        type: "field",
+        inputType: "email",
+        name,
+        label,
+        placeholder: "nom@exemple.fr",
+        required: true,
+        valueKey: "email",
+        help: repeatable
+          ? "Ajoutez d’autres adresses. La première reste alignée sur le champ simple."
+          : "Une seule adresse, avec les services à côté.",
+        ...(repeatable ? {
+          repeatable: true,
+          minItems: 1,
+          maxItems: 5,
+          addLabel: "Ajouter une adresse",
+          removeLabel: "Supprimer cette adresse"
+        } : {}),
+        services: configuredServices
+      };
+    };
+
+    const preferenceRow = (name, label, services) => ({
+      type: "row",
+      label,
+      fields: [
+        preferenceEmail(`${name}Single`, "Simple", services, false),
+        preferenceEmail(`${name}Repeatable`, "Répétable", services, true)
+      ]
+    });
+
+    const form = JSDynamicForm.renderForm(document.querySelector("#app"), {
+      name: "Services iconiques",
+      fields: [
+        preferenceRow("native", "Unicode natif", [
+          {
+            type: "checkbox",
+            name: "preferred",
+            title: "Adresse préférée",
+            help: "Choisit cette adresse comme adresse principale. Une seule peut l’être.",
+            position: "left",
+            exclusive: true,
+            required: true,
+            stateIcons: { true: { text: "★" }, false: { text: "☆" } }
+          },
+          {
+            type: "checkbox",
+            name: "marketing",
+            title: "Démarchage marketing autorisé",
+            help: "Autorise l’envoi de messages commerciaux à cette adresse.",
+            stateIcons: { true: { text: "📣" }, false: { text: "🚫" } }
+          },
+          {
+            type: "checkbox",
+            name: "verified",
+            title: "Adresse vérifiée",
+            help: "Indique que cette adresse a été confirmée.",
+            stateIcons: { true: { text: "✓" }, false: { text: "○" } }
+          }
+        ]),
+        preferenceRow("material", "Material Symbols", [
+          {
+            type: "checkbox",
+            name: "preferred",
+            title: "Adresse préférée",
+            help: "Choisit cette adresse comme adresse principale. Une seule peut l’être.",
+            position: "left",
+            exclusive: true,
+            required: true,
+            stateIcons: {
+              true: { class: "material-symbols-outlined", text: "star" },
+              false: { class: "material-symbols-outlined", text: "star_outline" }
+            }
+          },
+          {
+            type: "checkbox",
+            name: "marketing",
+            title: "Démarchage marketing autorisé",
+            help: "Autorise l’envoi de messages commerciaux à cette adresse.",
+            stateIcons: {
+              true: { class: "material-symbols-outlined", text: "campaign" },
+              false: { class: "material-symbols-outlined", text: "notifications_off" }
+            }
+          },
+          {
+            type: "checkbox",
+            name: "verified",
+            title: "Adresse vérifiée",
+            help: "Indique que cette adresse a été confirmée.",
+            stateIcons: {
+              true: { class: "material-symbols-outlined", text: "verified" },
+              false: { class: "material-symbols-outlined", text: "radio_button_unchecked" }
+            }
+          }
+        ]),
+        preferenceRow("fontAwesome", "Font Awesome", [
+          {
+            type: "checkbox",
+            name: "preferred",
+            title: "Adresse préférée",
+            help: "Choisit cette adresse comme adresse principale. Une seule peut l’être.",
+            position: "left",
+            exclusive: true,
+            required: true,
+            stateIcons: {
+              true: { class: "fa-solid fa-star" },
+              false: { class: "fa-regular fa-star" }
+            }
+          },
+          {
+            type: "checkbox",
+            name: "marketing",
+            title: "Démarchage marketing autorisé",
+            help: "Autorise l’envoi de messages commerciaux à cette adresse.",
+            stateIcons: {
+              true: { class: "fa-solid fa-bullhorn" },
+              false: { class: "fa-solid fa-ban" }
+            }
+          },
+          {
+            type: "checkbox",
+            name: "verified",
+            title: "Adresse vérifiée",
+            help: "Indique que cette adresse a été confirmée.",
+            stateIcons: {
+              true: { class: "fa-solid fa-circle-check" },
+              false: { class: "fa-regular fa-circle" }
+            }
+          }
+        ])
+      ]
+    });
+
+    const output = document.querySelector("#out");
+    const showValue = () => {
+      output.textContent = JSON.stringify(JSDynamicForm.readForm(form), null, 2);
+    };
+
+    form.addEventListener("input", showValue);
+    form.addEventListener("change", showValue);
+    showValue();
+  </script>
+</body>
+</html>

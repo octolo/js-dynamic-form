@@ -1,0 +1,56 @@
+/* Absolute colors switch with the mode. Themes keep their own mix formulas. */
+
+.jdf-form {
+  color-scheme: light dark;
+  --jdf-on-accent: #ffffff;
+  --jdf-tooltip-text: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  .jdf-form:not([data-jdf-color-scheme="light"]) {
+    background-color: #1a1916;
+    --jdf-theme-color: #403d39;
+    --jdf-theme-contrast: #f7f4ef;
+    --jdf-content-color: #f3efe8;
+    --jdf-success: #56d364;
+    --jdf-danger: #ff7b72;
+    --jdf-warning: #e3b341;
+    --jdf-info: #79c0ff;
+    --jdf-danger-text: #ffb4b0;
+    --jdf-danger-border: #ff7b72;
+    --jdf-on-accent: #111111;
+    --jdf-tooltip-text: #111111;
+  }
+}
+
+.jdf-form[data-jdf-color-scheme="light"] {
+  color-scheme: light;
+  background-color: transparent;
+  --jdf-theme-color: #ffffff;
+  --jdf-theme-contrast: black;
+  --jdf-content-color: #000000;
+  --jdf-success: #1a7f37;
+  --jdf-danger: #cf222e;
+  --jdf-warning: #9a6700;
+  --jdf-info: #0969da;
+  --jdf-danger-text: #7a1f1f;
+  --jdf-danger-border: #a33b3b;
+  --jdf-on-accent: #ffffff;
+  --jdf-tooltip-text: #ffffff;
+}
+
+.jdf-form[data-jdf-color-scheme="dark"] {
+  color-scheme: dark;
+  background-color: #1a1916;
+  --jdf-theme-color: #403d39;
+  --jdf-theme-contrast: #f7f4ef;
+  --jdf-content-color: #f3efe8;
+  --jdf-success: #56d364;
+  --jdf-danger: #ff7b72;
+  --jdf-warning: #e3b341;
+  --jdf-info: #79c0ff;
+  --jdf-danger-text: #ffb4b0;
+  --jdf-danger-border: #ff7b72;
+  --jdf-on-accent: #111111;
+  --jdf-tooltip-text: #111111;
+}

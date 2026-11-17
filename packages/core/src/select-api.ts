@@ -1,0 +1,491 @@
+import { contrastColor } from "./colors.ts";
+import { attribute, optionalAttribute, safeColor, safeResourceUrl } from "./html.ts";
+import { escapeHtml, pathValue } from "./text.ts";
+import type { FieldView } from "./types.ts";
+
+function tooltipTextColor(color: string): string {
+  return /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(color) ? contrastColor(color) : "";
+}
+
+function querySelect(root: ParentNode): HTMLSelectElement | null {
+  const found = root.querySelector("select");
+  return found instanceof HTMLSelectElement ? found : null;
+}
+
+export function isTagsField(field: FieldView | undefined): boolean {
+  return field?.appearance === "tags";
+}
+
+function selectedToken(value: FieldView["value"]): string | undefined {
+  if (Array.isArray(value)) {
+    const items = value.map(item => String(item ?? "").trim()).filter(Boolean);
+    return items.length ? JSON.stringify(items) : undefined;
+  }
+  if (typeof value === "string" || typeof value === "number") {
+    const text = String(value).trim();
+    return text || undefined;
+  }
+  return undefined;
+}
+
+function selectedSetFromToken(token: string | undefined): Set<string> {
+  if (!token) return new Set();
+  if (token.startsWith("[")) {
+    try {
+      const parsed: unknown = JSON.parse(token);
+      if (Array.isArray(parsed)) return new Set(parsed.map(apiText).filter(Boolean));
+    } catch {
+      return new Set([token]);
+    }
+  }
+  return new Set([token]);
+}
+
+function localTagOptions(field: FieldView): string {
+  if (safeResourceUrl(field.url)) return "";
+  const selected = selectedSetFromToken(selectedToken(field.value));
+  const seen = new Set<string>();
+  const markup = (field.options ?? []).map(option => {
+    const value = String(option.value);
+    seen.add(value);
+    const chosen = option.selected || selected.has(value);
+    return `<option value="${escapeHtml(value)}"${chosen ? " selected" : ""}>${escapeHtml(option.label)}</option>`;
+  }).join("");
+  const extra = [...selected].filter(value => !seen.has(value)).map(value =>
+    `<option value="${escapeHtml(value)}" selected>${escapeHtml(value)}</option>`
+  ).join("");
+  return markup + extra;
+}
+
+function selectApiDataset(field: FieldView): string {
+  const tags = isTagsField(field);
+  const url = safeResourceUrl(field.url);
+  return [
+    optionalAttribute("data-url", url),
+    optionalAttribute("data-list-path", field.listPath),
+    optionalAttribute("data-value-path", field.valuePath),
+    optionalAttribute("data-display-path", field.displayPath),
+    optionalAttribute("data-hint-path", field.hintPath),
+    optionalAttribute("data-search-param", field.search ? field.searchParam : ""),
+    optionalAttribute("data-selected", selectedToken(field.value)),
+    optionalAttribute("data-placeholder", tags ? field.placeholder : ""),
+    optionalAttribute("data-remove-label", tags ? (field.removeLabel || "Retirer") : ""),
+    optionalAttribute("data-limit", tags && typeof field.limit === "number" && field.limit > 0 ? String(field.limit) : ""),
+    tags && field.freeValue ? ` data-free-value="true"` : "",
+    tags ? ` data-appearance="tags"` : "",
+    tags && !url ? ` data-select-api-state="ready"` : ""
+  ].join("");
+}
+
+function tagColorStyle(field: FieldView): string {
+  if (!isTagsField(field)) return "";
+  const color = safeColor(field.tagColor);
+  if (!color) return "";
+  const contrast = tooltipTextColor(color);
+  const value = contrast
+    ? `--jdf-tag-color: ${color}; --jdf-tag-contrast: ${contrast}`
+    : `--jdf-tag-color: ${color}`;
+  return attribute("style", value);
+}
+
+export function selectApiControl({ field, attributes }: { field?: FieldView; attributes?: string }): string {
+  if (!field) return "";
+  const placeholder = escapeHtml(field.placeholder || "");
+  const label = escapeHtml(field.label || field.name || "Liste");
+  const disabled = field.disabled ? " disabled" : "";
+  if (isTagsField(field)) {
+    const search = `<input type="search" data-select-api-search role="combobox" aria-autocomplete="list" aria-expanded="false" placeholder="${placeholder}" autocomplete="off" aria-label="${label}"${disabled}>`;
+    return `<span class="jdf-select-api"${tagColorStyle(field)} data-select-api${selectApiDataset(field)}><select class="jdf-select-api-native"${attributes} tabindex="-1" aria-hidden="true">${localTagOptions(field)}</select><span class="jdf-tags-control" data-tags-control><span class="jdf-tags" data-select-api-tags></span>${search}</span><span class="jdf-select-api-panel" data-select-api-panel hidden><span class="jdf-select-api-options" data-select-api-options role="listbox"></span></span></span>`;
+  }
+  const search = field.search
+    ? `<input type="search" class="jdf-select-api-panel-search" data-select-api-search placeholder="Rechercher" autocomplete="off" aria-label="Rechercher">`
+    : "";
+  return `<span class="jdf-select-api" data-select-api${selectApiDataset(field)}><select class="jdf-select-api-native"${attributes} tabindex="-1" aria-hidden="true"><option value="">${placeholder}</option></select><button class="jdf-select-api-button" type="button" data-select-api-toggle aria-label="${label}" aria-expanded="false"${disabled}><span data-select-api-value>${placeholder}</span><span class="jdf-select-api-caret" aria-hidden="true"></span></button><span class="jdf-select-api-panel" data-select-api-panel hidden>${search}<span class="jdf-select-api-options" data-select-api-options role="listbox"></span></span></span>`;
+}
+
+function apiList(body: unknown, path: string | undefined): unknown[] {
+  const text = String(path || "");
+  const source = text === "response" || text.startsWith("response.") ? { response: body } : body;
+  const list = pathValue(source, text);
+  return Array.isArray(list) ? list : [];
+}
+
+function apiText(value: unknown): string {
+  if (value == null) return "";
+  return String(value);
+}
+
+function apiLabel(item: unknown, displayPath: string | undefined, hintPath: string | undefined): string {
+  const display = apiText(pathValue(item, displayPath));
+  const hint = hintPath ? apiText(pathValue(item, hintPath)) : "";
+  if (!hint || hint === display) return display;
+  return `${display} — ${hint}`;
+}
+
+function storedSelection(widget: HTMLElement): string[] {
+  const raw = widget.dataset.selected ?? "";
+  if (!raw) return [];
+  if (raw.startsWith("[")) {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed.map(apiText).filter(Boolean);
+    } catch {
+      return [raw];
+    }
+  }
+  return [raw];
+}
+
+function apiOption(widget: HTMLElement, item: unknown, selected: ReadonlySet<string>): HTMLOptionElement {
+  const option = document.createElement("option");
+  const value = apiText(pathValue(item, widget.dataset.valuePath));
+  option.value = value;
+  option.textContent = apiLabel(item, widget.dataset.displayPath, widget.dataset.hintPath);
+  option.selected = value !== "" && selected.has(value);
+  return option;
+}
+
+function searchValue(widget: HTMLElement): string {
+  const search = widget.querySelector("[data-select-api-search]");
+  return search instanceof HTMLInputElement ? search.value.trim() : "";
+}
+
+export function isTagsWidget(widget: HTMLElement): boolean {
+  return widget.dataset.appearance === "tags";
+}
+
+function filterSelectApi(widget: HTMLElement): void {
+  const query = searchValue(widget).toLocaleLowerCase();
+  const select = querySelect(widget);
+  if (!select) return;
+  for (const option of select.options) {
+    if (!option.value) continue;
+    const matches = (option.textContent ?? "").toLocaleLowerCase().includes(query);
+    const keep = isTagsWidget(widget) ? option.selected : option.value === select.value;
+    option.hidden = query !== "" && !keep && !matches;
+  }
+  renderSelectApiOptions(widget);
+}
+
+function renderSelectApiOptions(widget: HTMLElement): void {
+  const select = querySelect(widget);
+  const list = widget.querySelector("[data-select-api-options]");
+  if (!select || !(list instanceof HTMLElement)) return;
+  const tags = isTagsWidget(widget);
+  list.replaceChildren();
+  for (const option of select.options) {
+    if (option.hidden) continue;
+    if (option.disabled && option.value) continue;
+    if (!tags && option.disabled) continue;
+    if (tags && (option.selected || (!option.value && !option.disabled))) continue;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.selectApiOption = option.value;
+    button.setAttribute("role", "option");
+    button.setAttribute("aria-selected", String(option.selected));
+    button.textContent = option.textContent;
+    if (option.disabled) button.disabled = true;
+    list.append(button);
+  }
+}
+
+function renderTags(widget: HTMLElement, select: HTMLSelectElement): void {
+  const list = widget.querySelector("[data-select-api-tags]");
+  if (!(list instanceof HTMLElement)) return;
+  const removeLabel = widget.dataset.removeLabel || "Retirer";
+  list.replaceChildren();
+  for (const option of select.selectedOptions) {
+    if (!option.value) continue;
+    const tag = document.createElement("span");
+    tag.className = "jdf-tag";
+    const text = document.createElement("span");
+    text.textContent = option.textContent;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "jdf-tag-remove";
+    remove.dataset.selectApiRemove = option.value;
+    remove.setAttribute("aria-label", `${removeLabel} ${option.textContent ?? ""}`.trim());
+    remove.textContent = "×";
+    remove.disabled = select.disabled;
+    tag.append(text, remove);
+    list.append(tag);
+  }
+  const search = widget.querySelector("[data-select-api-search]");
+  if (search instanceof HTMLInputElement) {
+    const placeholder = widget.dataset.placeholder || "";
+    search.placeholder = [...select.selectedOptions].some(option => option.value) ? "" : placeholder;
+    search.disabled = select.disabled;
+  }
+}
+
+export function syncSelectApi(widget: HTMLElement): void {
+  const select = querySelect(widget);
+  if (!select) return;
+  if (isTagsWidget(widget)) {
+    renderTags(widget, select);
+    renderSelectApiOptions(widget);
+    return;
+  }
+  const value = widget.querySelector("[data-select-api-value]");
+  if (!(value instanceof HTMLElement)) return;
+  value.textContent = select.selectedOptions[0]?.textContent || select.options[0]?.textContent || "";
+  renderSelectApiOptions(widget);
+}
+
+function placeholderOption(select: HTMLSelectElement): HTMLOptionElement | null {
+  return [...select.options].find(option => option.value === "" && !option.disabled) ?? null;
+}
+
+function retainSelections(select: HTMLSelectElement, selected: ReadonlyMap<string, string>): void {
+  for (const [value, label] of selected) {
+    if (!value || [...select.options].some(option => option.value === value)) continue;
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label || value;
+    option.selected = true;
+    select.append(option);
+  }
+}
+
+function fillSelectApi(widget: HTMLElement, body: unknown): void {
+  const select = querySelect(widget);
+  if (!select?.isConnected) return;
+  const previous = new Map<string, string>();
+  for (const option of select.options) {
+    if (option.value && option.selected) previous.set(option.value, option.textContent ?? option.value);
+  }
+  const selected = new Set(previous.size ? [...previous.keys()] : storedSelection(widget));
+  for (const value of selected) {
+    if (!previous.has(value)) previous.set(value, value);
+  }
+  const placeholder = isTagsWidget(widget) ? null : placeholderOption(select);
+  select.replaceChildren();
+  if (placeholder) select.append(placeholder);
+  for (const item of apiList(body, widget.dataset.listPath)) select.append(apiOption(widget, item, selected));
+  retainSelections(select, previous);
+  widget.dataset.selectApiState = "ready";
+  if (widget.dataset.searchParam) syncSelectApi(widget);
+  else filterSelectApi(widget);
+  if (isTagsWidget(widget)) renderTags(widget, select);
+}
+
+function failSelectApi(widget: HTMLElement): void {
+  const select = querySelect(widget);
+  if (!select?.isConnected) return;
+  widget.dataset.selectApiState = "error";
+  if (isTagsWidget(widget)) {
+    for (const option of [...select.options]) {
+      if (!option.value) option.remove();
+    }
+    const option = document.createElement("option");
+    option.value = "";
+    option.disabled = true;
+    option.textContent = "Liste indisponible";
+    select.append(option);
+    syncSelectApi(widget);
+    return;
+  }
+  const option = document.createElement("option");
+  option.value = "";
+  option.disabled = true;
+  option.textContent = "Liste indisponible";
+  select.replaceChildren(option);
+  syncSelectApi(widget);
+}
+
+const selectApiTokens = new WeakMap<HTMLElement, number>();
+const selectApiControllers = new WeakMap<HTMLElement, AbortController>();
+
+function isAbortError(error: unknown): boolean {
+  return error instanceof DOMException && error.name === "AbortError";
+}
+
+function selectApiUrl(widget: HTMLElement, query: string): string {
+  const param = widget.dataset.searchParam;
+  const url = widget.dataset.url ?? "";
+  if (!param || !query) return url;
+  const target = new URL(url, window.location.href);
+  target.searchParams.set(param, query);
+  return target.href;
+}
+
+function loadSelectApi(widget: HTMLElement, query = ""): void {
+  const url = widget.dataset.url;
+  if (!url) return failSelectApi(widget);
+  widget.dataset.selectApiState = "loading";
+  const token = (selectApiTokens.get(widget) ?? 0) + 1;
+  selectApiTokens.set(widget, token);
+  selectApiControllers.get(widget)?.abort();
+  const controller = new AbortController();
+  selectApiControllers.set(widget, controller);
+  let requestUrl = url;
+  try {
+    requestUrl = selectApiUrl(widget, query);
+  } catch {
+    return failSelectApi(widget);
+  }
+  fetch(requestUrl, { signal: controller.signal })
+    .then(response => {
+      if (!response.ok) throw new Error("select api");
+      return response.json();
+    })
+    .then(body => {
+      if (selectApiTokens.get(widget) !== token) return;
+      fillSelectApi(widget, body);
+    })
+    .catch((error: unknown) => {
+      if (isAbortError(error) || selectApiTokens.get(widget) !== token) return;
+      failSelectApi(widget);
+    });
+}
+
+export function mountSelectApis(root: ParentNode): void {
+  for (const widget of root.querySelectorAll("[data-select-api]")) {
+    if (!(widget instanceof HTMLElement)) continue;
+    if (widget.dataset.selectApiState === "ready") {
+      syncSelectApi(widget);
+      continue;
+    }
+    if (widget.dataset.selectApiState) continue;
+    widget.dataset.selectApiState = "loading";
+    loadSelectApi(widget);
+  }
+}
+
+const selectApiTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
+
+function runSelectApiQuery(widget: HTMLElement): void {
+  const query = searchValue(widget);
+  if (widget.dataset.searchParam) loadSelectApi(widget, query);
+  else filterSelectApi(widget);
+}
+
+export function querySelectApi(widget: HTMLElement | null): void {
+  if (!widget) return;
+  clearTimeout(selectApiTimers.get(widget));
+  selectApiTimers.set(widget, setTimeout(() => runSelectApiQuery(widget), 500));
+}
+
+function setSelectApiExpanded(widget: HTMLElement, expanded: boolean): void {
+  for (const control of widget.querySelectorAll("[data-select-api-toggle], [data-select-api-search]")) {
+    if (control instanceof HTMLElement && control.hasAttribute("aria-expanded")) {
+      control.setAttribute("aria-expanded", String(expanded));
+    }
+  }
+}
+
+export function closeSelectApi(widget: HTMLElement): void {
+  const panel = widget.querySelector("[data-select-api-panel]");
+  if (!(panel instanceof HTMLElement)) return;
+  panel.hidden = true;
+  setSelectApiExpanded(widget, false);
+}
+
+function focusSelectApiSearch(widget: HTMLElement): void {
+  const search = widget.querySelector("[data-select-api-search]");
+  if (search instanceof HTMLElement) search.focus();
+}
+
+export function openSelectApi(widget: HTMLElement): void {
+  const panel = widget.querySelector("[data-select-api-panel]");
+  const form = widget.closest("form");
+  const select = querySelect(widget);
+  if (!(panel instanceof HTMLElement) || !(form instanceof HTMLFormElement) || select?.disabled) return;
+  if (!panel.hidden) {
+    focusSelectApiSearch(widget);
+    return;
+  }
+  for (const other of form.querySelectorAll("[data-select-api]")) {
+    if (other !== widget && other instanceof HTMLElement) closeSelectApi(other);
+  }
+  panel.hidden = false;
+  setSelectApiExpanded(widget, true);
+  focusSelectApiSearch(widget);
+}
+
+export function toggleSelectApi(widget: HTMLElement): void {
+  const panel = widget.querySelector("[data-select-api-panel]");
+  if (!(panel instanceof HTMLElement)) return;
+  if (panel.hidden) openSelectApi(widget);
+  else closeSelectApi(widget);
+}
+
+export function chooseSelectApi(widget: HTMLElement, value: string | undefined): void {
+  const select = querySelect(widget);
+  if (!select || value === undefined || select.disabled) return;
+    if (isTagsWidget(widget)) {
+      const option = [...select.options].find(item => item.value === value);
+      if (!option?.value) return;
+      const limit = Number(widget.dataset.limit);
+      const selected = [...select.selectedOptions].filter(item => item.value).length;
+      if (!option.selected && Number.isFinite(limit) && limit > 0 && selected >= limit) return;
+      option.selected = true;
+      const search = widget.querySelector("[data-select-api-search]");
+      if (search instanceof HTMLInputElement) search.value = "";
+      renderTags(widget, select);
+      renderSelectApiOptions(widget);
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      if (widget.dataset.searchParam) loadSelectApi(widget, "");
+      else filterSelectApi(widget);
+      return;
+    }
+  select.value = value;
+  widget.dataset.selected = value;
+  syncSelectApi(widget);
+  closeSelectApi(widget);
+  select.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+export function removeSelectApiTag(widget: HTMLElement, value: string | undefined): void {
+  const select = querySelect(widget);
+  if (!select || select.disabled || !value) return;
+  const option = [...select.options].find(item => item.value === value);
+  if (!option) return;
+  option.selected = false;
+  renderTags(widget, select);
+  filterSelectApi(widget);
+  select.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+export function addFreeSelectApiTag(widget: HTMLElement): boolean {
+  if (widget.dataset.freeValue !== "true" || !isTagsWidget(widget)) return false;
+  const search = widget.querySelector("[data-select-api-search]");
+  if (!(search instanceof HTMLInputElement)) return false;
+  const value = search.value.trim();
+  if (!value) return false;
+  const select = querySelect(widget);
+  if (!select || select.disabled) return false;
+  const limit = Number(widget.dataset.limit);
+  const selected = [...select.selectedOptions].filter(item => item.value);
+  const existing = [...select.options].find(item => item.value === value);
+  if (!existing?.selected && Number.isFinite(limit) && limit > 0 && selected.length >= limit) return false;
+  if (!existing) {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = value;
+    select.append(option);
+  }
+  chooseSelectApi(widget, value);
+  return true;
+}
+
+export function removeLastTag(widget: HTMLElement): void {
+  const select = querySelect(widget);
+  if (!select || select.disabled) return;
+  const last = [...select.selectedOptions].filter(option => option.value).at(-1);
+  if (!last) return;
+  removeSelectApiTag(widget, last.value);
+}
+
+export function releaseSelectApi(form: HTMLFormElement): void {
+  for (const widget of form.querySelectorAll("[data-select-api]")) {
+    if (!(widget instanceof HTMLElement)) continue;
+    if (selectApiTimers.has(widget)) {
+      clearTimeout(selectApiTimers.get(widget));
+      selectApiTimers.delete(widget);
+    }
+    selectApiTokens.delete(widget);
+    selectApiControllers.get(widget)?.abort();
+    selectApiControllers.delete(widget);
+  }
+}

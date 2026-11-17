@@ -1,0 +1,40 @@
+{
+  "name": "js-dynamic-form",
+  "version": "0.1.0",
+  "description": "Vanilla JavaScript library that renders a form from a JSON config.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./base.css": "./src/base.css",
+    "./browser.js": "./browser/js-dynamic-form.js",
+    "./style.css": "./src/style.css",
+    "./themes/default.css": "./src/themes/default.css",
+    "./themes/palette.css": "./src/themes/palette.css",
+    "./themes/underline.css": "./src/themes/underline.css"
+  },
+  "files": [
+    "dist",
+    "browser",
+    "src/base.css",
+    "src/style.css",
+    "src/themes"
+  ],
+  "keywords": [
+    "form",
+    "dynamic-form",
+    "vanilla",
+    "javascript"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "sideEffects": [
+    "**/*.css"
+  ]
+}
