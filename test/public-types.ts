@@ -30,8 +30,8 @@ import type {
   TriggerField,
   TextareaField,
   TextField
-} from "js-dynamic-form";
-import { createSemanticPalette } from "js-dynamic-form";
+} from "@octolo/js-dynamic-form";
+import { createSemanticPalette } from "@octolo/js-dynamic-form";
 
 const triggerField = {
   type: "field",

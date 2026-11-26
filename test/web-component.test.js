@@ -121,7 +121,7 @@ function esmPage(coreUrl, elementUrl) {
 <meta charset="utf-8">
 <pre id="out"></pre>
 <script type="importmap">
-${JSON.stringify({ imports: { "js-dynamic-form": coreUrl } })}
+${JSON.stringify({ imports: { "@octolo/js-dynamic-form": coreUrl } })}
 </script>
 <script type="module">
 import { JSDynamicFormElement } from "${elementUrl}";

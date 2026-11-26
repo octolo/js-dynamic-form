@@ -1,5 +1,5 @@
-import { contrastColor, createSemanticPalette, destroyForm, renderForm } from "js-dynamic-form";
-import type { ColorScheme, FormConfig } from "js-dynamic-form";
+import { contrastColor, createSemanticPalette, destroyForm, renderForm } from "@octolo/js-dynamic-form";
+import type { ColorScheme, FormConfig } from "@octolo/js-dynamic-form";
 import type { BuilderApi, BuilderView, FormBuilderOptions, ThemeColors } from "./types.ts";
 import { formControl } from "./builder-view.ts";
 

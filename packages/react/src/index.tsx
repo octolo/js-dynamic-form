@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { Ref } from "react";
-import { destroyForm, readForm, renderForm } from "js-dynamic-form";
-import type { FormConfig, FormOptions, FormValues } from "js-dynamic-form";
+import { destroyForm, readForm, renderForm } from "@octolo/js-dynamic-form";
+import type { FormConfig, FormOptions, FormValues } from "@octolo/js-dynamic-form";
 
 export interface DynamicFormProps {
   config: FormConfig;

@@ -1,22 +1,22 @@
-# js-dynamic-form
+# @octolo/js-dynamic-form
 
 Monorepo du formulaire dynamique. Toutes les intégrations utilisent le même
 cœur : elles ne réimplémentent ni le rendu, ni la validation, ni la lecture
 des valeurs.
 
 ```text
-packages/core            js-dynamic-form
-packages/builder         js-dynamic-form-builder
-packages/web-component   @js-dynamic-form/web-component
-packages/react           @js-dynamic-form/react
-packages/vue             @js-dynamic-form/vue
+packages/core            @octolo/js-dynamic-form
+packages/builder         @octolo/js-dynamic-form-builder
+packages/web-component   @octolo/js-dynamic-form-web-component
+packages/react           @octolo/js-dynamic-form-react
+packages/vue             @octolo/js-dynamic-form-vue
 examples/vanilla
 examples/web-component
 examples/react
 examples/vue
 ```
 
-Le cœur s’installe avec `npm install js-dynamic-form`. Il reste utilisable
+Le cœur s’installe avec `npm install @octolo/js-dynamic-form`. Il reste utilisable
 depuis JavaScript, sans TypeScript. Les déclarations accompagnent chaque
 paquet. Le guide des champs, des erreurs et des templates est dans
 [`packages/core/README.md`](packages/core/README.md).
@@ -24,12 +24,12 @@ paquet. Le guide des champs, des erreurs et des templates est dans
 Le CSS n’est jamais injecté. Chaque page ou application le charge elle-même :
 
 ```js
-import "js-dynamic-form/base.css";
-import "js-dynamic-form/themes/default.css";
+import "@octolo/js-dynamic-form/base.css";
+import "@octolo/js-dynamic-form/themes/default.css";
 ```
 
-`js-dynamic-form/themes/underline.css` est l’autre thème fourni.
-`js-dynamic-form/style.css` importe la structure et le thème par défaut.
+`@octolo/js-dynamic-form/themes/underline.css` est l’autre thème fourni.
+`@octolo/js-dynamic-form/style.css` importe la structure et le thème par défaut.
 
 La configuration, les styles, les templates, les widgets et les URL distantes
 sont des entrées de confiance. Le détail est dans
@@ -64,15 +64,49 @@ React et Vue sont de petites applications Vite. Elles se lancent avec
 `npm run dev:react` et `npm run dev:vue`. Le détail est dans
 [`examples/README.md`](examples/README.md).
 
+## Publication npm
+
+Chaque paquet est publié indépendamment par GitHub Actions. Publiez d'abord
+les nouveaux paquets manuellement, en commençant par le cœur :
+
+```bash
+npm test
+npm publish --workspace=@octolo/js-dynamic-form --access public
+npm publish --workspace=@octolo/js-dynamic-form-builder --access public
+npm publish --workspace=@octolo/js-dynamic-form-react --access public
+npm publish --workspace=@octolo/js-dynamic-form-vue --access public
+npm publish --workspace=@octolo/js-dynamic-form-web-component --access public
+```
+
+Après avoir poussé le workflow sur GitHub, configurez pour chaque paquet npm
+**Settings → Trusted Publisher → GitHub Actions** : organisation `octolo`,
+dépôt `js-dynamic-form`, fichier `publish.yml`, avec **Allow npm publish**.
+Une nouvelle configuration doit réussir une publication dans les deux jours.
+Protégez les tags de publication contre la création non autorisée.
+
+Pour une nouvelle version, modifiez la version du paquet, mettez à jour le
+lockfile, puis committez et poussez les changements. Créez et poussez ensuite
+un tag correspondant, par exemple :
+
+```bash
+git tag core-v0.1.1
+git push origin core-v0.1.1
+```
+
+Les préfixes sont `core-v`, `builder-v`, `react-v`, `vue-v` et
+`web-component-v`. La version stable du tag doit correspondre au `package.json`
+du paquet et ne pas être déjà publiée. Si un paquet utilise une nouvelle
+version du cœur, mettez à jour sa dépendance et publiez d'abord le cœur.
+
 ## Intégrations
 
 | Paquet | Rôle |
 | --- | --- |
-| [`js-dynamic-form`](packages/core/README.md) | Rendu, validation, valeurs |
-| [`js-dynamic-form-builder`](packages/builder/README.md) | Constructeur visuel |
-| [`@js-dynamic-form/web-component`](packages/web-component/README.md) | `<js-dynamic-form>` |
-| [`@js-dynamic-form/react`](packages/react/README.md) | Composant React |
-| [`@js-dynamic-form/vue`](packages/vue/README.md) | Composant Vue |
+| [`@octolo/js-dynamic-form`](packages/core/README.md) | Rendu, validation, valeurs |
+| [`@octolo/js-dynamic-form-builder`](packages/builder/README.md) | Constructeur visuel |
+| [`@octolo/js-dynamic-form-web-component`](packages/web-component/README.md) | `<js-dynamic-form>` |
+| [`@octolo/js-dynamic-form-react`](packages/react/README.md) | Composant React |
+| [`@octolo/js-dynamic-form-vue`](packages/vue/README.md) | Composant Vue |
 
 React et Vue sont des `peerDependencies`. Ils ne sont pas inclus dans les
 fichiers publiés de leurs paquets.

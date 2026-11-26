@@ -1,19 +1,19 @@
-# @js-dynamic-form/web-component
+# @octolo/js-dynamic-form-web-component
 
-Élément HTML pour `js-dynamic-form`. Le rendu, la validation et la lecture des
+Élément HTML pour `@octolo/js-dynamic-form`. Le rendu, la validation et la lecture des
 valeurs restent ceux du cœur. L’élément n’utilise pas de Shadow DOM : le CSS
 du cœur s’applique tel quel, et il faut le charger explicitement.
 
 ```bash
-npm install js-dynamic-form @js-dynamic-form/web-component
+npm install @octolo/js-dynamic-form @octolo/js-dynamic-form-web-component
 ```
 
 ```html
-<link rel="stylesheet" href="node_modules/js-dynamic-form/base.css">
-<link rel="stylesheet" href="node_modules/js-dynamic-form/themes/default.css">
+<link rel="stylesheet" href="node_modules/@octolo/js-dynamic-form/base.css">
+<link rel="stylesheet" href="node_modules/@octolo/js-dynamic-form/themes/default.css">
 <js-dynamic-form></js-dynamic-form>
 <script type="module">
-  import "@js-dynamic-form/web-component";
+  import "@octolo/js-dynamic-form-web-component";
 
   const form = document.querySelector("js-dynamic-form");
   form.config = {
@@ -40,6 +40,6 @@ délèguent au cœur. Rien n’est affiché tant que `config` est `undefined`.
 Retirer l’élément détruit le formulaire rendu. La configuration affectée est
 conservée et le formulaire est recréé si l’élément revient dans le document.
 
-Une page `file://` peut charger `js-dynamic-form/browser.js`, puis
-`@js-dynamic-form/web-component/browser.js`. L’exemple du dépôt est
+Une page `file://` peut charger `@octolo/js-dynamic-form/browser.js`, puis
+`@octolo/js-dynamic-form-web-component/browser.js`. L’exemple du dépôt est
 `examples/web-component/index.html`.

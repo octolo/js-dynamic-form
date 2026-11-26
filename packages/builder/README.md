@@ -1,12 +1,12 @@
-# js-dynamic-form-builder
+# @octolo/js-dynamic-form-builder
 
-Constructeur visuel indépendant pour produire une configuration `js-dynamic-form`.
-Il utilise `js-dynamic-form` pour afficher l’aperçu réel.
+Constructeur visuel indépendant pour produire une configuration `@octolo/js-dynamic-form`.
+Il utilise `@octolo/js-dynamic-form` pour afficher l’aperçu réel.
 
 ```js
-import { createFormBuilder } from "js-dynamic-form-builder";
-import "js-dynamic-form/style.css";
-import "js-dynamic-form-builder/style.css";
+import { createFormBuilder } from "@octolo/js-dynamic-form-builder";
+import "@octolo/js-dynamic-form/style.css";
+import "@octolo/js-dynamic-form-builder/style.css";
 
 const builder = createFormBuilder(document.querySelector("#builder"), {
   name: "Contact",

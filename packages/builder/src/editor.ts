@@ -1,4 +1,4 @@
-import { escapeHtml } from "js-dynamic-form";
+import { escapeHtml } from "@octolo/js-dynamic-form";
 import {
   fieldText,
   nodeSavers,

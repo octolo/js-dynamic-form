@@ -1,0 +1,56 @@
+name: Publish to npm
+
+on:
+  push:
+    tags:
+      - "core-v*"
+      - "builder-v*"
+      - "react-v*"
+      - "vue-v*"
+      - "web-component-v*"
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+      - uses: browser-actions/setup-chrome@c785b87e244131f27c9f19c1a33e2ead956ab7ce # v1
+      - name: Locate Chrome
+        run: echo "CHROME_PATH=$(command -v google-chrome || command -v google-chrome-stable)" >> "$GITHUB_ENV"
+      - name: Select package and verify version
+        id: package
+        shell: bash
+        run: |
+          case "$GITHUB_REF_NAME" in
+            core-v*) package=core ;;
+            builder-v*) package=builder ;;
+            react-v*) package=react ;;
+            vue-v*) package=vue ;;
+            web-component-v*) package=web-component ;;
+            *) echo "Unsupported release tag: $GITHUB_REF_NAME" >&2; exit 1 ;;
+          esac
+          version="${GITHUB_REF_NAME#"$package-v"}"
+          node -e '
+            const [packageName, version] = process.argv.slice(1);
+            const actual = require(`./packages/${packageName}/package.json`).version;
+            if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version) || version !== actual) {
+              console.error(`Tag version ${version} must be a stable version matching ${actual}`);
+              process.exit(1);
+            }
+          ' "$package" "$version"
+          echo "path=packages/$package" >> "$GITHUB_OUTPUT"
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+      - name: Publish package
+        run: npm publish --workspace="$PACKAGE_PATH" --access public
+        env:
+          PACKAGE_PATH: ${{ steps.package.outputs.path }}

@@ -1,18 +1,18 @@
-# @js-dynamic-form/vue
+# @octolo/js-dynamic-form-vue
 
-Composant Vue pour `js-dynamic-form`. Vue est une `peerDependency` : elle
+Composant Vue pour `@octolo/js-dynamic-form`. Vue est une `peerDependency` : elle
 n’est pas incluse dans ce paquet. Le cœur est monté dans `onMounted` et n’est
 pas touché pendant le rendu serveur.
 
 ```bash
-npm install js-dynamic-form @js-dynamic-form/vue vue
+npm install @octolo/js-dynamic-form @octolo/js-dynamic-form-vue vue
 ```
 
 Le CSS du cœur reste à charger par l’application :
 
 ```js
-import "js-dynamic-form/base.css";
-import "js-dynamic-form/themes/default.css";
+import "@octolo/js-dynamic-form/base.css";
+import "@octolo/js-dynamic-form/themes/default.css";
 ```
 
 ```vue
@@ -25,7 +25,7 @@ import "js-dynamic-form/themes/default.css";
 ```
 
 ```ts
-import { DynamicForm } from "@js-dynamic-form/vue";
+import { DynamicForm } from "@octolo/js-dynamic-form-vue";
 ```
 
 `change` reçoit les valeurs. `submit` reçoit les valeurs et le `SubmitEvent`.

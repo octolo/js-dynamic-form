@@ -15,7 +15,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 const harness = `
 import { createApp, h, nextTick, reactive, ref } from "vue";
-import { DynamicForm } from "@js-dynamic-form/vue";
+import { DynamicForm } from "@octolo/js-dynamic-form-vue";
 
 const nameConfig = reactive({ fields: [{ type: "field", inputType: "text", name: "name", label: "Nom", required: true }] });
 const emailConfig = { fields: [{ type: "field", inputType: "email", name: "email", label: "E-mail", required: true }] };
@@ -80,7 +80,7 @@ test("vue package imports and renders without a DOM", async () => {
   assert.doesNotMatch(html, /<form/);
   const source = await readFile(resolve(root, "packages/vue/dist/index.js"), "utf8");
   assert.match(source, /from "vue"/);
-  assert.match(source, /from "js-dynamic-form"/);
+  assert.match(source, /from "@octolo\/js-dynamic-form"/);
   assert.doesNotMatch(source, /vue\.runtime/);
   assert.ok(source.length < 20000);
 });

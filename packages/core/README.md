@@ -1,4 +1,4 @@
-# js-dynamic-form
+# @octolo/js-dynamic-form
 
 Librairie vanilla JavaScript. Elle affiche un formulaire à partir d’une config JSON.
 Le même cœur sert au constructeur, au Web Component, à React et à Vue.
@@ -6,7 +6,7 @@ Le même cœur sert au constructeur, au Web Component, à React et à Vue.
 ## Installation
 
 ```bash
-npm install js-dynamic-form
+npm install @octolo/js-dynamic-form
 ```
 
 Le paquet fonctionne dans un projet JavaScript comme dans un projet TypeScript.
@@ -22,8 +22,8 @@ relative part avec les cookies de la page. Ne passez pas une configuration
 écrite par un visiteur sans la contrôler au préalable.
 
 ```js
-import { destroyForm, readForm, renderForm, validateForm } from "js-dynamic-form";
-import type { FormConfig, FormValues } from "js-dynamic-form";
+import { destroyForm, readForm, renderForm, validateForm } from "@octolo/js-dynamic-form";
+import type { FormConfig, FormValues } from "@octolo/js-dynamic-form";
 ```
 
 L’import de type s’efface à la compilation. Un fichier `.js` importe seulement
@@ -32,7 +32,7 @@ les fonctions.
 ## Usage
 
 ```js
-import { renderForm, readForm } from "js-dynamic-form";
+import { renderForm, readForm } from "@octolo/js-dynamic-form";
 
 const form = renderForm(document.querySelector("#app"), {
   name: "Contact",
@@ -71,22 +71,22 @@ est requis. Il assure la disposition des lignes et des contrôles adaptés comme
 le mot de passe, les radios et les checkbox :
 
 ```js
-import "js-dynamic-form/base.css";
+import "@octolo/js-dynamic-form/base.css";
 ```
 
 Le thème est facultatif et remplaçable :
 
 ```js
-import "js-dynamic-form/themes/default.css";
+import "@octolo/js-dynamic-form/themes/default.css";
 ```
 
 Un second thème sans arrondi utilise uniquement une bordure basse :
 
 ```js
-import "js-dynamic-form/themes/underline.css";
+import "@octolo/js-dynamic-form/themes/underline.css";
 ```
 
-`js-dynamic-form/style.css` importe les deux fichiers pour un usage rapide.
+`@octolo/js-dynamic-form/style.css` importe les deux fichiers pour un usage rapide.
 Un nouveau thème peut modifier couleurs, espacements, tailles et bordures sans
 réimplémenter la structure.
 
@@ -100,7 +100,7 @@ renderForm(document.querySelector("#app"), config, { colorScheme: "dark" });
 
 Le formulaire reçoit `data-jdf-color-scheme`. `auto` laisse `color-scheme: light dark`.
 Un mode forcé fixe `color-scheme` sur `light` ou `dark`. Les palettes sont dans
-`js-dynamic-form/themes/palette.css`, importée par les deux thèmes. Un thème
+`@octolo/js-dynamic-form/themes/palette.css`, importée par les deux thèmes. Un thème
 tiers peut importer cette palette ou redéfinir les mêmes sélecteurs. Les
 mélanges de bordure, de focus et de survol restent dans chaque thème.
 
@@ -293,7 +293,7 @@ form.addEventListener("jdf-trigger", (event) => {
 couleur personnalisée. Elle ne choisit pas le mode clair ou sombre du système :
 
 ```js
-import { createSemanticPalette } from "js-dynamic-form";
+import { createSemanticPalette } from "@octolo/js-dynamic-form";
 
 for (const [property, value] of Object.entries(createSemanticPalette("#ffffff"))) {
   form.style.setProperty(property, value);
@@ -349,7 +349,7 @@ Une erreur venue d’ailleurs, par exemple un e-mail déjà utilisé, s’ajoute
 `setFormErrors`. Elle reste affichée avec les erreurs de saisie.
 
 ```js
-import { renderForm, readForm, setFormErrors } from "js-dynamic-form";
+import { renderForm, readForm, setFormErrors } from "@octolo/js-dynamic-form";
 
 const form = renderForm(document.querySelector("#app"), config);
 
@@ -472,7 +472,7 @@ l’infobulle au survol. Sans `help`, l’infobulle reprend `title`.
 
 `stateIcons` accepte une classe CSS et un texte par état. Material Symbols,
 Font Awesome ou une bibliothèque propriétaire sont chargés par l’application,
-jamais par `js-dynamic-form`. Le texte et les classes sont échappés ; du HTML
+jamais par `@octolo/js-dynamic-form`. Le texte et les classes sont échappés ; du HTML
 ou du SVG arbitraire doit passer par un widget ou un template personnalisé.
 
 ## Infobulle
@@ -515,7 +515,7 @@ du type est prioritaire. `textarea`, `select` et `radio` ont un template
 dédié, car leur structure n’est pas celle d’un simple `input`.
 
 ```js
-import { configureForm, renderForm } from "js-dynamic-form";
+import { configureForm, renderForm } from "@octolo/js-dynamic-form";
 
 configureForm({
   templates: {
@@ -540,5 +540,5 @@ puis template interne. `field` surcharge l’enveloppe de tous les champs et
 
 ## Navigateur
 
-`js-dynamic-form/browser.js` expose les mêmes fonctions sur `JSDynamicForm`.
+`@octolo/js-dynamic-form/browser.js` expose les mêmes fonctions sur `JSDynamicForm`.
 Le script peut être chargé par une page `file://`.

@@ -1,5 +1,5 @@
-import { contrastColor, destroyForm, readForm, renderForm, setFormErrors, validateForm } from "js-dynamic-form";
-import type { FormConfig, FormNode } from "js-dynamic-form";
+import { contrastColor, destroyForm, readForm, renderForm, setFormErrors, validateForm } from "@octolo/js-dynamic-form";
+import type { FormConfig, FormNode } from "@octolo/js-dynamic-form";
 import { cleanNodes, cloneConfig, writeOwn } from "./model.ts";
 import type { BuilderView, EditableNode, ErrorPreset } from "./types.ts";
 import { clicked } from "./builder-view.ts";

@@ -1,4 +1,4 @@
-import { escapeHtml } from "js-dynamic-form";
+import { escapeHtml } from "@octolo/js-dynamic-form";
 import { readOwn } from "./model.ts";
 import type { EditableConfig, EditableNode, FormBuilderOptions } from "./types.ts";
 

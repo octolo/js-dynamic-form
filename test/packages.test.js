@@ -11,11 +11,11 @@ import { browserPath, runBrowser } from "./browser.js";
 const exec = promisify(execFile);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const packages = [
-  "js-dynamic-form",
-  "js-dynamic-form-builder",
-  "@js-dynamic-form/web-component",
-  "@js-dynamic-form/react",
-  "@js-dynamic-form/vue"
+  "@octolo/js-dynamic-form",
+  "@octolo/js-dynamic-form-builder",
+  "@octolo/js-dynamic-form-web-component",
+  "@octolo/js-dynamic-form-react",
+  "@octolo/js-dynamic-form-vue"
 ];
 
 test("workspace ESM entries export the public API", async () => {
@@ -69,8 +69,9 @@ test("packed archives install, typecheck and export the public API", async (t) =
       assert.equal(entries.some((entry) => entry.endsWith(".tsx") || (entry.endsWith(".ts") && !entry.endsWith(".d.ts"))), false, archive);
     }
     const dependency = (name) => {
-      const archive = `${name.replace("@", "").replace("/", "-")}-0.1.0.tgz`;
-      assert.equal(archives.includes(archive), true, archive);
+      const prefix = `${name.replace("@", "").replace("/", "-")}-`;
+      const archive = archives.find((file) => file.startsWith(prefix) && /^\d+\.\d+\.\d+\.tgz$/.test(file.slice(prefix.length)));
+      assert.ok(archive, name);
       return `file:${resolve(packDir, archive)}`;
     };
     await writeFile(resolve(app, "package.json"), JSON.stringify({
@@ -78,11 +79,11 @@ test("packed archives install, typecheck and export the public API", async (t) =
       private: true,
       type: "module",
       dependencies: {
-        "js-dynamic-form": dependency("js-dynamic-form"),
-        "js-dynamic-form-builder": dependency("js-dynamic-form-builder"),
-        "@js-dynamic-form/web-component": dependency("@js-dynamic-form/web-component"),
-        "@js-dynamic-form/react": dependency("@js-dynamic-form/react"),
-        "@js-dynamic-form/vue": dependency("@js-dynamic-form/vue"),
+        "@octolo/js-dynamic-form": dependency("@octolo/js-dynamic-form"),
+        "@octolo/js-dynamic-form-builder": dependency("@octolo/js-dynamic-form-builder"),
+        "@octolo/js-dynamic-form-web-component": dependency("@octolo/js-dynamic-form-web-component"),
+        "@octolo/js-dynamic-form-react": dependency("@octolo/js-dynamic-form-react"),
+        "@octolo/js-dynamic-form-vue": dependency("@octolo/js-dynamic-form-vue"),
         react: `file:${resolve(root, "node_modules/react")}`,
         "react-dom": `file:${resolve(root, "node_modules/react-dom")}`,
         vue: `file:${resolve(root, "node_modules/vue")}`,
@@ -91,7 +92,7 @@ test("packed archives install, typecheck and export the public API", async (t) =
         "@types/react-dom": `file:${resolve(root, "node_modules/@types/react-dom")}`
       },
       overrides: {
-        "js-dynamic-form": "$js-dynamic-form"
+        "@octolo/js-dynamic-form": "$@octolo/js-dynamic-form"
       }
     }, null, 2));
     await exec("npm", ["install", "--ignore-scripts", "--offline"], { cwd: app });
@@ -121,11 +122,11 @@ test("packed archives install, typecheck and export the public API", async (t) =
   setFormErrors,
   validateForm,
   type FormValue
-} from "js-dynamic-form";
-import { createFormBuilder } from "js-dynamic-form-builder";
-import { JSDynamicFormElement } from "@js-dynamic-form/web-component";
-import { DynamicForm as ReactForm } from "@js-dynamic-form/react";
-import { DynamicForm as VueForm } from "@js-dynamic-form/vue";
+} from "@octolo/js-dynamic-form";
+import { createFormBuilder } from "@octolo/js-dynamic-form-builder";
+import { JSDynamicFormElement } from "@octolo/js-dynamic-form-web-component";
+import { DynamicForm as ReactForm } from "@octolo/js-dynamic-form-react";
+import { DynamicForm as VueForm } from "@octolo/js-dynamic-form-vue";
 
 const empty: FormValue = null;
 void empty;
@@ -145,10 +146,10 @@ void ReactForm;
 void VueForm;
 `);
     await exec(process.execPath, [resolve(app, "node_modules/typescript/lib/tsc.js"), "-p", "tsconfig.json"], { cwd: app });
-    await writeFile(resolve(app, "check.js"), `import * as core from "js-dynamic-form";
-import * as builder from "js-dynamic-form-builder";
-import * as react from "@js-dynamic-form/react";
-import * as vue from "@js-dynamic-form/vue";
+    await writeFile(resolve(app, "check.js"), `import * as core from "@octolo/js-dynamic-form";
+import * as builder from "@octolo/js-dynamic-form-builder";
+import * as react from "@octolo/js-dynamic-form-react";
+import * as vue from "@octolo/js-dynamic-form-vue";
 console.log(JSON.stringify({
   core: Object.keys(core).sort(),
   builder: typeof builder.createFormBuilder,
@@ -181,11 +182,11 @@ console.log(JSON.stringify({
       t.skip("no Chrome, Chromium or Edge available");
       return;
     }
-    const coreUrl = pathToFileURL(resolve(app, "node_modules/js-dynamic-form/dist/index.js")).href;
-    const elementUrl = pathToFileURL(resolve(app, "node_modules/@js-dynamic-form/web-component/dist/index.js")).href;
+    const coreUrl = pathToFileURL(resolve(app, "node_modules/@octolo/js-dynamic-form/dist/index.js")).href;
+    const elementUrl = pathToFileURL(resolve(app, "node_modules/@octolo/js-dynamic-form-web-component/dist/index.js")).href;
     const page = resolve(app, "element.html");
     await writeFile(page, `<!doctype html><pre id="out"></pre>
-<script type="importmap">${JSON.stringify({ imports: { "js-dynamic-form": coreUrl } })}</script>
+<script type="importmap">${JSON.stringify({ imports: { "@octolo/js-dynamic-form": coreUrl } })}</script>
 <script type="module">
 import { JSDynamicFormElement } from "${elementUrl}";
 const host = document.createElement("js-dynamic-form");

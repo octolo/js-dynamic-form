@@ -1,7 +1,7 @@
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { PropType } from "vue";
-import { destroyForm, readForm, renderForm } from "js-dynamic-form";
-import type { FormConfig, FormOptions, FormValues } from "js-dynamic-form";
+import { destroyForm, readForm, renderForm } from "@octolo/js-dynamic-form";
+import type { FormConfig, FormOptions, FormValues } from "@octolo/js-dynamic-form";
 
 export const DynamicForm = defineComponent({
   name: "DynamicForm",

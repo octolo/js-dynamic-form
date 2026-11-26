@@ -1,4 +1,4 @@
-import type { ColorScheme, FormConfig } from "js-dynamic-form";
+import type { ColorScheme, FormConfig } from "@octolo/js-dynamic-form";
 import { addIds, cleanNodes, cloneConfig, findNode, getList, removeNode } from "./model.ts";
 import type { BuilderView, EditableConfig, FormBuilder, FormBuilderOptions, ThemeColors } from "./types.ts";
 import { builderShell, queryElement, renderRoot } from "./builder-view.ts";

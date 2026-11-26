@@ -1,7 +1,12 @@
 {
-  "name": "@js-dynamic-form/web-component",
+  "name": "@octolo/js-dynamic-form-web-component",
   "version": "0.1.0",
   "description": "Web Component wrapper for js-dynamic-form.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/octolo/js-dynamic-form.git",
+    "directory": "packages/web-component"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -17,7 +22,7 @@
     "browser"
   ],
   "dependencies": {
-    "js-dynamic-form": "^0.1.0"
+    "@octolo/js-dynamic-form": "^0.1.0"
   },
   "license": "MIT",
   "sideEffects": true

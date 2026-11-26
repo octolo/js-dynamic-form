@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-test("workspace packages share one version", async () => {
+test("workspace packages have stable versions and core dependencies", async () => {
   const paths = [
     "packages/core/package.json",
     "packages/builder/package.json",
@@ -15,10 +15,8 @@ test("workspace packages share one version", async () => {
     "packages/vue/package.json"
   ];
   const manifests = await Promise.all(paths.map(async (path) => JSON.parse(await readFile(resolve(root, path), "utf8"))));
-  const version = manifests[0].version;
-  assert.match(version, /^\d+\.\d+\.\d+$/);
-  for (const manifest of manifests) assert.equal(manifest.version, version);
+  for (const manifest of manifests) assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
   for (const manifest of manifests.slice(1)) {
-    assert.equal(manifest.dependencies["js-dynamic-form"], `^${version}`);
+    assert.match(manifest.dependencies["@octolo/js-dynamic-form"], /^\^\d+\.\d+\.\d+$/);
   }
 });

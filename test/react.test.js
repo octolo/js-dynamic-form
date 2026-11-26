@@ -16,7 +16,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const harness = `
 import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { DynamicForm } from "@js-dynamic-form/react";
+import { DynamicForm } from "@octolo/js-dynamic-form-react";
 
 const nameConfig = { fields: [{ type: "field", inputType: "text", name: "name", label: "Nom", required: true }] };
 const emailConfig = { fields: [{ type: "field", inputType: "email", name: "email", label: "E-mail", required: true }] };
@@ -112,7 +112,7 @@ test("react package imports and renders without a DOM", async () => {
   assert.doesNotMatch(html, /<form/);
   const source = await readFile(resolve(root, "packages/react/dist/index.js"), "utf8");
   assert.match(source, /from "react"/);
-  assert.match(source, /from "js-dynamic-form"/);
+  assert.match(source, /from "@octolo\/js-dynamic-form"/);
   assert.doesNotMatch(source, /react\.production/);
   assert.ok(source.length < 20000);
 });

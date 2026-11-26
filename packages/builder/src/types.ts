@@ -9,7 +9,7 @@ import type {
   FieldService,
   FormConfig,
   FormOptions
-} from "js-dynamic-form";
+} from "@octolo/js-dynamic-form";
 
 export interface FormBuilderTheme {
   value: string;

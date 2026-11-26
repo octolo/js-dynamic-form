@@ -17,7 +17,7 @@ function coreGlobal(shim) {
   return {
     name: "js-dynamic-form-global",
     setup(build) {
-      build.onResolve({ filter: /^js-dynamic-form$/ }, (args) => ({
+      build.onResolve({ filter: /^@octolo\/js-dynamic-form$/ }, (args) => ({
         path: args.path,
         namespace: "js-dynamic-form-global"
       }));

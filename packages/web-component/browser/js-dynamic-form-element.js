@@ -24,7 +24,7 @@ var JSDynamicFormElement = (() => {
     JSDynamicFormElement: () => JSDynamicFormElement
   });
 
-  // js-dynamic-form-global:js-dynamic-form
+  // js-dynamic-form-global:@octolo/js-dynamic-form
   var api = globalThis.JSDynamicForm;
   var configureForm = api.configureForm;
   var resetFormConfiguration = api.resetFormConfiguration;

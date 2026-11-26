@@ -1,23 +1,23 @@
-# @js-dynamic-form/react
+# @octolo/js-dynamic-form-react
 
-Composant React pour `js-dynamic-form`. React et React DOM sont des
+Composant React pour `@octolo/js-dynamic-form`. React et React DOM sont des
 `peerDependencies` : ils ne sont pas inclus dans ce paquet. Le composant
 monte le cœur dans un effet client et ne lit ni `window` ni `document`
 pendant le rendu serveur.
 
 ```bash
-npm install js-dynamic-form @js-dynamic-form/react react react-dom
+npm install @octolo/js-dynamic-form @octolo/js-dynamic-form-react react react-dom
 ```
 
 Le CSS du cœur reste à charger par l’application :
 
 ```js
-import "js-dynamic-form/base.css";
-import "js-dynamic-form/themes/default.css";
+import "@octolo/js-dynamic-form/base.css";
+import "@octolo/js-dynamic-form/themes/default.css";
 ```
 
 ```tsx
-import { DynamicForm } from "@js-dynamic-form/react";
+import { DynamicForm } from "@octolo/js-dynamic-form-react";
 
 <DynamicForm
   config={config}

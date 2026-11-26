@@ -1,4 +1,4 @@
-import type { FormNode } from "js-dynamic-form";
+import type { FormNode } from "@octolo/js-dynamic-form";
 import type { EditableConfig, EditableNode, EditableOption } from "./types.ts";
 
 const OPTIONAL_FIELD_PROPERTIES = [

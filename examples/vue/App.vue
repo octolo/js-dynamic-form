@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from "vue";
-import { DynamicForm } from "@js-dynamic-form/vue";
+import { DynamicForm } from "@octolo/js-dynamic-form-vue";
 
 const config = {
   name: "contact",

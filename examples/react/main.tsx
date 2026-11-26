@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { DynamicForm } from "@js-dynamic-form/react";
-import type { ColorScheme, FormConfig, FormValue, FormValues } from "js-dynamic-form";
-import "js-dynamic-form/base.css";
-import "js-dynamic-form/themes/default.css";
+import { DynamicForm } from "@octolo/js-dynamic-form-react";
+import type { ColorScheme, FormConfig, FormValue, FormValues } from "@octolo/js-dynamic-form";
+import "@octolo/js-dynamic-form/base.css";
+import "@octolo/js-dynamic-form/themes/default.css";
 
 const config: FormConfig = {
   name: "contact",

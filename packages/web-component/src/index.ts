@@ -5,8 +5,8 @@ import {
   renderForm,
   setFormErrors,
   validateForm
-} from "js-dynamic-form";
-import type { FormConfig, FormErrors, FormOptions, FormValues, ValidationOptions } from "js-dynamic-form";
+} from "@octolo/js-dynamic-form";
+import type { FormConfig, FormErrors, FormOptions, FormValues, ValidationOptions } from "@octolo/js-dynamic-form";
 
 const TAG_NAME = "js-dynamic-form";
 

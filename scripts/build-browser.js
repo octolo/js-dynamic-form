@@ -24,7 +24,7 @@ function coreGlobal() {
   return {
   name: "js-dynamic-form-global",
   setup(build) {
-    build.onResolve({ filter: /^js-dynamic-form$/ }, (args) => ({
+    build.onResolve({ filter: /^@octolo\/js-dynamic-form$/ }, (args) => ({
       path: args.path,
       namespace: "js-dynamic-form-global"
     }));
@@ -115,7 +115,7 @@ await esbuild.build({
   format: "esm",
   platform: "neutral",
   target: "es2022",
-  external: ["js-dynamic-form"],
+  external: ["@octolo/js-dynamic-form"],
   sourcemap: true,
   logLevel: "warning"
 });
@@ -146,7 +146,7 @@ await esbuild.build({
   format: "esm",
   platform: "neutral",
   target: "es2022",
-  external: ["js-dynamic-form"],
+  external: ["@octolo/js-dynamic-form"],
   sourcemap: true,
   logLevel: "warning"
 });
@@ -176,7 +176,7 @@ await esbuild.build({
   platform: "neutral",
   target: "es2022",
   jsx: "automatic",
-  external: ["js-dynamic-form", "react", "react-dom", "react/jsx-runtime", "react/jsx-dev-runtime"],
+  external: ["@octolo/js-dynamic-form", "react", "react-dom", "react/jsx-runtime", "react/jsx-dev-runtime"],
   sourcemap: true,
   logLevel: "warning"
 });
@@ -191,7 +191,7 @@ await esbuild.build({
   format: "esm",
   platform: "neutral",
   target: "es2022",
-  external: ["js-dynamic-form", "vue"],
+  external: ["@octolo/js-dynamic-form", "vue"],
   sourcemap: true,
   logLevel: "warning"
 });
