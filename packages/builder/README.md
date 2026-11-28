@@ -35,6 +35,11 @@ Le constructeur propose tous les types `input` HTML standards, ainsi que
 `textarea` et `select`. Les champs `radio` et `select` acceptent une liste
 d’options au format `valeur|label|selected`.
 
+Pour `selectapi`, l’éditeur permet de choisir indépendamment la présentation
+des résultats et de la sélection. Le préréglage `inputs/selectapi.html`
+montre les sous-titres sur deux lignes et sous le champ, y compris en mode
+étiquettes.
+
 La structure commence par le formulaire de départ. Il ne peut pas être supprimé.
 Son en-tête, comme celui d’une ligne, d’un bloc ou d’un formulaire imbriqué,
 ajoute un input, un bloc, un formulaire, une ligne ou un séparateur.

@@ -48,6 +48,7 @@ test("public api renders and validates a form", () => {
     "clearFormErrors",
     "configureForm",
     "contrastColor",
+    "createField",
     "createSemanticPalette",
     "destroyForm",
     "escapeHtml",

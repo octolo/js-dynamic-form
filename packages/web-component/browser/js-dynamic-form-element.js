@@ -31,6 +31,7 @@ var JSDynamicFormElement = (() => {
   var contrastColor = api.contrastColor;
   var createSemanticPalette = api.createSemanticPalette;
   var formHTML = api.formHTML;
+  var createField = api.createField;
   var renderForm = api.renderForm;
   var readForm = api.readForm;
   var setFormErrors = api.setFormErrors;

@@ -14,6 +14,7 @@ function editorPage(coreUrl, builderUrl) {
 <meta charset="utf-8">
 <div id="builder"></div>
 <div id="advanced"></div>
+<div id="select-display"></div>
 <pre id="out"></pre>
 <script src="${coreUrl}"></script>
 <script src="${builderUrl}"></script>
@@ -78,6 +79,15 @@ try {
   });
   const advanced = advancedApi.getConfig().fields[0];
   const advancedPreview = document.querySelector("#advanced [data-preview] form");
+  const displayApi = globalThis.JSDynamicFormBuilder.createFormBuilder(document.querySelector("#select-display"), {
+    fields: [{ type: "field", inputType: "selectapi", name: "person", label: "Personne", appearance: "tags" }]
+  });
+  document.querySelector("#select-display [data-builder] .jdfb-item [data-edit]").click();
+  const displayDialog = document.querySelector("#select-display [data-dialog]");
+  displayDialog.querySelector('[name="optionDisplay"]').value = "stacked";
+  displayDialog.querySelector('[name="selectedDisplay"]').value = "below";
+  displayDialog.querySelector('[value="save"]').click();
+  const displayConfig = displayApi.getConfig().fields[0];
   api.destroy();
   let repeated = true;
   try {
@@ -98,6 +108,8 @@ try {
     valueKey: advanced.valueKey,
     services: advanced.services,
     advancedPreview: advancedPreview instanceof HTMLFormElement,
+    optionDisplay: displayConfig.optionDisplay,
+    selectedDisplay: displayConfig.selectedDisplay,
     empty: document.querySelector("#builder").innerHTML === "",
     preview: Boolean(document.querySelector("#builder [data-preview] form")),
     present,
@@ -105,6 +117,7 @@ try {
     detached: forms.every((form) => form.isConnected === false)
   });
   advancedApi.destroy();
+  displayApi.destroy();
 } catch (error) {
   document.querySelector("#out").textContent = JSON.stringify({ error: String(error), stack: error.stack });
 }
@@ -139,6 +152,8 @@ test("builder adds, edits, deletes, moves and destroys", async (t) => {
     assert.equal(result.services[0].position, "left");
     assert.equal(result.services[0].stateIcons.true.class, "fa-solid fa-star");
     assert.equal(result.advancedPreview, true);
+    assert.equal(result.optionDisplay, "stacked");
+    assert.equal(result.selectedDisplay, "below");
     assert.equal(result.empty, true);
     assert.equal(result.preview, false);
     assert.equal(result.present, true);

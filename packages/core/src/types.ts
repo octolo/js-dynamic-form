@@ -94,6 +94,13 @@ export interface FormOptions {
   widgets?: Record<string, FormWidget>;
 }
 
+export interface FieldInstance {
+  element: HTMLFormElement;
+  control: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null;
+  mount(container: HTMLElement): void;
+  destroy(): void;
+}
+
 export interface FormErrors {
   form?: string | readonly string[];
   fields?: Record<string, string | readonly string[]>;
@@ -303,6 +310,8 @@ export interface SelectApiField extends Omit<FieldCommon, "value"> {
   valuePath?: string;
   displayPath?: string;
   hintPath?: string;
+  optionDisplay?: "inline" | "stacked";
+  selectedDisplay?: "inline" | "stacked" | "below";
   search?: boolean;
   searchParam?: string;
 }

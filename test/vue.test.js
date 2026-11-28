@@ -9,13 +9,13 @@ import * as esbuild from "esbuild";
 import { browserPath, runBrowser } from "./browser.js";
 import { createSSRApp, h } from "vue";
 import { renderToString } from "vue/server-renderer";
-import { DynamicForm } from "../packages/vue/dist/index.js";
+import { DynamicField, DynamicForm } from "../packages/vue/dist/index.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 const harness = `
 import { createApp, h, nextTick, reactive, ref } from "vue";
-import { DynamicForm } from "@octolo/js-dynamic-form-vue";
+import { DynamicField, DynamicForm } from "@octolo/js-dynamic-form-vue";
 
 const nameConfig = reactive({ fields: [{ type: "field", inputType: "text", name: "name", label: "Nom", required: true }] });
 const emailConfig = { fields: [{ type: "field", inputType: "email", name: "email", label: "E-mail", required: true }] };
@@ -26,13 +26,24 @@ const formOptions = ref(options);
 let form = null;
 const app = createApp({
   setup() {
-    return () => h(DynamicForm, {
-      config: config.value,
-      options: formOptions.value,
-      onChange: (values) => { window.changed = values; },
-      onSubmit: (values, event) => { window.submitted = { values, type: event.type }; },
-      ref: (instance) => { form = instance?.$el?.querySelector?.("form") ?? instance?.$el ?? null; }
-    });
+    return () => h("div", [
+      h(DynamicForm, {
+        config: config.value,
+        options: formOptions.value,
+        onChange: (values) => { window.changed = values; },
+        onSubmit: (values, event) => { window.submitted = { values, type: event.type }; },
+        ref: (instance) => { form = instance?.$el?.querySelector?.("form") ?? instance?.$el ?? null; }
+      }),
+      h(DynamicField, {
+        field: { type: "field", inputType: "text", name: "query", label: "Base" },
+        type: "search",
+        name: "query",
+        label: "Recherche",
+        options: [{ value: "ada", label: "Ada" }],
+        placeholder: "Rechercher",
+        onChange: (value) => { window.fieldChanged = value; }
+      })
+    ]);
   }
 });
 async function main() {
@@ -40,6 +51,12 @@ app.mount("#app");
 await nextTick();
 const host = document.querySelector("#app");
 const mounted = Boolean(host.querySelector('[name="name"]'));
+const fieldMounted = Boolean(host.querySelector('[name="query"]'));
+const query = host.querySelector('[name="query"]');
+const fieldType = query.type;
+query.value = "Ada";
+query.dispatchEvent(new Event("input", { bubbles: true }));
+const fieldChanged = window.fieldChanged;
 const firstForm = host.querySelector("form");
 nameConfig.fields[0].label = "Muté";
 await nextTick();
@@ -58,7 +75,7 @@ await nextTick();
 const optionsUpdated = host.querySelector("form") !== afterConfig;
 app.unmount();
 document.querySelector("#out").textContent = JSON.stringify({
-  mounted, deepStable, changed, submitted, updated, optionsUpdated, removed: document.querySelector("form") === null, unused: Boolean(form)
+  mounted, fieldMounted, fieldType, fieldChanged, deepStable, changed, submitted, updated, optionsUpdated, removed: document.querySelectorAll("form").length === 0, unused: Boolean(form)
 });
 }
 main().catch((error) => {
@@ -78,6 +95,14 @@ test("vue package imports and renders without a DOM", async () => {
   const html = await renderToString(app);
   assert.match(html, /<div/);
   assert.doesNotMatch(html, /<form/);
+  const fieldApp = createSSRApp({
+    setup() {
+      return () => h(DynamicField, { type: "search", name: "query", label: "Recherche" });
+    }
+  });
+  const fieldHtml = await renderToString(fieldApp);
+  assert.match(fieldHtml, /<div/);
+  assert.doesNotMatch(fieldHtml, /<form/);
   const source = await readFile(resolve(root, "packages/vue/dist/index.js"), "utf8");
   assert.match(source, /from "vue"/);
   assert.match(source, /from "@octolo\/js-dynamic-form"/);
@@ -112,6 +137,9 @@ test("vue component mounts, updates and unmounts", async (t) => {
     const result = JSON.parse(match[1]);
     assert.equal(result.error, undefined, result.stack || result.error);
     assert.equal(result.mounted, true);
+    assert.equal(result.fieldMounted, true);
+    assert.equal(result.fieldType, "search");
+    assert.equal(result.fieldChanged, "Ada");
     assert.equal(result.deepStable, true);
     assert.deepEqual(result.changed, { name: "Ada" });
     assert.equal(result.submitted.type, "submit");

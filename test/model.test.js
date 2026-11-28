@@ -36,6 +36,24 @@ test("cleanField keeps the keys that belong to the current input type", async ()
   assert.equal(cleaned.appearance, "tags");
 });
 
+test("builder saves selectapi display settings and clears them for other types", async () => {
+  const { cleanField, saveField } = await import("../packages/builder/dist/model.js");
+  const node = { type: "field", inputType: "selectapi" };
+  const data = new FormData();
+  data.set("inputType", "selectapi");
+  data.set("label", "Personne");
+  data.set("name", "person");
+  data.set("optionDisplay", "stacked");
+  data.set("selectedDisplay", "below");
+  saveField(node, data);
+  assert.equal(cleanField(node).optionDisplay, "stacked");
+  assert.equal(cleanField(node).selectedDisplay, "below");
+  data.set("inputType", "text");
+  saveField(node, data);
+  assert.equal(cleanField(node).optionDisplay, undefined);
+  assert.equal(cleanField(node).selectedDisplay, undefined);
+});
+
 test("saveField serializes autocomplete, formats, date range and tag limits", async () => {
   const { cleanField, saveField } = await import("../packages/builder/dist/model.js");
   const city = { type: "field", inputType: "text" };

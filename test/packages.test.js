@@ -24,6 +24,7 @@ test("workspace ESM entries export the public API", async () => {
     "clearFormErrors",
     "configureForm",
     "contrastColor",
+    "createField",
     "createSemanticPalette",
     "destroyForm",
     "escapeHtml",
@@ -40,6 +41,7 @@ test("workspace ESM entries export the public API", async () => {
   assert.equal(typeof react.DynamicForm, "function");
   const vue = await import("../packages/vue/dist/index.js");
   assert.equal(typeof vue.DynamicForm, "object");
+  assert.equal(typeof vue.DynamicField, "object");
   const reactSource = await readFile(resolve(root, "packages/react/dist/index.js"), "utf8");
   const vueSource = await readFile(resolve(root, "packages/vue/dist/index.js"), "utf8");
   assert.doesNotMatch(reactSource, /react\.production/);
@@ -114,6 +116,7 @@ test("packed archives install, typecheck and export the public API", async (t) =
   clearFormErrors,
   configureForm,
   createSemanticPalette,
+  createField,
   destroyForm,
   formHTML,
   readForm,
@@ -126,12 +129,13 @@ test("packed archives install, typecheck and export the public API", async (t) =
 import { createFormBuilder } from "@octolo/js-dynamic-form-builder";
 import { JSDynamicFormElement } from "@octolo/js-dynamic-form-web-component";
 import { DynamicForm as ReactForm } from "@octolo/js-dynamic-form-react";
-import { DynamicForm as VueForm } from "@octolo/js-dynamic-form-vue";
+import { DynamicField as VueField, DynamicForm as VueForm } from "@octolo/js-dynamic-form-vue";
 
 const empty: FormValue = null;
 void empty;
 void configureForm;
 void createSemanticPalette;
+void createField;
 void resetFormConfiguration;
 void formHTML;
 void renderForm;
@@ -144,6 +148,7 @@ void createFormBuilder;
 void JSDynamicFormElement;
 void ReactForm;
 void VueForm;
+void VueField;
 `);
     await exec(process.execPath, [resolve(app, "node_modules/typescript/lib/tsc.js"), "-p", "tsconfig.json"], { cwd: app });
     await writeFile(resolve(app, "check.js"), `import * as core from "@octolo/js-dynamic-form";
@@ -163,6 +168,7 @@ console.log(JSON.stringify({
       "clearFormErrors",
       "configureForm",
       "contrastColor",
+      "createField",
       "createSemanticPalette",
       "destroyForm",
       "escapeHtml",

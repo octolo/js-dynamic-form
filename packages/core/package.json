@@ -1,6 +1,6 @@
 {
   "name": "@octolo/js-dynamic-form",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Vanilla JavaScript library that renders a form from a JSON config.",
   "repository": {
     "type": "git",

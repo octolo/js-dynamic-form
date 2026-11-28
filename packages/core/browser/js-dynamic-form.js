@@ -24,6 +24,7 @@ var JSDynamicForm = (() => {
     clearFormErrors: () => clearFormErrors,
     configureForm: () => configureForm,
     contrastColor: () => contrastColor,
+    createField: () => createField,
     createSemanticPalette: () => createSemanticPalette,
     destroyForm: () => destroyForm,
     escapeHtml: () => escapeHtml,
@@ -295,6 +296,8 @@ var JSDynamicForm = (() => {
   }
 
   // src/select-api.ts
+  var detailsSerial = 0;
+  var selectionDetails = /* @__PURE__ */ new WeakMap();
   function tooltipTextColor(color) {
     return /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(color) ? contrastColor(color) : "";
   }
@@ -352,6 +355,8 @@ var JSDynamicForm = (() => {
       optionalAttribute("data-value-path", field.valuePath),
       optionalAttribute("data-display-path", field.displayPath),
       optionalAttribute("data-hint-path", field.hintPath),
+      optionalAttribute("data-option-display", field.optionDisplay === "stacked" ? "stacked" : ""),
+      optionalAttribute("data-selected-display", field.selectedDisplay === "stacked" || field.selectedDisplay === "below" ? field.selectedDisplay : ""),
       optionalAttribute("data-search-param", field.search ? field.searchParam : ""),
       optionalAttribute("data-selected", selectedToken(field.value)),
       optionalAttribute("data-placeholder", tags ? field.placeholder : ""),
@@ -375,12 +380,18 @@ var JSDynamicForm = (() => {
     const placeholder = escapeHtml(field.placeholder || "");
     const label = escapeHtml(field.label || field.name || "Liste");
     const disabled = field.disabled ? " disabled" : "";
+    const details = field.selectedDisplay === "below" ? `<span class="jdf-select-api-details" data-select-api-details aria-live="polite" hidden></span>` : "";
     if (isTagsField(field)) {
       const search2 = `<input type="search" data-select-api-search role="combobox" aria-autocomplete="list" aria-expanded="false" placeholder="${placeholder}" autocomplete="off" aria-label="${label}"${disabled}>`;
-      return `<span class="jdf-select-api"${tagColorStyle(field)} data-select-api${selectApiDataset(field)}><select class="jdf-select-api-native"${attributes} tabindex="-1" aria-hidden="true">${localTagOptions(field)}</select><span class="jdf-tags-control" data-tags-control><span class="jdf-tags" data-select-api-tags></span>${search2}</span><span class="jdf-select-api-panel" data-select-api-panel hidden><span class="jdf-select-api-options" data-select-api-options role="listbox"></span></span></span>`;
+      const controls2 = `<span class="jdf-tags-control" data-tags-control><span class="jdf-tags" data-select-api-tags></span>${search2}</span><span class="jdf-select-api-panel" data-select-api-panel hidden><span class="jdf-select-api-options" data-select-api-options role="listbox"></span></span>`;
+      const body2 = details ? `<span class="jdf-select-api-anchor">${controls2}</span>${details}` : controls2;
+      return `<span class="jdf-select-api"${tagColorStyle(field)} data-select-api${selectApiDataset(field)}><select class="jdf-select-api-native"${attributes} tabindex="-1" aria-hidden="true">${localTagOptions(field)}</select>${body2}</span>`;
     }
     const search = field.search ? `<input type="search" class="jdf-select-api-panel-search" data-select-api-search placeholder="Rechercher" autocomplete="off" aria-label="Rechercher">` : "";
-    return `<span class="jdf-select-api" data-select-api${selectApiDataset(field)}><select class="jdf-select-api-native"${attributes} tabindex="-1" aria-hidden="true"><option value="">${placeholder}</option></select><button class="jdf-select-api-button" type="button" data-select-api-toggle aria-label="${label}" aria-expanded="false"${disabled}><span data-select-api-value>${placeholder}</span><span class="jdf-select-api-caret" aria-hidden="true"></span></button><span class="jdf-select-api-panel" data-select-api-panel hidden>${search}<span class="jdf-select-api-options" data-select-api-options role="listbox"></span></span></span>`;
+    const selectionLabel = field.selectedDisplay === "stacked" || field.selectedDisplay === "below" ? ` data-select-api-label="${label}"` : "";
+    const controls = `<button class="jdf-select-api-button" type="button" data-select-api-toggle${selectionLabel} aria-label="${label}" aria-expanded="false"${disabled}><span data-select-api-value>${placeholder}</span><span class="jdf-select-api-caret" aria-hidden="true"></span></button><span class="jdf-select-api-panel" data-select-api-panel hidden>${search}<span class="jdf-select-api-options" data-select-api-options role="listbox"></span></span>`;
+    const body = details ? `<span class="jdf-select-api-anchor">${controls}</span>${details}` : controls;
+    return `<span class="jdf-select-api" data-select-api${selectApiDataset(field)}><select class="jdf-select-api-native"${attributes} tabindex="-1" aria-hidden="true"><option value="">${placeholder}</option></select>${body}</span>`;
   }
   function apiList(body, path) {
     const text = String(path || "");
@@ -391,12 +402,6 @@ var JSDynamicForm = (() => {
   function apiText(value) {
     if (value == null) return "";
     return String(value);
-  }
-  function apiLabel(item, displayPath, hintPath) {
-    const display = apiText(pathValue(item, displayPath));
-    const hint = hintPath ? apiText(pathValue(item, hintPath)) : "";
-    if (!hint || hint === display) return display;
-    return `${display} \u2014 ${hint}`;
   }
   function storedSelection(widget) {
     const raw = widget.dataset.selected ?? "";
@@ -414,10 +419,62 @@ var JSDynamicForm = (() => {
   function apiOption(widget, item, selected) {
     const option = document.createElement("option");
     const value = apiText(pathValue(item, widget.dataset.valuePath));
+    const title = apiText(pathValue(item, widget.dataset.displayPath));
+    const hint = widget.dataset.hintPath ? apiText(pathValue(item, widget.dataset.hintPath)) : "";
     option.value = value;
-    option.textContent = apiLabel(item, widget.dataset.displayPath, widget.dataset.hintPath);
+    option.textContent = hint && hint !== title ? `${title} \u2014 ${hint}` : title;
+    option.dataset.title = title;
+    if (hint && hint !== title) option.dataset.hint = hint;
     option.selected = value !== "" && selected.has(value);
     return option;
+  }
+  function renderOptionText(target, option, mode) {
+    const title = option.dataset.title ?? option.textContent ?? "";
+    const hint = option.dataset.hint;
+    if (mode === "inline") {
+      target.textContent = option.textContent;
+      return;
+    }
+    if (mode !== "stacked" || !hint) {
+      target.textContent = title;
+      return;
+    }
+    const titleNode = document.createElement("span");
+    titleNode.className = "jdf-select-api-title";
+    titleNode.textContent = title;
+    const hintNode = document.createElement("span");
+    hintNode.className = "jdf-select-api-hint";
+    hintNode.textContent = hint;
+    target.replaceChildren(titleNode, document.createTextNode(" "), hintNode);
+  }
+  function renderSelectionDetails(widget, selected) {
+    const details = selectionDetails.get(widget) ?? widget.querySelector("[data-select-api-details]");
+    if (!(details instanceof HTMLElement)) return;
+    selectionDetails.set(widget, details);
+    const item = widget.closest("[data-repeatable-field-item]");
+    const frame = widget.closest(".jdf-repeatable-control-frame");
+    if (item instanceof HTMLElement && frame instanceof HTMLElement && frame.parentElement === item && details.parentElement !== item) {
+      frame.after(details);
+    }
+    if (!details.id) details.id = `jdf-select-api-details-${++detailsSerial}`;
+    const surface = widget.querySelector(isTagsWidget(widget) ? "[data-select-api-search]" : "[data-select-api-toggle]");
+    if (surface instanceof HTMLElement) {
+      const descriptions = (surface.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean);
+      if (!descriptions.includes(details.id)) surface.setAttribute("aria-describedby", [...descriptions, details.id].join(" "));
+    }
+    details.replaceChildren();
+    for (const option of selected) {
+      if (!option.value || !option.dataset.hint) continue;
+      const item2 = document.createElement("span");
+      if (isTagsWidget(widget)) {
+        const title = document.createElement("strong");
+        title.textContent = `${option.dataset.title ?? option.value} : `;
+        item2.append(title);
+      }
+      item2.append(document.createTextNode(option.dataset.hint));
+      details.append(item2);
+    }
+    details.hidden = !details.childNodes.length;
   }
   function searchValue(widget) {
     const search = widget.querySelector("[data-select-api-search]");
@@ -454,7 +511,7 @@ var JSDynamicForm = (() => {
       button.dataset.selectApiOption = option.value;
       button.setAttribute("role", "option");
       button.setAttribute("aria-selected", String(option.selected));
-      button.textContent = option.textContent;
+      renderOptionText(button, option, widget.dataset.optionDisplay || "inline");
       if (option.disabled) button.disabled = true;
       list.append(button);
     }
@@ -469,7 +526,7 @@ var JSDynamicForm = (() => {
       const tag = document.createElement("span");
       tag.className = "jdf-tag";
       const text = document.createElement("span");
-      text.textContent = option.textContent;
+      renderOptionText(text, option, widget.dataset.selectedDisplay || "inline");
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "jdf-tag-remove";
@@ -486,6 +543,7 @@ var JSDynamicForm = (() => {
       search.placeholder = [...select.selectedOptions].some((option) => option.value) ? "" : placeholder;
       search.disabled = select.disabled;
     }
+    renderSelectionDetails(widget, [...select.selectedOptions]);
   }
   function syncSelectApi(widget) {
     const select = querySelect(widget);
@@ -497,18 +555,26 @@ var JSDynamicForm = (() => {
     }
     const value = widget.querySelector("[data-select-api-value]");
     if (!(value instanceof HTMLElement)) return;
-    value.textContent = select.selectedOptions[0]?.textContent || select.options[0]?.textContent || "";
+    const selected = select.selectedOptions[0] ?? select.options[0];
+    if (selected) renderOptionText(value, selected, widget.dataset.selectedDisplay || "inline");
+    else value.textContent = "";
+    const surface = widget.querySelector("[data-select-api-toggle]");
+    if (surface instanceof HTMLElement && surface.dataset.selectApiLabel) {
+      const title = selected?.value ? selected.dataset.title ?? selected.textContent ?? "" : "";
+      const hint = widget.dataset.selectedDisplay === "stacked" ? selected?.dataset.hint : "";
+      surface.setAttribute("aria-label", [surface.dataset.selectApiLabel, title, hint].filter(Boolean).join(" : "));
+    }
+    renderSelectionDetails(widget, selected ? [selected] : []);
     renderSelectApiOptions(widget);
   }
   function placeholderOption(select) {
     return [...select.options].find((option) => option.value === "" && !option.disabled) ?? null;
   }
   function retainSelections(select, selected) {
-    for (const [value, label] of selected) {
+    for (const [value, previous] of selected) {
       if (!value || [...select.options].some((option2) => option2.value === value)) continue;
-      const option = document.createElement("option");
-      option.value = value;
-      option.textContent = label || value;
+      const option = previous.cloneNode(true);
+      if (!(option instanceof HTMLOptionElement)) throw new TypeError("Invalid select API option");
       option.selected = true;
       select.append(option);
     }
@@ -518,11 +584,16 @@ var JSDynamicForm = (() => {
     if (!select?.isConnected) return;
     const previous = /* @__PURE__ */ new Map();
     for (const option of select.options) {
-      if (option.value && option.selected) previous.set(option.value, option.textContent ?? option.value);
+      if (option.value && option.selected) previous.set(option.value, option);
     }
     const selected = new Set(previous.size ? [...previous.keys()] : storedSelection(widget));
     for (const value of selected) {
-      if (!previous.has(value)) previous.set(value, value);
+      if (!previous.has(value)) {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = value;
+        previous.set(value, option);
+      }
     }
     const placeholder = isTagsWidget(widget) ? null : placeholderOption(select);
     select.replaceChildren();
@@ -530,9 +601,8 @@ var JSDynamicForm = (() => {
     for (const item of apiList(body, widget.dataset.listPath)) select.append(apiOption(widget, item, selected));
     retainSelections(select, previous);
     widget.dataset.selectApiState = "ready";
-    if (widget.dataset.searchParam) syncSelectApi(widget);
-    else filterSelectApi(widget);
-    if (isTagsWidget(widget)) renderTags(widget, select);
+    if (!widget.dataset.searchParam) filterSelectApi(widget);
+    syncSelectApi(widget);
   }
   function failSelectApi(widget) {
     const select = querySelect(widget);
@@ -2984,6 +3054,7 @@ ${fieldPart}`;
     }
   }
   function clearPresentedErrors(form) {
+    const errorIds = new Set([...form.querySelectorAll("[data-field-error]")].map((slot) => slot.id).filter(Boolean));
     for (const host of form.querySelectorAll(".jdf-invalid")) host.classList.remove("jdf-invalid");
     for (const slot of form.querySelectorAll("[data-field-error]")) {
       if (!(slot instanceof HTMLElement)) continue;
@@ -2992,7 +3063,9 @@ ${fieldPart}`;
     }
     for (const control of form.querySelectorAll("[aria-invalid]")) {
       control.removeAttribute("aria-invalid");
-      control.removeAttribute("aria-describedby");
+      const descriptions = (control.getAttribute("aria-describedby") ?? "").split(/\s+/).filter((id) => id && !errorIds.has(id));
+      if (descriptions.length) control.setAttribute("aria-describedby", descriptions.join(" "));
+      else control.removeAttribute("aria-describedby");
     }
     for (const mark of form.querySelectorAll(".jdf-error-mark")) mark.remove();
   }
@@ -3065,7 +3138,8 @@ ${fieldPart}`;
     const surface = host.dataset.appearance === "tags" ? host.querySelector("[data-select-api-search]") : host.querySelector("[data-select-api-toggle]");
     if (!(surface instanceof HTMLElement) || surface === control) return;
     surface.setAttribute("aria-invalid", "true");
-    surface.setAttribute("aria-describedby", descriptionId);
+    const descriptions = (surface.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean);
+    if (!descriptions.includes(descriptionId)) surface.setAttribute("aria-describedby", [...descriptions, descriptionId].join(" "));
   }
   function mirrorCompositeValidity(control, descriptionId) {
     const host = control.closest("[data-interval], [data-otp]");
@@ -4141,9 +4215,13 @@ ${fieldPart}`;
     syncTooltipDismiss();
     const form = container.querySelector("form");
     if (!(form instanceof HTMLFormElement)) throw new TypeError("Missing form");
+    initializeForm(form, config, options, rendered.widgetFields);
+    return form;
+  }
+  function initializeForm(form, config, options, widgetFields) {
     form.noValidate = true;
     rememberForm(form, config, options);
-    errorState(form).widgetFields = rendered.widgetFields;
+    errorState(form).widgetFields = widgetFields;
     ensureErrorUi(form);
     eventCleanups.set(form, bindFormEvents(form));
     nameFields(form);
@@ -4160,7 +4238,37 @@ ${fieldPart}`;
     mountWidgets(form);
     mountTriggerFields(form);
     syncTooltipText(form);
-    return form;
+  }
+  function createField(field, options = {}) {
+    const config = { fields: [field] };
+    const rendered = renderFormMarkup(config, options);
+    const template = document.createElement("template");
+    template.innerHTML = rendered.html;
+    const form = template.content.querySelector("form");
+    if (!(form instanceof HTMLFormElement)) throw new TypeError("Missing form");
+    const control = [...form.querySelectorAll("input, select, textarea")].find(
+      (candidate) => !candidate.hasAttribute("data-widget-ui") && !candidate.hasAttribute("data-select-api-search") && !candidate.hasAttribute("data-field-service")
+    );
+    const primaryControl = control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement ? control : null;
+    let mounted = false;
+    let destroyed = false;
+    return {
+      element: form,
+      control: primaryControl,
+      mount(container) {
+        if (destroyed) throw new Error("Cannot mount a destroyed field");
+        container.append(form);
+        if (mounted) return;
+        initializeForm(form, config, options, rendered.widgetFields);
+        mounted = true;
+      },
+      destroy() {
+        if (destroyed) return;
+        if (mounted) destroyForm(form);
+        else form.remove();
+        destroyed = true;
+      }
+    };
   }
   function destroyForm(form) {
     closeTooltips(form);

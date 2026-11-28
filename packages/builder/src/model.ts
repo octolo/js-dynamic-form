@@ -209,7 +209,7 @@ export const TYPE_FIELD_KEYS = {
   textarea: ["rows", "minLength", "maxLength"],
   checkbox: ["checkboxLabel", "hideCheckboxLabel", "stateLabels", "stateColors", "stateIcons", "appearance", "tristate", "checked"],
   select: ["options", "size", "multiple", "appearance", "availableLabel", "selectedLabel", "availableSearchLabel", "selectedSearchLabel", "addAllLabel", "searchable"],
-  selectapi: ["appearance", "tagColor", "freeValue", "limit", "options", "url", "listPath", "valuePath", "displayPath", "hintPath", "search", "searchParam"],
+  selectapi: ["appearance", "tagColor", "freeValue", "limit", "options", "url", "listPath", "valuePath", "displayPath", "hintPath", "optionDisplay", "selectedDisplay", "search", "searchParam"],
   address: ["url", "searchParam", "resultsPath", "displayPaths", "mappings", "params", "parts", "minLength", "debounce", "limit", "details", "searchLabel", "detailsLabel", "attributionLabel", "attributionUrl"],
   trigger: ["previewLines", "moreLabel", "lessLabel", "emptyLabel"],
   button: [],
@@ -524,6 +524,11 @@ export function saveField(node: EditableNode, data: FormData) {
   saveTagValues(node, data);
   saveTagColor(node, data);
   saveTagLimit(node, data);
+  if (node.inputType === "selectapi" && data.get("optionDisplay") === "stacked") node.optionDisplay = "stacked";
+  else delete node.optionDisplay;
+  const selectedDisplay = data.get("selectedDisplay");
+  if (node.inputType === "selectapi" && (selectedDisplay === "stacked" || selectedDisplay === "below")) node.selectedDisplay = selectedDisplay;
+  else delete node.selectedDisplay;
   saveAdvancedText(node, data);
   saveDateRange(node, data);
   saveRepeatable(node, data);

@@ -1,4 +1,4 @@
-import type { FormConfig, FormOptions, FormValues } from "./types.ts";
+import type { FieldConfig, FieldInstance, FormConfig, FormOptions, FormValues } from "./types.ts";
 import { contrastColor, createSemanticPalette } from "./colors.ts";
 import { configureForm, resetFormConfiguration } from "./config.ts";
 import { escapeHtml } from "./text.ts";
@@ -24,6 +24,7 @@ export { clearFormErrors, setFormErrors, validateForm } from "./validation.ts";
 export { formHTML };
 
 export type {
+  FieldInstance,
   FieldView,
   NodeView,
   AddressField,
@@ -97,9 +98,14 @@ export function renderForm(container: HTMLElement, config: FormConfig = {}, opti
   syncTooltipDismiss();
   const form = container.querySelector("form");
   if (!(form instanceof HTMLFormElement)) throw new TypeError("Missing form");
+  initializeForm(form, config, options, rendered.widgetFields);
+  return form;
+}
+
+function initializeForm(form: HTMLFormElement, config: FormConfig, options: FormOptions, widgetFields: FieldConfig[]): void {
   form.noValidate = true;
   rememberForm(form, config, options);
-  errorState(form).widgetFields = rendered.widgetFields;
+  errorState(form).widgetFields = widgetFields;
   ensureErrorUi(form);
   eventCleanups.set(form, bindFormEvents(form));
 
@@ -117,8 +123,44 @@ export function renderForm(container: HTMLElement, config: FormConfig = {}, opti
   mountWidgets(form);
   mountTriggerFields(form);
   syncTooltipText(form);
+}
 
-  return form;
+/** Create a detached single-field form instance for mounting in a non-form container. */
+export function createField(field: FieldConfig, options: FormOptions = {}): FieldInstance {
+  const config: FormConfig = { fields: [field] };
+  const rendered = renderFormMarkup(config, options);
+  const template = document.createElement("template");
+  template.innerHTML = rendered.html;
+  const form = template.content.querySelector("form");
+  if (!(form instanceof HTMLFormElement)) throw new TypeError("Missing form");
+  const control = [...form.querySelectorAll("input, select, textarea")].find(candidate =>
+    !candidate.hasAttribute("data-widget-ui")
+    && !candidate.hasAttribute("data-select-api-search")
+    && !candidate.hasAttribute("data-field-service")
+  );
+  const primaryControl = control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement
+    ? control
+    : null;
+  let mounted = false;
+  let destroyed = false;
+
+  return {
+    element: form,
+    control: primaryControl,
+    mount(container) {
+      if (destroyed) throw new Error("Cannot mount a destroyed field");
+      container.append(form);
+      if (mounted) return;
+      initializeForm(form, config, options, rendered.widgetFields);
+      mounted = true;
+    },
+    destroy() {
+      if (destroyed) return;
+      if (mounted) destroyForm(form);
+      else form.remove();
+      destroyed = true;
+    }
+  };
 }
 
 /**

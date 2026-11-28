@@ -14,7 +14,7 @@ function page(sourceUrl) {
 <div id="app"></div>
 <pre id="out"></pre>
 <script type="module">
-import { destroyForm, renderForm } from "${sourceUrl}";
+import { destroyForm, readForm, renderForm } from "${sourceUrl}";
 
 const calls = [];
 window.fetch = async () => {
@@ -105,6 +105,87 @@ test("destroyForm removes the form, cancels a delayed search and can be repeated
     assert.equal(result.before, result.after);
     assert.ok(result.before >= 1);
     assert.equal(result.itemsAfter, result.itemsBefore);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+function fieldInstancePage(sourceUrl) {
+  return `<!doctype html>
+<meta charset="utf-8">
+<table><thead><tr><th id="target"></th></tr></thead></table>
+<pre id="out"></pre>
+<script type="module">
+import { createField, readForm } from "${sourceUrl}";
+try {
+  let fetches = 0;
+  window.fetch = async () => {
+    fetches += 1;
+    return new Response(JSON.stringify({ data: { results: [{ id: "ada", name: "Ada" }] } }), {
+      status: 200,
+      headers: { "content-type": "application/json" }
+    });
+  };
+  const instance = createField({
+    type: "field",
+    inputType: "search",
+    name: "query",
+    label: "Recherche",
+    placeholder: "Rechercher"
+  });
+  const detached = !instance.element.isConnected;
+  const target = document.querySelector("#target");
+  instance.mount(target);
+  instance.control.value = "Ada";
+  instance.control.dispatchEvent(new Event("input", { bubbles: true }));
+  const value = readForm(instance.element).query;
+  const mounted = instance.element.parentElement === target && instance.control.form === instance.element;
+  instance.destroy();
+  const destroyed = instance.element.isConnected === false;
+  instance.destroy();
+
+  const advanced = createField({
+    type: "field",
+    inputType: "selectapi",
+    name: "person",
+    label: "Personne",
+    url: "https://example.test/people",
+    listPath: "data.results",
+    valuePath: "id",
+    displayPath: "name"
+  });
+  advanced.mount(target);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const advancedMounted = advanced.element.querySelector("[data-select-api-state='ready']") !== null;
+  advanced.destroy();
+  document.querySelector("#out").textContent = JSON.stringify({ detached, mounted, value, destroyed, advancedMounted, fetches });
+} catch (error) {
+  document.querySelector("#out").textContent = JSON.stringify({ error: String(error), stack: error.stack });
+}
+</script>`;
+}
+
+test("createField creates a mountable single-field instance", async (t) => {
+  const executable = await browserPath();
+  if (!executable) {
+    t.skip("no Chrome, Chromium or Edge available");
+    return;
+  }
+  const directory = await mkdtemp(resolve(tmpdir(), "jdf-field-instance-"));
+  const file = resolve(directory, "field-instance.html");
+  try {
+    await writeFile(file, fieldInstancePage(pathToFileURL(resolve(root, "packages/core/dist/index.js")).href));
+    const stdout = await runBrowser(executable, pathToFileURL(file).href);
+    const match = stdout.match(/<pre id="out">([\s\S]*?)<\/pre>/);
+    assert.ok(match, stdout);
+    const result = JSON.parse(match[1]);
+    assert.equal(result.error, undefined, result.stack || result.error);
+    assert.equal(result.detached, true);
+    assert.equal(result.mounted, true);
+    assert.equal(result.value, "Ada");
+    assert.equal(result.destroyed, true);
+    assert.equal(result.advancedMounted, true);
+    assert.equal(result.fetches, 1);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

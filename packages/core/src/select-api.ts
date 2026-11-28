@@ -3,6 +3,9 @@ import { attribute, optionalAttribute, safeColor, safeResourceUrl } from "./html
 import { escapeHtml, pathValue } from "./text.ts";
 import type { FieldView } from "./types.ts";
 
+let detailsSerial = 0;
+const selectionDetails = new WeakMap<HTMLElement, HTMLElement>();
+
 function tooltipTextColor(color: string): string {
   return /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(color) ? contrastColor(color) : "";
 }
@@ -66,6 +69,8 @@ function selectApiDataset(field: FieldView): string {
     optionalAttribute("data-value-path", field.valuePath),
     optionalAttribute("data-display-path", field.displayPath),
     optionalAttribute("data-hint-path", field.hintPath),
+    optionalAttribute("data-option-display", field.optionDisplay === "stacked" ? "stacked" : ""),
+    optionalAttribute("data-selected-display", field.selectedDisplay === "stacked" || field.selectedDisplay === "below" ? field.selectedDisplay : ""),
     optionalAttribute("data-search-param", field.search ? field.searchParam : ""),
     optionalAttribute("data-selected", selectedToken(field.value)),
     optionalAttribute("data-placeholder", tags ? field.placeholder : ""),
@@ -93,14 +98,24 @@ export function selectApiControl({ field, attributes }: { field?: FieldView; att
   const placeholder = escapeHtml(field.placeholder || "");
   const label = escapeHtml(field.label || field.name || "Liste");
   const disabled = field.disabled ? " disabled" : "";
+  const details = field.selectedDisplay === "below"
+    ? `<span class="jdf-select-api-details" data-select-api-details aria-live="polite" hidden></span>`
+    : "";
   if (isTagsField(field)) {
     const search = `<input type="search" data-select-api-search role="combobox" aria-autocomplete="list" aria-expanded="false" placeholder="${placeholder}" autocomplete="off" aria-label="${label}"${disabled}>`;
-    return `<span class="jdf-select-api"${tagColorStyle(field)} data-select-api${selectApiDataset(field)}><select class="jdf-select-api-native"${attributes} tabindex="-1" aria-hidden="true">${localTagOptions(field)}</select><span class="jdf-tags-control" data-tags-control><span class="jdf-tags" data-select-api-tags></span>${search}</span><span class="jdf-select-api-panel" data-select-api-panel hidden><span class="jdf-select-api-options" data-select-api-options role="listbox"></span></span></span>`;
+    const controls = `<span class="jdf-tags-control" data-tags-control><span class="jdf-tags" data-select-api-tags></span>${search}</span><span class="jdf-select-api-panel" data-select-api-panel hidden><span class="jdf-select-api-options" data-select-api-options role="listbox"></span></span>`;
+    const body = details ? `<span class="jdf-select-api-anchor">${controls}</span>${details}` : controls;
+    return `<span class="jdf-select-api"${tagColorStyle(field)} data-select-api${selectApiDataset(field)}><select class="jdf-select-api-native"${attributes} tabindex="-1" aria-hidden="true">${localTagOptions(field)}</select>${body}</span>`;
   }
   const search = field.search
     ? `<input type="search" class="jdf-select-api-panel-search" data-select-api-search placeholder="Rechercher" autocomplete="off" aria-label="Rechercher">`
     : "";
-  return `<span class="jdf-select-api" data-select-api${selectApiDataset(field)}><select class="jdf-select-api-native"${attributes} tabindex="-1" aria-hidden="true"><option value="">${placeholder}</option></select><button class="jdf-select-api-button" type="button" data-select-api-toggle aria-label="${label}" aria-expanded="false"${disabled}><span data-select-api-value>${placeholder}</span><span class="jdf-select-api-caret" aria-hidden="true"></span></button><span class="jdf-select-api-panel" data-select-api-panel hidden>${search}<span class="jdf-select-api-options" data-select-api-options role="listbox"></span></span></span>`;
+  const selectionLabel = field.selectedDisplay === "stacked" || field.selectedDisplay === "below"
+    ? ` data-select-api-label="${label}"`
+    : "";
+  const controls = `<button class="jdf-select-api-button" type="button" data-select-api-toggle${selectionLabel} aria-label="${label}" aria-expanded="false"${disabled}><span data-select-api-value>${placeholder}</span><span class="jdf-select-api-caret" aria-hidden="true"></span></button><span class="jdf-select-api-panel" data-select-api-panel hidden>${search}<span class="jdf-select-api-options" data-select-api-options role="listbox"></span></span>`;
+  const body = details ? `<span class="jdf-select-api-anchor">${controls}</span>${details}` : controls;
+  return `<span class="jdf-select-api" data-select-api${selectApiDataset(field)}><select class="jdf-select-api-native"${attributes} tabindex="-1" aria-hidden="true"><option value="">${placeholder}</option></select>${body}</span>`;
 }
 
 function apiList(body: unknown, path: string | undefined): unknown[] {
@@ -113,13 +128,6 @@ function apiList(body: unknown, path: string | undefined): unknown[] {
 function apiText(value: unknown): string {
   if (value == null) return "";
   return String(value);
-}
-
-function apiLabel(item: unknown, displayPath: string | undefined, hintPath: string | undefined): string {
-  const display = apiText(pathValue(item, displayPath));
-  const hint = hintPath ? apiText(pathValue(item, hintPath)) : "";
-  if (!hint || hint === display) return display;
-  return `${display} — ${hint}`;
 }
 
 function storedSelection(widget: HTMLElement): string[] {
@@ -139,10 +147,64 @@ function storedSelection(widget: HTMLElement): string[] {
 function apiOption(widget: HTMLElement, item: unknown, selected: ReadonlySet<string>): HTMLOptionElement {
   const option = document.createElement("option");
   const value = apiText(pathValue(item, widget.dataset.valuePath));
+  const title = apiText(pathValue(item, widget.dataset.displayPath));
+  const hint = widget.dataset.hintPath ? apiText(pathValue(item, widget.dataset.hintPath)) : "";
   option.value = value;
-  option.textContent = apiLabel(item, widget.dataset.displayPath, widget.dataset.hintPath);
+  option.textContent = hint && hint !== title ? `${title} — ${hint}` : title;
+  option.dataset.title = title;
+  if (hint && hint !== title) option.dataset.hint = hint;
   option.selected = value !== "" && selected.has(value);
   return option;
+}
+
+function renderOptionText(target: HTMLElement, option: HTMLOptionElement, mode: string): void {
+  const title = option.dataset.title ?? option.textContent ?? "";
+  const hint = option.dataset.hint;
+  if (mode === "inline") {
+    target.textContent = option.textContent;
+    return;
+  }
+  if (mode !== "stacked" || !hint) {
+    target.textContent = title;
+    return;
+  }
+  const titleNode = document.createElement("span");
+  titleNode.className = "jdf-select-api-title";
+  titleNode.textContent = title;
+  const hintNode = document.createElement("span");
+  hintNode.className = "jdf-select-api-hint";
+  hintNode.textContent = hint;
+  target.replaceChildren(titleNode, document.createTextNode(" "), hintNode);
+}
+
+function renderSelectionDetails(widget: HTMLElement, selected: readonly HTMLOptionElement[]): void {
+  const details = selectionDetails.get(widget) ?? widget.querySelector("[data-select-api-details]");
+  if (!(details instanceof HTMLElement)) return;
+  selectionDetails.set(widget, details);
+  const item = widget.closest("[data-repeatable-field-item]");
+  const frame = widget.closest(".jdf-repeatable-control-frame");
+  if (item instanceof HTMLElement && frame instanceof HTMLElement && frame.parentElement === item && details.parentElement !== item) {
+    frame.after(details);
+  }
+  if (!details.id) details.id = `jdf-select-api-details-${++detailsSerial}`;
+  const surface = widget.querySelector(isTagsWidget(widget) ? "[data-select-api-search]" : "[data-select-api-toggle]");
+  if (surface instanceof HTMLElement) {
+    const descriptions = (surface.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean);
+    if (!descriptions.includes(details.id)) surface.setAttribute("aria-describedby", [...descriptions, details.id].join(" "));
+  }
+  details.replaceChildren();
+  for (const option of selected) {
+    if (!option.value || !option.dataset.hint) continue;
+    const item = document.createElement("span");
+    if (isTagsWidget(widget)) {
+      const title = document.createElement("strong");
+      title.textContent = `${option.dataset.title ?? option.value} : `;
+      item.append(title);
+    }
+    item.append(document.createTextNode(option.dataset.hint));
+    details.append(item);
+  }
+  details.hidden = !details.childNodes.length;
 }
 
 function searchValue(widget: HTMLElement): string {
@@ -183,7 +245,7 @@ function renderSelectApiOptions(widget: HTMLElement): void {
     button.dataset.selectApiOption = option.value;
     button.setAttribute("role", "option");
     button.setAttribute("aria-selected", String(option.selected));
-    button.textContent = option.textContent;
+    renderOptionText(button, option, widget.dataset.optionDisplay || "inline");
     if (option.disabled) button.disabled = true;
     list.append(button);
   }
@@ -199,7 +261,7 @@ function renderTags(widget: HTMLElement, select: HTMLSelectElement): void {
     const tag = document.createElement("span");
     tag.className = "jdf-tag";
     const text = document.createElement("span");
-    text.textContent = option.textContent;
+    renderOptionText(text, option, widget.dataset.selectedDisplay || "inline");
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "jdf-tag-remove";
@@ -216,6 +278,7 @@ function renderTags(widget: HTMLElement, select: HTMLSelectElement): void {
     search.placeholder = [...select.selectedOptions].some(option => option.value) ? "" : placeholder;
     search.disabled = select.disabled;
   }
+  renderSelectionDetails(widget, [...select.selectedOptions]);
 }
 
 export function syncSelectApi(widget: HTMLElement): void {
@@ -228,7 +291,16 @@ export function syncSelectApi(widget: HTMLElement): void {
   }
   const value = widget.querySelector("[data-select-api-value]");
   if (!(value instanceof HTMLElement)) return;
-  value.textContent = select.selectedOptions[0]?.textContent || select.options[0]?.textContent || "";
+  const selected = select.selectedOptions[0] ?? select.options[0];
+  if (selected) renderOptionText(value, selected, widget.dataset.selectedDisplay || "inline");
+  else value.textContent = "";
+  const surface = widget.querySelector("[data-select-api-toggle]");
+  if (surface instanceof HTMLElement && surface.dataset.selectApiLabel) {
+    const title = selected?.value ? (selected.dataset.title ?? selected.textContent ?? "") : "";
+    const hint = widget.dataset.selectedDisplay === "stacked" ? selected?.dataset.hint : "";
+    surface.setAttribute("aria-label", [surface.dataset.selectApiLabel, title, hint].filter(Boolean).join(" : "));
+  }
+  renderSelectionDetails(widget, selected ? [selected] : []);
   renderSelectApiOptions(widget);
 }
 
@@ -236,12 +308,11 @@ function placeholderOption(select: HTMLSelectElement): HTMLOptionElement | null 
   return [...select.options].find(option => option.value === "" && !option.disabled) ?? null;
 }
 
-function retainSelections(select: HTMLSelectElement, selected: ReadonlyMap<string, string>): void {
-  for (const [value, label] of selected) {
+function retainSelections(select: HTMLSelectElement, selected: ReadonlyMap<string, HTMLOptionElement>): void {
+  for (const [value, previous] of selected) {
     if (!value || [...select.options].some(option => option.value === value)) continue;
-    const option = document.createElement("option");
-    option.value = value;
-    option.textContent = label || value;
+    const option = previous.cloneNode(true);
+    if (!(option instanceof HTMLOptionElement)) throw new TypeError("Invalid select API option");
     option.selected = true;
     select.append(option);
   }
@@ -250,13 +321,18 @@ function retainSelections(select: HTMLSelectElement, selected: ReadonlyMap<strin
 function fillSelectApi(widget: HTMLElement, body: unknown): void {
   const select = querySelect(widget);
   if (!select?.isConnected) return;
-  const previous = new Map<string, string>();
+  const previous = new Map<string, HTMLOptionElement>();
   for (const option of select.options) {
-    if (option.value && option.selected) previous.set(option.value, option.textContent ?? option.value);
+    if (option.value && option.selected) previous.set(option.value, option);
   }
   const selected = new Set(previous.size ? [...previous.keys()] : storedSelection(widget));
   for (const value of selected) {
-    if (!previous.has(value)) previous.set(value, value);
+    if (!previous.has(value)) {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = value;
+      previous.set(value, option);
+    }
   }
   const placeholder = isTagsWidget(widget) ? null : placeholderOption(select);
   select.replaceChildren();
@@ -264,9 +340,8 @@ function fillSelectApi(widget: HTMLElement, body: unknown): void {
   for (const item of apiList(body, widget.dataset.listPath)) select.append(apiOption(widget, item, selected));
   retainSelections(select, previous);
   widget.dataset.selectApiState = "ready";
-  if (widget.dataset.searchParam) syncSelectApi(widget);
-  else filterSelectApi(widget);
-  if (isTagsWidget(widget)) renderTags(widget, select);
+  if (!widget.dataset.searchParam) filterSelectApi(widget);
+  syncSelectApi(widget);
 }
 
 function failSelectApi(widget: HTMLElement): void {

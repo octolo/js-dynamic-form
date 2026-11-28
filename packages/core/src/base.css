@@ -720,6 +720,12 @@
   position: relative;
 }
 
+.jdf-form .jdf-select-api-anchor {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+
 .jdf-form [data-field] .jdf-select-api-native {
   position: absolute;
   width: 1px;
@@ -806,6 +812,45 @@
 
 .jdf-form .jdf-select-api-options button[aria-selected="true"] {
   font-weight: 650;
+}
+
+.jdf-form .jdf-select-api-title,
+.jdf-form .jdf-select-api-hint {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.jdf-form .jdf-select-api-hint,
+.jdf-form .jdf-select-api-details {
+  font-size: 0.875em;
+}
+
+.jdf-form .jdf-select-api-details {
+  display: grid;
+  gap: 0.25rem;
+  color: var(--jdf-muted, inherit);
+  overflow-wrap: anywhere;
+}
+
+.jdf-form .jdf-select-api-details[hidden] {
+  display: none;
+}
+
+.jdf-form .jdf-row-fields > .jdf-repeatable-field:has(> .jdf-repeatable-field-items > .jdf-repeatable-field-item:last-child > .jdf-select-api-details:not([hidden])) > [data-repeatable-field-add] {
+  margin-top: 0.75rem;
+}
+
+.jdf-form [data-selected-display="stacked"] .jdf-select-api-button,
+.jdf-form [data-selected-display="stacked"] .jdf-tag {
+  height: auto;
+}
+
+.jdf-form [data-selected-display="stacked"] [data-select-api-value] {
+  min-width: 0;
+}
+
+.jdf-form [data-selected-display="stacked"] .jdf-tag > span {
+  white-space: normal;
 }
 
 .jdf-form .jdf-tags-control {

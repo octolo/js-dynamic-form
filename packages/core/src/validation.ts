@@ -310,6 +310,7 @@ export function ensureErrorUi(form: HTMLFormElement): void {
 }
 
 function clearPresentedErrors(form: HTMLFormElement): void {
+  const errorIds = new Set([...form.querySelectorAll("[data-field-error]")].map(slot => slot.id).filter(Boolean));
   for (const host of form.querySelectorAll(".jdf-invalid")) host.classList.remove("jdf-invalid");
   for (const slot of form.querySelectorAll("[data-field-error]")) {
     if (!(slot instanceof HTMLElement)) continue;
@@ -318,7 +319,9 @@ function clearPresentedErrors(form: HTMLFormElement): void {
   }
   for (const control of form.querySelectorAll("[aria-invalid]")) {
     control.removeAttribute("aria-invalid");
-    control.removeAttribute("aria-describedby");
+    const descriptions = (control.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(id => id && !errorIds.has(id));
+    if (descriptions.length) control.setAttribute("aria-describedby", descriptions.join(" "));
+    else control.removeAttribute("aria-describedby");
   }
   for (const mark of form.querySelectorAll(".jdf-error-mark")) mark.remove();
 }
@@ -400,7 +403,8 @@ function mirrorSelectApiValidity(control: FormControl, descriptionId: string): v
     : host.querySelector("[data-select-api-toggle]");
   if (!(surface instanceof HTMLElement) || surface === control) return;
   surface.setAttribute("aria-invalid", "true");
-  surface.setAttribute("aria-describedby", descriptionId);
+  const descriptions = (surface.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean);
+  if (!descriptions.includes(descriptionId)) surface.setAttribute("aria-describedby", [...descriptions, descriptionId].join(" "));
 }
 
 function mirrorCompositeValidity(control: FormControl, descriptionId: string): void {

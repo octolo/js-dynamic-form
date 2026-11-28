@@ -218,6 +218,8 @@ export function selectApiFieldForm(node: EditableNode) {
     textInput("valuePath", "Chemin de la valeur", node.valuePath, 'placeholder="data.id"'),
     textInput("displayPath", "Chemin d’affichage", node.displayPath, 'placeholder="data.fullname"'),
     textInput("hintPath", "Chemin de distinction", node.hintPath, 'placeholder="data.email, facultatif"'),
+    `<label>Affichage des choix<select name="optionDisplay"><option value="inline"${node.optionDisplay !== "stacked" ? " selected" : ""}>Sur une ligne</option><option value="stacked"${node.optionDisplay === "stacked" ? " selected" : ""}>Titre et sous-titre sur deux lignes</option></select></label>`,
+    `<label>Affichage de la sélection<select name="selectedDisplay"><option value="inline"${!node.selectedDisplay || node.selectedDisplay === "inline" ? " selected" : ""}>Sur une ligne</option><option value="stacked"${node.selectedDisplay === "stacked" ? " selected" : ""}>Titre et sous-titre sur deux lignes</option><option value="below"${node.selectedDisplay === "below" ? " selected" : ""}>Sous-titre sous le champ</option></select></label>`,
     textInput("placeholder", "Placeholder", node.placeholder),
     tags ? textInput("tagColor", "Couleur des étiquettes", node.tagColor, 'placeholder="#7c3aed, vide = contraste automatique"') : "",
     tags ? checkboxInput("freeValue", "Autoriser une valeur libre", node.freeValue) : "",

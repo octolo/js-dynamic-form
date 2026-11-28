@@ -8,6 +8,276 @@ import { browserPath, runBrowser } from "./browser.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
+function displayPage(sourceUrl, baseCss, themeCss) {
+  return `<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="${baseCss}">
+<link rel="stylesheet" href="${themeCss}">
+<style>.jdf-form { width: 240px; }</style>
+<div id="app"></div><pre id="out"></pre>
+<script type="module">
+import { renderForm, readForm, setFormErrors, clearFormErrors } from "${sourceUrl}";
+const items = [
+  { id: "ada", name: "Ada", detail: "Ada explique ce choix avec un texte assez long pour dépasser la largeur du champ." },
+  { id: "grace", name: "Grace", detail: "Deuxième description" },
+  { id: "none", name: "Sans détail", detail: "" }
+];
+window.fetch = async (url) => {
+  const query = new URL(url, location.href).searchParams.get("q") || "";
+  return new Response(JSON.stringify({ items: query ? [] : items }), { status: 200 });
+};
+const common = {
+  type: "field", inputType: "selectapi", url: "people.json", listPath: "items",
+  valuePath: "id", displayPath: "name", hintPath: "detail", optionDisplay: "stacked"
+};
+const form = renderForm(document.querySelector("#app"), { fields: [
+  { ...common, name: "stack", label: "Stack", selectedDisplay: "stacked", value: "ada" },
+  { ...common, name: "below", label: "Below", selectedDisplay: "below" },
+  { ...common, name: "tagsStack", label: "Tags Stack", appearance: "tags", selectedDisplay: "stacked", value: ["ada"] },
+  { ...common, name: "tags", label: "Tags", appearance: "tags", selectedDisplay: "below", search: true, searchParam: "q" }
+] });
+const get = (name) => form.querySelector('[data-field="' + name + '"] [data-select-api]');
+const stack = get("stack"), below = get("below"), tags = get("tags"), tagsStack = get("tagsStack");
+const wait = async (widget) => {
+  const start = Date.now();
+  while (widget.dataset.selectApiState === "loading" && Date.now() - start < 2000) await new Promise(resolve => setTimeout(resolve, 20));
+};
+await Promise.all([wait(stack), wait(below), wait(tags), wait(tagsStack)]);
+stack.querySelector("[data-select-api-toggle]").click();
+const option = stack.querySelector('[data-select-api-option="ada"]');
+const listTitle = option.querySelector(".jdf-select-api-title");
+const listHint = option.querySelector(".jdf-select-api-hint");
+const stackValue = stack.querySelector("[data-select-api-value]");
+const stackedTitle = stackValue.querySelector(".jdf-select-api-title");
+const stackedHint = stackValue.querySelector(".jdf-select-api-hint");
+const listLines = listHint.getBoundingClientRect().top >= listTitle.getBoundingClientRect().bottom;
+const selectedLines = stackedHint.getBoundingClientRect().top >= stackedTitle.getBoundingClientRect().bottom;
+const hintFits = stackedHint.scrollWidth <= stackedHint.clientWidth;
+const stackedName = stack.querySelector("[data-select-api-toggle]").getAttribute("aria-label");
+const tagTitle = tagsStack.querySelector(".jdf-tag .jdf-select-api-title");
+const tagHint = tagsStack.querySelector(".jdf-tag .jdf-select-api-hint");
+const tagLines = tagHint.getBoundingClientRect().top >= tagTitle.getBoundingClientRect().bottom;
+below.querySelector('[data-select-api-option="ada"]').click();
+const belowValue = below.querySelector("[data-select-api-value]").textContent;
+const details = below.querySelector("[data-select-api-details]");
+const belowHint = details.textContent;
+const belowPosition = details.getBoundingClientRect().top >= below.querySelector("[data-select-api-toggle]").getBoundingClientRect().bottom;
+const surface = below.querySelector("[data-select-api-toggle]");
+const belowName = surface.getAttribute("aria-label");
+surface.click();
+const panelGap = below.querySelector("[data-select-api-panel]").getBoundingClientRect().top - surface.getBoundingClientRect().bottom;
+surface.click();
+const describedInitially = surface.getAttribute("aria-describedby");
+setFormErrors(form, { fields: { below: "Erreur" } });
+const describedWithError = surface.getAttribute("aria-describedby");
+clearFormErrors(form);
+const describedAfterClear = surface.getAttribute("aria-describedby");
+below.querySelector('[data-select-api-option="none"]').click();
+const noHint = details.hidden;
+tags.querySelector('[data-select-api-option="ada"]').click();
+await wait(tags);
+tags.querySelector('[data-select-api-option="grace"]').click();
+await wait(tags);
+const tagsBefore = [...tags.querySelectorAll("[data-select-api-details] > span")].map(node => node.textContent);
+const search = tags.querySelector("[data-select-api-search]");
+search.value = "absent";
+search.dispatchEvent(new Event("input", { bubbles: true }));
+await new Promise(resolve => setTimeout(resolve, 650));
+await wait(tags);
+const tagsAfter = [...tags.querySelectorAll("[data-select-api-details] > span")].map(node => node.textContent);
+tags.querySelector('[data-select-api-remove="ada"]').click();
+const tagsRemoved = tags.querySelector("[data-select-api-details]").textContent;
+document.querySelector("#out").textContent = JSON.stringify({
+  listLines, selectedLines, tagLines, hintFits, stackedName, belowName, belowValue, belowHint, belowPosition, panelGap, noHint, tagsBefore, tagsAfter, tagsRemoved,
+  describedInitially, describedWithError, describedAfterClear,
+  values: readForm(form)
+});
+</script>`;
+}
+
+test("selectapi displays structured hints and preserves them across remote searches", async (t) => {
+  const executable = await browserPath();
+  if (!executable) {
+    t.skip("no Chrome, Chromium or Edge available");
+    return;
+  }
+  const directory = await mkdtemp(resolve(tmpdir(), "jdf-select-display-"));
+  const file = resolve(directory, "display.html");
+  try {
+    await writeFile(file, displayPage(
+      pathToFileURL(resolve(root, "packages/core/dist/index.js")).href,
+      pathToFileURL(resolve(root, "packages/core/src/base.css")).href,
+      pathToFileURL(resolve(root, "packages/core/src/themes/default.css")).href
+    ));
+    const stdout = await runBrowser(executable, pathToFileURL(file).href);
+    const match = stdout.match(/<pre id="out">([\s\S]*?)<\/pre>/);
+    assert.ok(match?.[1], stdout);
+    const result = JSON.parse(match[1]);
+    assert.equal(result.listLines, true);
+    assert.equal(result.selectedLines, true);
+    assert.equal(result.tagLines, true);
+    assert.equal(result.hintFits, true);
+    assert.match(result.stackedName, /^Stack : Ada : Ada explique/);
+    assert.equal(result.belowName, "Below : Ada");
+    assert.equal(result.belowValue, "Ada");
+    assert.match(result.belowHint, /^Ada explique ce choix/);
+    assert.equal(result.belowPosition, true);
+    assert.ok(result.panelGap >= 0 && result.panelGap < 10, result.panelGap);
+    assert.match(result.describedInitially, /^jdf-select-api-details-\d+$/);
+    assert.match(result.describedWithError, new RegExp(`^${result.describedInitially} .+-error-below$`));
+    assert.equal(result.describedAfterClear, result.describedInitially);
+    assert.equal(result.noHint, true);
+    assert.deepEqual(result.tagsBefore, [
+      "Ada : Ada explique ce choix avec un texte assez long pour dépasser la largeur du champ.",
+      "Grace : Deuxième description"
+    ]);
+    assert.deepEqual(result.tagsAfter, result.tagsBefore);
+    assert.equal(result.tagsRemoved, "Grace : Deuxième description");
+    assert.deepEqual(result.values, { stack: "ada", below: "none", tagsStack: ["ada"], tags: ["grace"] });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+function repeatableDetailsPage(sourceUrl, baseCss, themeCss) {
+  return `<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="${baseCss}">
+<link rel="stylesheet" href="${themeCss}">
+<style>.jdf-form { width: 260px; }</style>
+<div id="app"></div><pre id="out"></pre>
+<script type="module">
+import { renderForm, readForm } from "${sourceUrl}";
+window.fetch = async () => new Response(JSON.stringify({ items: [
+  { id: "a", name: "Alpha", detail: "Une description assez longue pour occuper plusieurs lignes sous le champ." },
+  { id: "b", name: "Bêta", detail: "Deuxième description" }
+] }), { status: 200 });
+const common = {
+  type: "field", inputType: "selectapi", url: "people.json", listPath: "items",
+  valuePath: "id", displayPath: "name", hintPath: "detail",
+  selectedDisplay: "below", repeatable: true, minItems: 1
+};
+const form = renderForm(document.querySelector("#app"), { fields: [
+  { ...common, name: "reference", label: "Unique", repeatable: false, value: "a" },
+  { ...common, name: "tagsReference", label: "Étiquettes uniques", repeatable: false, appearance: "tags", value: ["a"] },
+  { ...common, name: "single", label: "Simple", value: "a" },
+  { ...common, name: "tags", label: "Étiquettes", appearance: "tags", value: ["a"] },
+  { ...common, name: "services", label: "Services", value: "a", services: [
+    { type: "checkbox", name: "verified", title: "Vérifié" }
+  ] },
+  { type: "row", fields: [
+    { ...common, name: "rowReference", label: "Unique", repeatable: false, value: "a" },
+    { ...common, name: "rowRepeat", label: "Plusieurs", value: "a" }
+  ] }
+] });
+const field = (name) => form.querySelector('[data-repeatable-field="' + name + '"]');
+const wait = async (container) => {
+  const start = Date.now();
+  while (container.querySelector('[data-select-api-state="loading"]') && Date.now() - start < 2000) {
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+};
+await wait(form);
+const spacing = (container) => {
+  const details = container.querySelector("[data-select-api-details]");
+  const surface = container.querySelector("[data-select-api-toggle], .jdf-tags-control");
+  return details.getBoundingClientRect().top - surface.getBoundingClientRect().bottom;
+};
+const measure = (item) => {
+  const frame = item.querySelector(".jdf-repeatable-control-frame");
+  const details = item.querySelector(":scope > [data-select-api-details]");
+  const widget = item.querySelector("[data-select-api]");
+  const surface = widget.querySelector("[data-select-api-toggle], [data-select-api-search]");
+  return {
+    outside: Boolean(details) && !frame.contains(details),
+    below: Boolean(details) && details.getBoundingClientRect().top >= frame.getBoundingClientRect().bottom,
+    text: details?.textContent,
+    id: details?.id,
+    described: surface.getAttribute("aria-describedby"),
+    removeAligned: item.querySelector("[data-repeatable-field-remove]").getBoundingClientRect().bottom <= frame.getBoundingClientRect().bottom + 1
+  };
+};
+const initial = ["single", "tags", "services"].map(name => measure(field(name).querySelector("[data-repeatable-field-item]")));
+field("single").querySelector("[data-repeatable-field-add]").click();
+await wait(field("single"));
+const items = [...field("single").querySelectorAll("[data-repeatable-field-item]")];
+items[1].querySelector('[data-select-api-option="b"]').click();
+const added = measure(items[1]);
+const valuesBefore = readForm(form).single;
+items[1].querySelector("[data-repeatable-field-remove]").click();
+const rowField = field("rowRepeat");
+const rowAdd = rowField.querySelector("[data-repeatable-field-add]");
+const addGap = () => {
+  const last = rowField.querySelector("[data-repeatable-field-item]:last-child");
+  return rowAdd.getBoundingClientRect().top - last.getBoundingClientRect().bottom;
+};
+const rowSelectedGap = addGap();
+rowAdd.click();
+await wait(rowField);
+const emptyGap = addGap();
+const lastRowItem = rowField.querySelector("[data-repeatable-field-item]:last-child");
+lastRowItem.querySelector('[data-select-api-option="b"]').click();
+const secondSelectedGap = addGap();
+document.querySelector("#out").textContent = JSON.stringify({
+  initial, added, valuesBefore, valuesAfter: readForm(form).single,
+  remaining: field("single").querySelectorAll("[data-select-api-details]").length,
+  gaps: {
+    single: spacing(form.querySelector('[data-field="reference"]')),
+    repeat: spacing(field("single")),
+    tagsSingle: spacing(form.querySelector('[data-field="tagsReference"]')),
+    tagsRepeat: spacing(field("tags")),
+    rowSingle: spacing(form.querySelector('[data-field="rowReference"]')),
+    rowRepeat: spacing(field("rowRepeat")),
+    add: rowSelectedGap,
+    emptyAdd: emptyGap,
+    secondAdd: secondSelectedGap
+  }
+});
+</script>`;
+}
+
+test("repeatable selectapi details stay below the framed control in both themes", async (t) => {
+  const executable = await browserPath();
+  if (!executable) {
+    t.skip("no Chrome, Chromium or Edge available");
+    return;
+  }
+  const directory = await mkdtemp(resolve(tmpdir(), "jdf-select-repeatable-"));
+  const file = resolve(directory, "repeatable.html");
+  try {
+    for (const theme of ["default", "underline"]) {
+      await writeFile(file, repeatableDetailsPage(
+        pathToFileURL(resolve(root, "packages/core/dist/index.js")).href,
+        pathToFileURL(resolve(root, "packages/core/src/base.css")).href,
+        pathToFileURL(resolve(root, `packages/core/src/themes/${theme}.css`)).href
+      ));
+      const stdout = await runBrowser(executable, pathToFileURL(file).href);
+      const match = stdout.match(/<pre id="out">([\s\S]*?)<\/pre>/);
+      assert.ok(match?.[1], stdout);
+      const result = JSON.parse(match[1]);
+      for (const item of [...result.initial, result.added]) {
+        assert.equal(item.outside, true, theme);
+        assert.equal(item.below, true, theme);
+        assert.equal(item.removeAligned, true, theme);
+        assert.equal(item.described, item.id, theme);
+        assert.match(item.text, /description/i);
+      }
+      assert.notEqual(result.initial[0].id, result.added.id);
+      assert.deepEqual(result.valuesBefore, ["a", "b"]);
+      assert.deepEqual(result.valuesAfter, ["a"]);
+      assert.equal(result.remaining, 1);
+      assert.ok(Math.abs(result.gaps.single - result.gaps.repeat) <= 1, JSON.stringify({ theme, gaps: result.gaps }));
+      assert.ok(Math.abs(result.gaps.tagsSingle - result.gaps.tagsRepeat) <= 1, JSON.stringify({ theme, gaps: result.gaps }));
+      assert.ok(Math.abs(result.gaps.rowSingle - result.gaps.rowRepeat) <= 1, JSON.stringify({ theme, gaps: result.gaps }));
+      assert.ok(result.gaps.add >= 8, JSON.stringify({ theme, gaps: result.gaps }));
+      assert.ok(result.gaps.secondAdd >= 8, JSON.stringify({ theme, gaps: result.gaps }));
+      assert.ok(result.gaps.emptyAdd < 1, JSON.stringify({ theme, gaps: result.gaps }));
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 function page(sourceUrl) {
   return `<!doctype html>
 <meta charset="utf-8">

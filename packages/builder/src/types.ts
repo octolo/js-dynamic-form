@@ -132,6 +132,8 @@ export interface EditableNode {
   valuePath?: string;
   displayPath?: string;
   hintPath?: string;
+  optionDisplay?: "inline" | "stacked";
+  selectedDisplay?: "inline" | "stacked" | "below";
   searchParam?: string;
   tagColor?: string;
   resultsPath?: string;

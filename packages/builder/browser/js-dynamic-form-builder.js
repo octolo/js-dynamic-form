@@ -263,7 +263,7 @@ var JSDynamicFormBuilder = (() => {
     textarea: ["rows", "minLength", "maxLength"],
     checkbox: ["checkboxLabel", "hideCheckboxLabel", "stateLabels", "stateColors", "stateIcons", "appearance", "tristate", "checked"],
     select: ["options", "size", "multiple", "appearance", "availableLabel", "selectedLabel", "availableSearchLabel", "selectedSearchLabel", "addAllLabel", "searchable"],
-    selectapi: ["appearance", "tagColor", "freeValue", "limit", "options", "url", "listPath", "valuePath", "displayPath", "hintPath", "search", "searchParam"],
+    selectapi: ["appearance", "tagColor", "freeValue", "limit", "options", "url", "listPath", "valuePath", "displayPath", "hintPath", "optionDisplay", "selectedDisplay", "search", "searchParam"],
     address: ["url", "searchParam", "resultsPath", "displayPaths", "mappings", "params", "parts", "minLength", "debounce", "limit", "details", "searchLabel", "detailsLabel", "attributionLabel", "attributionUrl"],
     trigger: ["previewLines", "moreLabel", "lessLabel", "emptyLabel"],
     button: [],
@@ -550,6 +550,11 @@ var JSDynamicFormBuilder = (() => {
     saveTagValues(node, data);
     saveTagColor(node, data);
     saveTagLimit(node, data);
+    if (node.inputType === "selectapi" && data.get("optionDisplay") === "stacked") node.optionDisplay = "stacked";
+    else delete node.optionDisplay;
+    const selectedDisplay = data.get("selectedDisplay");
+    if (node.inputType === "selectapi" && (selectedDisplay === "stacked" || selectedDisplay === "below")) node.selectedDisplay = selectedDisplay;
+    else delete node.selectedDisplay;
     saveAdvancedText(node, data);
     saveDateRange(node, data);
     saveRepeatable(node, data);
@@ -605,6 +610,7 @@ var JSDynamicFormBuilder = (() => {
   var contrastColor = api.contrastColor;
   var createSemanticPalette = api.createSemanticPalette;
   var formHTML = api.formHTML;
+  var createField = api.createField;
   var renderForm = api.renderForm;
   var readForm = api.readForm;
   var setFormErrors = api.setFormErrors;
@@ -1160,6 +1166,8 @@ var JSDynamicFormBuilder = (() => {
       textInput("valuePath", "Chemin de la valeur", node.valuePath, 'placeholder="data.id"'),
       textInput("displayPath", "Chemin d\u2019affichage", node.displayPath, 'placeholder="data.fullname"'),
       textInput("hintPath", "Chemin de distinction", node.hintPath, 'placeholder="data.email, facultatif"'),
+      `<label>Affichage des choix<select name="optionDisplay"><option value="inline"${node.optionDisplay !== "stacked" ? " selected" : ""}>Sur une ligne</option><option value="stacked"${node.optionDisplay === "stacked" ? " selected" : ""}>Titre et sous-titre sur deux lignes</option></select></label>`,
+      `<label>Affichage de la s\xE9lection<select name="selectedDisplay"><option value="inline"${!node.selectedDisplay || node.selectedDisplay === "inline" ? " selected" : ""}>Sur une ligne</option><option value="stacked"${node.selectedDisplay === "stacked" ? " selected" : ""}>Titre et sous-titre sur deux lignes</option><option value="below"${node.selectedDisplay === "below" ? " selected" : ""}>Sous-titre sous le champ</option></select></label>`,
       textInput("placeholder", "Placeholder", node.placeholder),
       tags ? textInput("tagColor", "Couleur des \xE9tiquettes", node.tagColor, 'placeholder="#7c3aed, vide = contraste automatique"') : "",
       tags ? checkboxInput("freeValue", "Autoriser une valeur libre", node.freeValue) : "",
@@ -1419,7 +1427,7 @@ var JSDynamicFormBuilder = (() => {
     session.dialog.close();
     api2.render();
   }
-  function createField(id) {
+  function createField2(id) {
     return {
       _id: id,
       type: "field",
@@ -1461,7 +1469,7 @@ var JSDynamicFormBuilder = (() => {
   }
   function onBuilderClick(event, session, api2) {
     const addField = clicked(event, "[data-add-field]");
-    if (addField) return openFieldEditor(session, createField(api2.nextNodeId()), addField.dataset.addField, true);
+    if (addField) return openFieldEditor(session, createField2(api2.nextNodeId()), addField.dataset.addField, true);
     const addForm = clicked(event, "[data-add-form]");
     if (addForm) return openFormEditor(session, createRepeater(api2.nextNodeId()), addForm.dataset.addForm, true);
     const addRow = clicked(event, "[data-add-row]");

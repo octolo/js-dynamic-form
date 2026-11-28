@@ -176,6 +176,18 @@ const listedUsers = {
   placeholder: "Choisir une personne"
 };
 
+const listedProducts = {
+  url: "https://dummyjson.com/products?limit=20",
+  listPath: "response.products",
+  valuePath: "id",
+  displayPath: "title",
+  hintPath: "description",
+  optionDisplay: "stacked",
+  selectedDisplay: "below",
+  placeholder: "Choisir un produit",
+  search: true
+};
+
 const nominatimAddress = {
   url: "https://nominatim.openstreetmap.org/search",
   searchParam: "q",
@@ -460,6 +472,32 @@ globalThis.JSDynamicFormPresets = {
         searchParam: "q",
         help: "Interroge l’API après 500 ms"
       }, "Recherche"),
+      pair("stacked", "selectapi", "Deux lignes", {
+        ...listedUsers,
+        hintPath: "email",
+        optionDisplay: "stacked",
+        selectedDisplay: "stacked",
+        help: "Le nom et l’e-mail sont affichés sur deux lignes."
+      }, "Titre et sous-titre"),
+      pair("detailsBelow", "selectapi", "Sous le champ", {
+        ...listedUsers,
+        hintPath: "email",
+        optionDisplay: "stacked",
+        selectedDisplay: "below",
+        help: "L’e-mail du choix sélectionné apparaît sous le champ."
+      }, "Titre et sous-titre"),
+      row("Descriptions longues", [
+        field("productDetails", "selectapi", "Produit", {
+          ...listedProducts,
+          help: "La description du produit sélectionné apparaît sous le champ."
+        }),
+        field("productTags", "selectapi", "Produits", {
+          ...listedProducts,
+          appearance: "tags",
+          placeholder: "Ajouter un produit",
+          help: "Chaque produit sélectionné conserve sa description sous le champ."
+        })
+      ]),
       pair("same", "selectapi", "Sans distinction", { ...listedUsers, search: true }, "Recherche"),
       pair("freeTags", "selectapi", "Valeur libre", {
         appearance: "tags",
@@ -490,6 +528,15 @@ globalThis.JSDynamicFormPresets = {
         hintPath: "email",
         search: true,
         help: "Les étiquettes viennent de l’API"
+      }, "Étiquettes"),
+      pair("tagsDetails", "selectapi", "Détails sous le champ", {
+        ...listedUsers,
+        appearance: "tags",
+        hintPath: "email",
+        optionDisplay: "stacked",
+        selectedDisplay: "below",
+        search: true,
+        help: "Les sous-titres des étiquettes sélectionnées apparaissent sous le champ."
       }, "Étiquettes"),
       row("Couleurs", [
         field("violet", "selectapi", "Violet", {

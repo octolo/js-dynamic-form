@@ -10,6 +10,7 @@ import type {
   FieldsetConfig,
   FileField,
   FormConfig,
+  FieldInstance,
   FormValue,
   HiddenField,
   ImageField,
@@ -236,6 +237,8 @@ const selectApi = {
   valuePath: "id",
   displayPath: "name",
   hintPath: "email",
+  optionDisplay: "stacked",
+  selectedDisplay: "below",
   search: true,
   searchParam: "q"
 } satisfies SelectApiField;
@@ -419,6 +422,8 @@ const semanticPalette = createSemanticPalette("#ffffff");
 const colorScheme: ColorScheme = "auto";
 const formOptions: FormOptions = { colorScheme };
 void formOptions;
+declare const fieldInstance: FieldInstance;
+void fieldInstance;
 
 // @ts-expect-error a number is not a form value
 const numericValue = 1 satisfies FormValue;

@@ -35,6 +35,7 @@ export const resetFormConfiguration = api.resetFormConfiguration;
 export const contrastColor = api.contrastColor;
 export const createSemanticPalette = api.createSemanticPalette;
 export const formHTML = api.formHTML;
+export const createField = api.createField;
 export const renderForm = api.renderForm;
 export const readForm = api.readForm;
 export const setFormErrors = api.setFormErrors;

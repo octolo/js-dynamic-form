@@ -22,7 +22,7 @@ relative part avec les cookies de la page. Ne passez pas une configuration
 écrite par un visiteur sans la contrôler au préalable.
 
 ```js
-import { destroyForm, readForm, renderForm, validateForm } from "@octolo/js-dynamic-form";
+import { createField, destroyForm, readForm, renderForm, validateForm } from "@octolo/js-dynamic-form";
 import type { FormConfig, FormValues } from "@octolo/js-dynamic-form";
 ```
 
@@ -122,6 +122,29 @@ lecture : il reste à charger explicitement.
 `destroyForm(form)` retire les écouteurs ajoutés par `renderForm`, annule les
 recherches `selectapi` encore actives, nettoie les widgets et enlève le
 formulaire. Un second appel ne produit pas d’erreur.
+
+Pour créer un champ seul, `createField` retourne une instance détachée. Montez-la
+dans un conteneur qui n’est pas déjà dans un formulaire ; `control` donne accès
+au contrôle natif principal et `destroy()` nettoie l’instance :
+
+```js
+const search = createField({
+  type: "field",
+  inputType: "search",
+  name: "query",
+  label: "Recherche"
+});
+
+search.mount(document.querySelector("#table-search"));
+search.control?.focus();
+// Quand le champ n’est plus utilisé :
+search.destroy();
+```
+
+`element` est un formulaire autonome à un champ, nécessaire au cycle de vie des
+widgets avancés. Il peut être monté dans un conteneur quelconque, par exemple
+un en-tête de tableau, mais pas à l’intérieur d’un autre `<form>`. Pour ajouter
+un champ à un formulaire existant, passez-le plutôt dans `renderForm`.
 
 ## Adresse
 
@@ -242,6 +265,24 @@ tableau de chaînes. Sans `tagColor`, le fond suit le contraste du thème. Avec
 `freeValue: true` accepte une étiquette absente de la liste. `limit` borne le
 nombre d’étiquettes. Entrée ajoute la saisie, Retour arrière ou Suppr retire
 la dernière lorsque le champ de recherche est vide.
+
+Pour une liste provenant d’une API, `displayPath` désigne le titre et
+`hintPath` le sous-titre. Par défaut, ils sont affichés sur une ligne, séparés
+par un tiret. `optionDisplay: "stacked"` les affiche sur deux lignes dans la
+liste. `selectedDisplay` règle séparément la sélection : `"inline"` (défaut),
+`"stacked"` pour deux lignes dans le champ, ou `"below"` pour le titre dans le
+champ et le sous-titre en dessous. En mode étiquettes, les sous-titres affichés
+sous le champ sont précédés du titre de chaque sélection. Ces options ne
+changent pas les valeurs renvoyées ; sans `hintPath`, seul le titre est affiché.
+
+```js
+{
+  type: "field", inputType: "selectapi", name: "person", label: "Personne",
+  url: "/api/people", listPath: "results", valuePath: "id",
+  displayPath: "name", hintPath: "email",
+  optionDisplay: "stacked", selectedDisplay: "below"
+}
+```
 
 ```js
 { type: "field", inputType: "text", name: "city", label: "Ville", appearance: "autocomplete", options: [{ value: "paris", label: "Paris" }] }
