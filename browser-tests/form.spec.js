@@ -1,0 +1,167 @@
+import { createServer } from "node:http";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+test.beforeEach(async ({ page }) => {
+  await page.goto(pathToFileURL(resolve("browser-tests/form.html")).href);
+  await page.evaluate(() => {
+    window.form = window.JSDynamicForm.renderForm(document.querySelector("#app"), {
+      name: "Contact",
+      fields: [
+        { type: "field", inputType: "email", name: "email", label: "Email", required: true },
+        { type: "field", inputType: "checkbox", name: "other", label: "Other" },
+        { type: "field", inputType: "text", name: "detail", label: "Details", required: true, visibleWhen: { field: "other", equals: true } },
+        { type: "field", inputType: "text", name: "contacts", label: "Contacts", repeatable: true, minItems: 1 },
+        { type: "field", inputType: "submit", name: "send", value: "Send" }
+      ]
+    });
+  });
+});
+
+test("validates conditional fields and reads repeatable values", async ({ page }) => {
+  const detail = page.getByLabel("Details");
+  await expect(detail).toBeHidden();
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByLabel("Email")).toHaveAttribute("aria-invalid", "true");
+
+  await page.getByLabel("Email").fill("user@example.com");
+  await page.getByLabel("Other").check();
+  await expect(detail).toBeVisible();
+  await detail.fill("Additional details");
+  await page.locator('[name="contacts[0]"]').fill("First");
+  await page.locator("[data-repeatable-field-add]").click();
+  await page.locator('[name="contacts[1]"]').fill("Second");
+
+  const result = await page.evaluate(() => ({
+    valid: window.JSDynamicForm.validateForm(window.form, { focus: false }),
+    values: window.JSDynamicForm.readForm(window.form)
+  }));
+  expect(result.valid).toBe(true);
+  expect(result.values).toMatchObject({
+    email: "user@example.com",
+    other: true,
+    detail: "Additional details",
+    contacts: ["First", "Second"]
+  });
+});
+
+test("native submission omits hidden fields and restores their values", async ({ page }) => {
+  const detail = page.getByLabel("Details");
+  await page.getByLabel("Email").fill("user@example.com");
+  await page.getByLabel("Other").check();
+  await detail.fill("Saved value");
+  await page.getByLabel("Other").uncheck();
+  await expect(detail).toBeDisabled();
+  expect(await page.evaluate(() => new FormData(window.form).has("detail"))).toBe(false);
+  await page.getByLabel("Other").check();
+  await expect(detail).toBeEnabled();
+  await expect(detail).toHaveValue("Saved value");
+  expect(await page.evaluate(() => new FormData(window.form).get("detail"))).toBe("Saved value");
+  await page.getByLabel("Other").uncheck();
+
+  let resolveBody;
+  const bodyReceived = new Promise(resolve => { resolveBody = resolve; });
+  const server = createServer((request, response) => {
+    let body = "";
+    request.setEncoding("utf8");
+    request.on("data", chunk => { body += chunk; });
+    request.on("end", () => {
+      resolveBody(body);
+      response.writeHead(200, { "content-type": "text/plain" }).end("ok");
+    });
+  });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const url = `http://127.0.0.1:${server.address().port}/submit`;
+    await page.evaluate(action => {
+      window.form.action = action;
+      window.form.method = "post";
+    }, url);
+    await Promise.all([page.waitForURL(url), page.getByRole("button", { name: "Send" }).click()]);
+    const body = new URLSearchParams(await bodyReceived);
+    expect(body.get("email")).toBe("user@example.com");
+    expect(body.has("detail")).toBe(false);
+  } finally {
+    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  }
+});
+
+test("nested visibility and newly added rows preserve disabled states", async ({ page }) => {
+  await page.evaluate(() => {
+    window.form = window.JSDynamicForm.renderForm(document.querySelector("#app"), {
+      fields: [
+        { type: "field", inputType: "checkbox", name: "parent", label: "Parent" },
+        { type: "field", inputType: "checkbox", name: "child", label: "Child" },
+        {
+          type: "fieldset", legend: "Group", visibleWhen: { field: "parent", equals: true }, fields: [
+            { type: "field", inputType: "text", name: "locked", label: "Locked", disabled: true, value: "kept" },
+            { type: "field", inputType: "text", name: "nested", label: "Nested", value: "remembered", visibleWhen: { field: "child", equals: true } }
+          ]
+        },
+        {
+          type: "repeater", name: "rows", label: "Rows", minItems: 0,
+          form: { fields: [
+            { type: "field", inputType: "text", name: "item", label: "Item", value: "row value", visibleWhen: { field: "child", equals: true } }
+          ] }
+        }
+      ]
+    });
+  });
+  await page.getByLabel("Parent").check();
+  const nested = page.getByLabel("Nested");
+  await expect(nested).toBeDisabled();
+  await page.getByLabel("Parent").uncheck();
+  await page.getByLabel("Parent").check();
+  await expect(nested).toBeDisabled();
+  await expect(page.getByLabel("Locked")).toBeDisabled();
+
+  await page.locator("[data-repeater-add]").click();
+  const item = page.locator('[name="rows[0].item"]');
+  await expect(item).toBeDisabled();
+  expect(await page.evaluate(() => new FormData(window.form).has("rows[0].item"))).toBe(false);
+  await page.getByLabel("Child").check();
+  await expect(nested).toBeEnabled();
+  await expect(nested).toHaveValue("remembered");
+  await expect(item).toBeEnabled();
+  await expect(item).toHaveValue("row value");
+  await expect(page.getByLabel("Locked")).toBeDisabled();
+  await page.getByLabel("Child").uncheck();
+  await page.evaluate(() => window.JSDynamicForm.writeForm(window.form, { rows: [{ item: "written while hidden" }] }));
+  await expect(item).toBeDisabled();
+  await page.getByLabel("Child").check();
+  await expect(item).toBeEnabled();
+  await expect(item).toHaveValue("written while hidden");
+});
+
+test("advanced widgets remain usable after writing values while hidden", async ({ page }) => {
+  await page.evaluate(() => {
+    window.form = window.JSDynamicForm.renderForm(document.querySelector("#app"), {
+      fields: [
+        { type: "field", inputType: "checkbox", name: "show", label: "Show" },
+        { type: "field", inputType: "tel", name: "phone", label: "Phone", format: "phone", visibleWhen: { field: "show", equals: true } },
+        { type: "field", inputType: "selectapi", name: "tags", label: "Tags", appearance: "tags", options: [{ value: "a", label: "A" }], visibleWhen: { field: "show", equals: true } },
+        { type: "field", inputType: "select", name: "cities", label: "Cities", multiple: true, appearance: "dual-list", options: [{ value: "a", label: "A" }], visibleWhen: { field: "show", equals: true } }
+      ]
+    });
+    window.JSDynamicForm.writeForm(window.form, { phone: "+33612345678", tags: ["a"], cities: ["a"] });
+  });
+  await page.getByLabel("Show").check();
+  await expect(page.locator("[data-phone-toggle]")).toBeEnabled();
+  await expect(page.locator("[data-select-api-search]")).toBeEnabled();
+  await expect(page.locator("[data-dual-list] select").first()).toBeEnabled();
+});
+
+test("supports keyboard navigation and has no detectable form accessibility violations", async ({ page, browserName }) => {
+  const nextControl = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+  await page.keyboard.press(nextControl);
+  await expect(page.getByLabel("Email")).toBeFocused();
+  await page.keyboard.press(nextControl);
+  await expect(page.getByLabel("Other")).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(page.getByLabel("Details")).toBeVisible();
+
+  const results = await new AxeBuilder({ page }).include("form").analyze();
+  expect(results.violations).toEqual([]);
+});

@@ -1,24 +1,26 @@
+import { isValidRadius } from "@octolo/js-dynamic-form";
 import type { ColorScheme, FormConfig } from "@octolo/js-dynamic-form";
-import { addIds, cleanNodes, cloneConfig, findNode, getList, removeNode } from "./model.ts";
+import { addIds, cloneConfig, findNode, getList, publishedConfig, removeNode } from "./model.ts";
 import type { BuilderView, EditableConfig, FormBuilder, FormBuilderOptions, ThemeColors } from "./types.ts";
 import { builderShell, queryElement, renderRoot } from "./builder-view.ts";
-import { setBorderClass, setHelpVisible, setInputFlag, setLabelsVisible, setSizeClass, setTooltipsVisible } from "./builder-controls.ts";
+import { setBorderClass, setFieldPeriod, setHelpVisible, setInputFlag, setLabelsVisible, setRepeatable, setSizeClass, setTooltipsVisible, setUnicodeServices } from "./builder-controls.ts";
 import { bindDrag } from "./drag-drop.ts";
 import { bindEditor } from "./editor.ts";
 import { bindErrorPanel, mountPreview } from "./preview.ts";
 import { bindThemeBar, explicitColor, hexColor, normalizeColorScheme } from "./theme-bar.ts";
 
-export type { FormBuilder, FormBuilderOptions, FormBuilderTheme } from "./types.ts";
+export type { FormBuilder, FormBuilderOptions, FormBuilderTheme, FormPalette } from "./types.ts";
 
 let instanceNumber = 0;
 
 function renderBuilder(view: BuilderView): void {
-  const publicConfig = cloneConfig({ name: view.config.name, fields: cleanNodes(view.config.fields) });
+  const publicConfig = cloneConfig(publishedConfig(view.config));
   view.builder.innerHTML = renderRoot(view.config);
   const previewName = view.container.querySelector("[data-preview-name]");
   if (previewName) previewName.textContent = view.config.name;
   view.output.textContent = JSON.stringify(publicConfig, null, 2);
   mountPreview(view, publicConfig);
+  view.refreshPalette?.();
   view.container.dispatchEvent(new CustomEvent("formbuilder:change", { detail: publicConfig }));
 }
 
@@ -27,6 +29,9 @@ function renderBuilder(view: BuilderView): void {
  * The builder uses js-dynamic-form itself for the live preview.
  */
 export function createFormBuilder(container: HTMLElement, initialConfig: FormConfig = {}, options: FormBuilderOptions = {}): FormBuilder {
+  if (options.formOptions?.radius !== undefined && !isValidRadius(options.formOptions.radius)) {
+    throw new TypeError(`Invalid CSS radius: ${options.formOptions.radius}`);
+  }
   const uid = `jdfb-${++instanceNumber}`;
   let idNumber = 1;
   const nextNodeId = () => `${uid}-n${idNumber++}`;
@@ -53,6 +58,8 @@ export function createFormBuilder(container: HTMLElement, initialConfig: FormCon
     config,
     options,
     colors,
+    radius: options.formOptions?.radius,
+    palette: {},
     container,
     builder: queryElement(container, "[data-builder]"),
     preview: queryElement(container, "[data-preview]"),
@@ -69,6 +76,22 @@ export function createFormBuilder(container: HTMLElement, initialConfig: FormCon
   };
   const render = () => renderBuilder(view);
   view.redraw = render;
+  const setRadius = (radius?: string) => {
+    if (radius !== undefined && !isValidRadius(radius)) throw new TypeError(`Invalid CSS radius: ${radius}`);
+    view.radius = radius;
+    const previewForm = view.preview.querySelector(".jdf-form");
+    if (previewForm instanceof HTMLElement) {
+      if (radius === undefined) previewForm.style.removeProperty("--jdf-custom-radius");
+      else previewForm.style.setProperty("--jdf-custom-radius", radius);
+    }
+    const input = view.container.querySelector("[data-theme-select]")?.shadowRoot?.querySelector('input[name="radius"]');
+    if (input instanceof HTMLInputElement) {
+      input.value = radius ?? "";
+      input.setCustomValidity("");
+    }
+    options.onRadiusChange?.(radius);
+    container.dispatchEvent(new CustomEvent("formbuilder:radiuschange", { detail: radius ?? null }));
+  };
   const api = {
     config,
     findNode: (id: string | null | undefined) => findNode(id, config.fields),
@@ -78,11 +101,16 @@ export function createFormBuilder(container: HTMLElement, initialConfig: FormCon
     nextNodeId,
     setBorderClass: (enabled: boolean) => setBorderClass(config, render, enabled),
     setSizeClass: (size: string) => setSizeClass(config, render, size),
+    setRadius,
     setLabelsVisible: (visible: boolean) => setLabelsVisible(config, render, visible),
     setHelpVisible: (visible: boolean) => setHelpVisible(config, render, visible),
     setTooltipsVisible: (visible: boolean) => setTooltipsVisible(config, render, visible),
     setInputsDisabled: (enabled: boolean) => setInputFlag(config, render, "disabled", enabled),
-    setInputsRequired: (enabled: boolean) => setInputFlag(config, render, "required", enabled)
+    setInputsRequired: (enabled: boolean) => setInputFlag(config, render, "required", enabled),
+    setClearable: (enabled: boolean) => setInputFlag(config, render, "clearable", enabled),
+    setRepeatable: (enabled: boolean) => setRepeatable(config, render, enabled),
+    setFieldPeriod: (enabled: boolean) => setFieldPeriod(config, render, enabled),
+    setUnicodeServices: (enabled: boolean) => setUnicodeServices(config, render, enabled)
   };
 
   const cleanups = [
@@ -97,8 +125,11 @@ export function createFormBuilder(container: HTMLElement, initialConfig: FormCon
 
   return {
     getConfig() {
-      return cloneConfig({ name: config.name, fields: cleanNodes(config.fields) });
+      return cloneConfig(publishedConfig(config));
     },
+    getRadius: () => view.radius,
+    getPalette: () => ({ ...view.palette }),
+    setRadius,
     destroy() {
       if (destroyed) return;
       destroyed = true;

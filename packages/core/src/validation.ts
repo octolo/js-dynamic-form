@@ -1,9 +1,9 @@
-import type { FieldConfig, FormConfig, FormErrors, FormMessages, FormOptions, FormWidget, ValidationOptions } from "./types.ts";
+import type { FieldConfig, FormConfig, FormErrorAdapter, FormErrors, FormMessages, FormOptions, FormWidget, ValidationOptions } from "./types.ts";
 import { builtInWidgets } from "./widgets.ts";
 import { isFormControl, controlsOf, type FormControl } from "./dom.ts";
 import { globalMessages, globalWidgets } from "./config.ts";
 import { assignMessages, messageAttributeName, type MessageKey } from "./messages.ts";
-import { readAddressElement } from "./values.ts";
+import { findNamedField, readAddressElement, readFieldElement } from "./values.ts";
 import { readOwn } from "./text.ts";
 
 interface NormalizedErrors {
@@ -40,7 +40,8 @@ const builtInMessages: Partial<Record<MessageKey, string>> = {
   rangeUnderflow: "La valeur est inférieure au minimum.",
   rangeOverflow: "La valeur est supérieure au maximum.",
   stepMismatch: "La valeur n’est pas un pas autorisé.",
-  badInput: "La valeur n’est pas valide."
+  badInput: "La valeur n’est pas valide.",
+  sameAsMismatch: "La valeur doit être identique."
 };
 
 const SKIP_INPUT_TYPES = new Set(["button", "submit", "reset", "image", "hidden"]);
@@ -96,6 +97,21 @@ function normalizeErrors(errors?: FormErrors): NormalizedErrors {
     }
   }
   return { form: asMessages(errors?.form), fields };
+}
+
+function validMessages(value: unknown): value is string | readonly string[] {
+  return typeof value === "string" || (Array.isArray(value) && value.every(item => typeof item === "string"));
+}
+
+function isFormErrors(value: unknown): value is FormErrors {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  if (Object.keys(value).some(key => key !== "form" && key !== "fields")) return false;
+  const form = readOwn(value, "form");
+  const fields = readOwn(value, "fields");
+  if (form !== undefined && !validMessages(form)) return false;
+  if (fields === undefined) return true;
+  if (!fields || typeof fields !== "object" || Array.isArray(fields)) return false;
+  return Object.values(fields).every(validMessages);
 }
 
 function configuredMessage(state: FormState, key: MessageKey): string {
@@ -232,7 +248,8 @@ function collectAddressError(state: FormState, fields: Map<string, string[]>, in
 }
 
 function collectDateRangeError(fields: Map<string, string[]>, input: FormControl): boolean {
-  if (!(input instanceof HTMLInputElement) || !input.hasAttribute("data-interval-value")) return false;
+  if (!(input instanceof HTMLInputElement)) return false;
+  if (!input.hasAttribute("data-interval-value") && !input.hasAttribute("data-period-value")) return false;
   if (!input.disabled && input.validationMessage) addFieldMessage(fields, input.name, input.validationMessage);
   return true;
 }
@@ -244,10 +261,41 @@ function collectPhoneError(fields: Map<string, string[]>, input: FormControl): b
   return true;
 }
 
+function sameFormValue(left: unknown, right: unknown): boolean {
+  if (left === right) return true;
+  if (left == null || right == null) return false;
+  if (typeof left === "object" || typeof right === "object") return JSON.stringify(left) === JSON.stringify(right);
+  return String(left) === String(right);
+}
+
+function primaryControl(host: HTMLElement): FormControl | null {
+  return controlsOf(host).find(control =>
+    !control.hasAttribute("data-widget-ui")
+    && !control.hasAttribute("data-select-api-search")
+    && !control.hasAttribute("data-field-service")
+    && !control.hasAttribute("data-period-value")
+  ) ?? null;
+}
+
+function collectSameAs(form: HTMLFormElement, state: FormState, fields: Map<string, string[]>): void {
+  for (const host of form.querySelectorAll("[data-same-as]")) {
+    if (!(host instanceof HTMLElement) || host.closest("[data-jdf-hidden]")) continue;
+    const otherName = host.dataset.sameAs;
+    if (!otherName) continue;
+    const other = findNamedField(host, otherName);
+    if (!(other instanceof HTMLElement) || other.closest("[data-jdf-hidden]")) continue;
+    if (sameFormValue(readFieldElement(host), readFieldElement(other))) continue;
+    const input = primaryControl(host);
+    if (!input || input.disabled) continue;
+    addFieldMessage(fields, input.name, messageFor(state, input, "sameAsMismatch"));
+  }
+}
+
 function collectBuiltIn(form: HTMLFormElement, state: FormState): NormalizedErrors {
   const fields = new Map<string, string[]>();
   const seen = new Set<string>();
   for (const input of controlsOf(form)) {
+    if (input.closest("[data-jdf-hidden]")) continue;
     if (input.hasAttribute("data-widget-ui")) continue;
     if (collectAddressError(state, fields, input)) continue;
     if (collectDateRangeError(fields, input)) continue;
@@ -256,6 +304,7 @@ function collectBuiltIn(form: HTMLFormElement, state: FormState): NormalizedErro
     if (input instanceof HTMLInputElement && input.type === "radio") collectRadioError(form, state, fields, input, seen);
     else collectControlError(state, fields, input);
   }
+  collectSameAs(form, state, fields);
   return { form: [], fields };
 }
 
@@ -330,7 +379,7 @@ function visibleLabelText(element: Element | null): string {
   if (!element) return "";
   const copy = element.cloneNode(true);
   if (!(copy instanceof Element)) return "";
-  for (const node of copy.querySelectorAll(".jdf-tooltip, .jdf-tooltip-trigger")) node.remove();
+  for (const node of copy.querySelectorAll(".jdf-tooltip, .jdf-tooltip-trigger, .jdf-attribution-trigger")) node.remove();
   return copy.textContent?.replace(/\s+/g, " ").trim() ?? "";
 }
 
@@ -344,7 +393,7 @@ function labelFrom(element: Element | null): string {
   if (labelled) return visibleLabelText(labelled);
   const text = [...(label?.childNodes ?? [])].find((node): node is Text => node instanceof Text && node.textContent.trim() !== "");
   if (text?.textContent.trim()) return text.textContent.trim();
-  const caption = element.querySelector(":scope > .jdf-trigger-frame .jdf-field-label, :scope > .jdf-field-label");
+  const caption = element.querySelector(":scope > .jdf-trigger-frame .jdf-field-label, :scope > .jdf-field-label, :scope > .jdf-combined > .jdf-combined-label");
   return visibleLabelText(caption);
 }
 
@@ -369,31 +418,47 @@ function assignControlIds(form: HTMLFormElement, controls: FormControl[]): void 
 }
 
 function paintFieldError(form: HTMLFormElement, name: string, messages: readonly string[]): FormControl | null {
-  const controls = controlsNamed(form, name).filter(element => !SKIP_INPUT_TYPES.has(element.type));
+  const controls = controlsNamed(form, name).filter(element =>
+    !SKIP_INPUT_TYPES.has(element.type) || element.hasAttribute("data-address-value")
+  );
   const input = controls[0];
   const host = input?.closest("[data-repeatable-field-item], [data-field]");
   const slot = host?.querySelector(":scope > [data-field-error]");
   if (!(host instanceof HTMLElement) || !(slot instanceof HTMLElement)) return null;
   host.classList.add("jdf-invalid");
+  if (slot.hidden) slot.id = `${form.id}-error-${slug(name)}`;
   slot.hidden = false;
-  slot.id = `${form.id}-error-${slug(name)}`;
   for (const message of messages) {
     const line = document.createElement("p");
     line.textContent = message;
     slot.append(line);
   }
   assignControlIds(form, controls);
+  let surface: FormControl | null = null;
   for (const control of controls) {
-    control.setAttribute("aria-invalid", "true");
-    control.setAttribute("aria-describedby", slot.id);
+    markInvalid(control, slot.id);
     mirrorSelectApiValidity(control, slot.id);
     mirrorCompositeValidity(control, slot.id);
+    if (control.hasAttribute("data-address-value")) {
+      const search = control.closest("[data-address]")?.querySelector("[data-address-search]");
+      if (search instanceof HTMLInputElement) {
+        if (!search.id) search.id = `${form.id}-field-${slug(name)}-address`;
+        markInvalid(search, slot.id);
+        surface = search;
+      }
+    }
     showErrorMark(control);
   }
-  return input ?? null;
+  return surface ?? input ?? null;
 }
 
 const UNMARKED_INPUT_TYPES = new Set(["checkbox", "radio", "hidden", "range", "color", "button", "submit", "reset", "image"]);
+
+function markInvalid(control: HTMLElement, descriptionId: string): void {
+  control.setAttribute("aria-invalid", "true");
+  const descriptions = (control.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean);
+  if (!descriptions.includes(descriptionId)) control.setAttribute("aria-describedby", [...descriptions, descriptionId].join(" "));
+}
 
 function mirrorSelectApiValidity(control: FormControl, descriptionId: string): void {
   const host = control.closest("[data-select-api]");
@@ -402,9 +467,7 @@ function mirrorSelectApiValidity(control: FormControl, descriptionId: string): v
     ? host.querySelector("[data-select-api-search]")
     : host.querySelector("[data-select-api-toggle]");
   if (!(surface instanceof HTMLElement) || surface === control) return;
-  surface.setAttribute("aria-invalid", "true");
-  const descriptions = (surface.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean);
-  if (!descriptions.includes(descriptionId)) surface.setAttribute("aria-describedby", [...descriptions, descriptionId].join(" "));
+  markInvalid(surface, descriptionId);
 }
 
 function mirrorCompositeValidity(control: FormControl, descriptionId: string): void {
@@ -412,8 +475,7 @@ function mirrorCompositeValidity(control: FormControl, descriptionId: string): v
   if (!(host instanceof HTMLElement)) return;
   for (const surface of host.querySelectorAll("[data-range-start], [data-range-end], [data-otp-box]")) {
     if (!(surface instanceof HTMLElement) || surface === control) continue;
-    surface.setAttribute("aria-invalid", "true");
-    surface.setAttribute("aria-describedby", descriptionId);
+    markInvalid(surface, descriptionId);
   }
 }
 
@@ -510,8 +572,11 @@ function presentErrors(form: HTMLFormElement, errors: NormalizedErrors): void {
   paintBanner(form, { general, fields });
 }
 
-function focusErrors(form: HTMLFormElement): void {
-  const input = form.querySelector(".jdf-invalid input, .jdf-invalid select, .jdf-invalid textarea");
+function focusErrors(form: HTMLFormElement, name?: string): void {
+  const marked = name ? controlsNamed(form, name)[0] : form.querySelector(".jdf-invalid [aria-invalid='true']");
+  const input = marked instanceof HTMLElement
+    ? marked
+    : form.querySelector(".jdf-invalid input, .jdf-invalid select, .jdf-invalid textarea");
   if (input instanceof HTMLElement) {
     const host = input.closest("[data-select-api]");
     const selectApi = host instanceof HTMLElement && host.dataset.appearance === "tags"
@@ -554,11 +619,26 @@ export function applyValidation(form: HTMLFormElement, { focus = false }: Valida
  * `fields` maps a control name to one or more messages shown under that field.
  * Messages already produced by built-in validation stay visible.
  */
-export function setFormErrors(form: HTMLFormElement, errors: FormErrors = {}): void {
+export function setFormErrors(form: HTMLFormElement, errors?: FormErrors): void;
+export function setFormErrors<T>(form: HTMLFormElement, source: T, adapter: FormErrorAdapter<T>): void;
+export function setFormErrors<T>(form: HTMLFormElement, source: FormErrors | T = {}, adapter?: FormErrorAdapter<T>): void {
+  const errors = adapter ? adapter(source as T) : source;
+  if (!isFormErrors(errors)) throw new TypeError("Invalid form errors");
   const state = errorState(form);
   state.external = normalizeErrors(errors);
   state.signature = "";
   applyValidation(form);
+}
+
+export function clearEditedFieldError(form: HTMLFormElement, target: Element): boolean {
+  let control: FormControl | null = isFormControl(target) ? target : null;
+  if (control?.hasAttribute("data-widget-ui") || control?.hasAttribute("data-select-api-search")) {
+    if (!control.matches("[data-address-search], [data-address-part]")) return false;
+    const host = control.closest("[data-repeatable-field-item], [data-field]");
+    control = host instanceof HTMLElement ? primaryControl(host) : null;
+  }
+  if (!control?.name) return false;
+  return errorState(form).external.fields.delete(control.name);
 }
 
 /** Remove external and built-in errors. */
@@ -580,6 +660,17 @@ export function validateForm(form: HTMLFormElement, { focus = true }: Validation
   state.showBuiltIn = true;
   state.signature = "";
   return applyValidation(form, { focus });
+}
+
+export function validateSubmission(form: HTMLFormElement): boolean {
+  const state = errorState(form);
+  state.showBuiltIn = true;
+  state.signature = "";
+  applyValidation(form);
+  const builtIn = collectBuiltIn(form, state);
+  const valid = !hasAnyError(builtIn);
+  if (!valid) focusErrors(form, builtIn.fields.keys().next().value);
+  return valid;
 }
 
 export function refreshErrors(form: HTMLFormElement): void {

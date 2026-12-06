@@ -1,4 +1,4 @@
-import type { FormNode } from "@octolo/js-dynamic-form";
+import type { FieldPeriod, FormConfig, FormNode } from "@octolo/js-dynamic-form";
 import type { EditableConfig, EditableNode, EditableOption } from "./types.ts";
 
 const OPTIONAL_FIELD_PROPERTIES = [
@@ -137,6 +137,19 @@ export function removeNode(id: string | null | undefined, fields: EditableNode[]
   return null;
 }
 
+export function conditionProps(node: EditableNode) {
+  return node.visibleWhen ? { visibleWhen: node.visibleWhen } : {};
+}
+
+export function publishedConfig(config: EditableConfig): FormConfig {
+  return {
+    name: config.name,
+    ...(config.messages ? { messages: config.messages } : {}),
+    ...(config.labels ? { labels: config.labels } : {}),
+    fields: cleanNodes(config.fields)
+  };
+}
+
 export function cleanRepeater(node: EditableNode): FormNode {
   if (!node.form) throw new TypeError("Missing repeater form");
   return {
@@ -146,7 +159,13 @@ export function cleanRepeater(node: EditableNode): FormNode {
     ...tooltipProps(node),
     ...presentation(node),
     ...repeaterOptions(node),
-    form: { ...(node.form.name ? { name: node.form.name } : {}), fields: cleanNodes(node.form.fields) }
+    ...conditionProps(node),
+    form: {
+      ...(node.form.name ? { name: node.form.name } : {}),
+      ...(node.form.messages ? { messages: node.form.messages } : {}),
+      ...(node.form.labels ? { labels: node.form.labels } : {}),
+      fields: cleanNodes(node.form.fields)
+    }
   } as FormNode;
 }
 
@@ -156,6 +175,7 @@ export function cleanRow(node: EditableNode) {
     ...(node.label ? { label: node.label } : {}),
     ...tooltipProps(node),
     ...presentation(node),
+    ...conditionProps(node),
     fields: cleanNodes(node.fields)
   };
 }
@@ -164,6 +184,18 @@ export function cleanBlock(node: EditableNode) {
   return {
     type: "block",
     ...presentation(node),
+    ...conditionProps(node),
+    fields: cleanNodes(node.fields)
+  };
+}
+
+export function cleanFieldset(node: EditableNode) {
+  return {
+    type: "fieldset",
+    ...(node.legend ? { legend: node.legend } : {}),
+    ...tooltipProps(node),
+    ...presentation(node),
+    ...conditionProps(node),
     fields: cleanNodes(node.fields)
   };
 }
@@ -174,14 +206,15 @@ export function cleanSeparator(node: EditableNode) {
     ...(node.label ? { label: node.label } : {}),
     ...(node.align === "left" || node.align === "right" ? { align: node.align } : {}),
     ...tooltipProps(node),
-    ...presentation(node)
+    ...presentation(node),
+    ...conditionProps(node)
   };
 }
 
 
 export const COMMON_FIELD_KEYS = new Set([
-  "type", "inputType", "name", "widget", "label", "help", "placeholder", "required", "disabled", "readonly",
-  "hideLabel", "hideHelp", "hideTooltip", "messages", "repeatable", "valueKey", "services", "minItems", "maxItems",
+  "type", "inputType", "name", "widget", "label", "help", "placeholder", "required", "disabled", "readonly", "clearable",
+  "hideLabel", "hideHelp", "hideTooltip", "messages", "repeatable", "valueKey", "services", "period", "minItems", "maxItems",
   "addLabel", "removeLabel", "value", "class", "style", "tooltip", "tooltipColor", "tooltipDelay"
 ]);
 
@@ -192,7 +225,7 @@ export const TYPE_FIELD_KEYS = {
   tel: ["pattern", "minLength", "maxLength", "format", "currency", "country"],
   url: ["pattern", "minLength", "maxLength"],
   password: ["pattern", "minLength", "maxLength", "revealable"],
-  number: ["min", "max", "step"],
+  number: ["min", "max", "step", "format", "currency"],
   range: ["min", "max", "step"],
   date: ["min", "max", "step"],
   "date-range": ["min", "max"],
@@ -231,6 +264,9 @@ export function cleanField(node: EditableNode) {
     if (!KNOWN_FIELD_KEYS.has(key) || allowed.has(key)) continue;
     Reflect.deleteProperty(field, key);
   }
+  if (node.inputType === "date-range" || node.inputType === "time-range" || node.inputType === "datetime-range") {
+    Reflect.deleteProperty(field, "period");
+  }
   return field;
 }
 
@@ -248,6 +284,7 @@ export const nodeCleaners = {
   repeater: cleanRepeater,
   row: cleanRow,
   block: cleanBlock,
+  fieldset: cleanFieldset,
   separator: cleanSeparator
 };
 
@@ -331,9 +368,11 @@ const TEXT_FORMATS = new Set(["phone", "currency", "percent", "iban"]);
 
 export function saveAdvancedText(node: EditableNode, data: FormData) {
   const textual = node.inputType === "text" || node.inputType === "search" || node.inputType === "tel";
-  const formatted = (node.inputType === "text" || node.inputType === "tel") && node.appearance !== "autocomplete" && node.appearance !== "otp";
+  const unitField = node.inputType === "number";
+  const formatted = ((node.inputType === "text" || node.inputType === "tel") && node.appearance !== "autocomplete" && node.appearance !== "otp") || unitField;
   const format = data.get("format");
-  if (formatted && typeof format === "string" && TEXT_FORMATS.has(format)) node.format = format;
+  const unitFormat = format === "currency" || format === "percent";
+  if (formatted && typeof format === "string" && TEXT_FORMATS.has(format) && (!unitField || unitFormat)) node.format = format;
   else delete node.format;
   const currency = optionalValue(data, "currency");
   if (node.format === "currency" && currency) node.currency = currency;
@@ -354,6 +393,29 @@ export function saveAdvancedText(node: EditableNode, data: FormData) {
     delete node.length;
     delete node.mode;
   }
+}
+
+export function savePeriod(node: EditableNode, data: FormData) {
+  if (node.inputType === "date-range" || node.inputType === "time-range" || node.inputType === "datetime-range" || !data.has("period")) {
+    delete node.period;
+    return;
+  }
+  const start = optionalValue(data, "periodStart");
+  const end = optionalValue(data, "periodEnd");
+  const min = optionalValue(data, "periodMin");
+  const max = optionalValue(data, "periodMax");
+  const required = data.has("periodRequired");
+  if (!start && !end && !min && !max && !required) {
+    node.period = true;
+    return;
+  }
+  const period: FieldPeriod = {};
+  if (start) period.start = start;
+  if (end) period.end = end;
+  if (min) period.min = min;
+  if (max) period.max = max;
+  if (required) period.required = true;
+  node.period = period;
 }
 
 export function saveDateRange(node: EditableNode, data: FormData) {
@@ -509,6 +571,10 @@ export function saveField(node: EditableNode, data: FormData) {
   assignTooltip(node, data);
   node.required = data.has("required");
   node.disabled = data.has("disabled");
+  if (data.has("clearableConfigured")) {
+    if (data.has("clearable")) node.clearable = true;
+    else delete node.clearable;
+  }
   node.repeatable = data.has("repeatable");
   node.placeholder = optionalValue(data, "placeholder") || "";
   assignPresentation(node, data);
@@ -531,6 +597,7 @@ export function saveField(node: EditableNode, data: FormData) {
   else delete node.selectedDisplay;
   saveAdvancedText(node, data);
   saveDateRange(node, data);
+  savePeriod(node, data);
   saveRepeatable(node, data);
   saveActionLabels(node, data);
   parseOptions(node, data);
@@ -558,6 +625,12 @@ export function saveBlock(node: EditableNode, data: FormData) {
   assignPresentation(node, data);
 }
 
+export function saveFieldset(node: EditableNode, data: FormData) {
+  node.legend = fieldText(data, "legend");
+  assignTooltip(node, data);
+  assignPresentation(node, data);
+}
+
 export function saveRepeater(node: EditableNode, data: FormData) {
   node.label = fieldText(data, "label");
   node.name = fieldText(data, "name");
@@ -579,5 +652,6 @@ export const nodeSavers = {
   row: saveRow,
   separator: saveSeparator,
   block: saveBlock,
+  fieldset: saveFieldset,
   repeater: saveRepeater
 };

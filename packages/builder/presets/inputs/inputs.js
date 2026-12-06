@@ -32,9 +32,7 @@ const helpByType = {
 };
 
 function field(name, inputType, label, extra = {}) {
-  const help = extra.repeatable
-    ? "Ajoutez une valeur à la fois."
-    : (helpByType[inputType] || "Information complémentaire.");
+  const help = helpByType[inputType] || "Information complémentaire.";
   return { type: "field", name, inputType, label, help, ...extra };
 }
 
@@ -42,64 +40,10 @@ function row(label, fields) {
   return { type: "row", label, fields };
 }
 
-const several = {
-  repeatable: true,
-  minItems: 1,
-  addLabel: "Ajouter",
-  removeLabel: "Supprimer"
-};
-
 function pair(name, inputType, label, extra = {}, rowLabel = "") {
-  const { help, ...shared } = extra;
   return row(rowLabel, [
-    field(name, inputType, label, help ? { ...shared, help } : shared),
-    field(`${name}Many`, inputType, "Plusieurs", { ...shared, ...several })
+    field(name, inputType, label, extra)
   ]);
-}
-
-function unicodeServices(repeatable) {
-  return [
-    {
-      type: "checkbox",
-      name: "preferred",
-      title: "Préféré",
-      help: repeatable
-        ? "Choisit cette valeur comme valeur principale. Une seule peut l’être."
-        : "Marque cette valeur comme préférée.",
-      position: "left",
-      stateIcons: { true: { text: "★" }, false: { text: "☆" } },
-      ...(repeatable ? { exclusive: true, required: true } : {})
-    },
-    {
-      type: "checkbox",
-      name: "marketing",
-      title: "Démarchage marketing autorisé",
-      help: "Autorise l’envoi de messages commerciaux.",
-      stateIcons: { true: { text: "📣" }, false: { text: "🚫" } }
-    },
-    {
-      type: "checkbox",
-      name: "verified",
-      title: "Vérifié",
-      help: "Indique que cette valeur a été confirmée.",
-      stateIcons: { true: { text: "✓" }, false: { text: "○" } }
-    }
-  ];
-}
-
-function servicesRow(name, label, inputType, extra = {}) {
-  const { help, ...shared } = extra;
-  return row(label, [
-    field(name, inputType, "Simple", { ...shared, ...(help ? { help } : {}), valueKey: "value", services: unicodeServices(false) }),
-    field(`${name}Many`, inputType, "Plusieurs", { ...shared, ...several, valueKey: "value", services: unicodeServices(true) })
-  ]);
-}
-
-function servicesPair(inputType, extra = {}) {
-  return [
-    { type: "separator", label: "Services", align: "left" },
-    servicesRow("unicode", "Unicode", inputType, extra)
-  ];
 }
 
 function textPage(type, label, placeholder, value) {
@@ -107,7 +51,6 @@ function textPage(type, label, placeholder, value) {
     name: label,
     fields: [
       pair("value", type, label, { placeholder, value }),
-      ...servicesPair(type, { placeholder, value })
     ]
   };
 }
@@ -127,7 +70,6 @@ function datedPage(type, label, value) {
     name: label,
     fields: [
       pair("value", type, label, { value }),
-      ...servicesPair(type, { value })
     ]
   };
 }
@@ -272,18 +214,26 @@ globalThis.JSDynamicFormPresets = {
       format: "currency",
       currency: "EUR",
       value: "1234.5",
-      help: "Affichage groupé, valeur canonique 1234.5"
+      help: "Affichage groupé, euro à droite, valeur canonique 1234.5"
     }, "Formats"),
     pair("share", "text", "Part", {
       format: "percent",
       value: "12.5",
-      help: "Affichage en pourcentage, valeur canonique 12.5"
+      help: "Pourcentage à droite, valeur canonique 12.5"
+    }, "Formats"),
+    pair("price", "number", "Prix", {
+      format: "currency",
+      currency: "EUR",
+      value: 42,
+      min: 0,
+      step: "0.01",
+      help: "Champ nombre natif, euro à droite"
     }, "Formats"),
     pair("iban", "text", "IBAN", {
       format: "iban",
       value: "FR7630006000011234567890189",
       help: "Groupes de quatre caractères, valeur sans espaces"
-    }, "Formats")
+    }, "Formats"),
   ]),
   email: textPage("email", "E-mail", "a@b.c", "ada@exemple.fr"),
   password: {
@@ -291,7 +241,6 @@ globalThis.JSDynamicFormPresets = {
     fields: [
       pair("shown", "password", "Avec bouton", { revealable: true, help: "Afficher ou masquer", placeholder: "Mot de passe", value: "secret42" }, "Bouton afficher"),
       pair("hidden", "password", "Sans bouton", { placeholder: "Mot de passe", value: "secret42" }, "Sans bouton"),
-      ...servicesPair("password", { revealable: true, placeholder: "Mot de passe", value: "secret42" })
     ]
   },
   search: withFields(textPage("search", "Recherche", "Rechercher", "formulaire"), [
@@ -300,29 +249,29 @@ globalThis.JSDynamicFormPresets = {
       placeholder: "Rechercher une ville",
       options: cities,
       help: "Suggestions locales pendant la saisie"
-    }, "Autocomplétion")
-  ]),
+    }, "Autocomplétion"),
+      ]),
   tel: withFields(textPage("tel", "Téléphone", "06 00 00 00 00", "06 12 34 56 78"), [
     pair("grouped", "tel", "International", {
       format: "phone",
       country: "FR",
       value: "+33612345678",
       help: "Sélecteur de pays ISO et numéro E.164. Le 0 national est retiré."
-    }, "Format")
-  ]),
+    }, "Format"),
+      ]),
   url: textPage("url", "URL", "https://exemple.fr", "https://exemple.fr"),
   number: {
     name: "Nombre",
     fields: [
       pair("value", "number", "Nombre", { help: "De 0 à 100", value: 42, min: 0, max: 100, step: 1 }),
-      ...servicesPair("number", { value: 42, min: 0, max: 100, step: 1 })
+      pair("price", "number", "Montant", { format: "currency", currency: "EUR", value: 42, min: 0, step: "0.01", help: "Affichage en euros, valeur canonique 42" }, "Format"),
+      pair("ratio", "number", "Part", { format: "percent", value: 12.5, help: "Affichage en pourcentage, valeur canonique 12.5" }, "Format"),
     ]
   },
   range: {
     name: "Curseur",
     fields: [
       pair("value", "range", "Curseur", { help: "De 0 à 10", value: 5, min: 0, max: 10, step: 1 }),
-      ...servicesPair("range", { value: 5, min: 0, max: 10, step: 1 })
     ]
   },
   date: datedPage("date", "Date", "2026-11-09"),
@@ -335,11 +284,6 @@ globalThis.JSDynamicFormPresets = {
         value: { start: "2026-11-09", end: "2026-11-16" },
         help: "Début et fin, dans les limites de l’année"
       }),
-      ...servicesPair("date-range", {
-        min: "2026-01-01",
-        max: "2026-12-31",
-        value: { start: "2026-11-09", end: "2026-11-16" }
-      })
     ]
   },
   "time-range": {
@@ -351,11 +295,6 @@ globalThis.JSDynamicFormPresets = {
         value: { start: "09:00", end: "12:30" },
         help: "Début et fin, dans les limites de la journée"
       }),
-      ...servicesPair("time-range", {
-        min: "08:00",
-        max: "18:00",
-        value: { start: "09:00", end: "12:30" }
-      })
     ]
   },
   "datetime-range": {
@@ -367,11 +306,6 @@ globalThis.JSDynamicFormPresets = {
         value: { start: "2026-11-09T09:00", end: "2026-11-09T12:30" },
         help: "Début et fin, dans les limites de la journée"
       }),
-      ...servicesPair("datetime-range", {
-        min: "2026-11-09T08:00",
-        max: "2026-11-09T18:00",
-        value: { start: "2026-11-09T09:00", end: "2026-11-09T12:30" }
-      })
     ]
   },
   "datetime-local": datedPage("datetime-local", "Date et heure", "2026-11-09T09:00"),
@@ -382,7 +316,6 @@ globalThis.JSDynamicFormPresets = {
     name: "Couleur",
     fields: [
       pair("value", "color", "Couleur", { value: "#336699" }),
-      ...servicesPair("color", { value: "#336699" })
     ]
   },
   file: {
@@ -393,10 +326,7 @@ globalThis.JSDynamicFormPresets = {
       pair("files", "file", "Plusieurs fichiers", { accept: "image/*,.pdf", multiple: true }, "Plusieurs fichiers"),
       { type: "separator", label: "Glisser-déposer", align: "left" },
       pair("drop", "file", "Un fichier", { appearance: "dropzone", accept: ".pdf,image/png,image/*", dropLabel: "Déposer un fichier", browseLabel: "Parcourir" }, "Un fichier"),
-      pair("drops", "file", "Plusieurs fichiers", { appearance: "dropzone", multiple: true, accept: "image/*,.pdf", showFileList: true }, "Plusieurs fichiers"),
-      { type: "separator", label: "Services", align: "left" },
-      servicesRow("unicode", "Natif", "file", { accept: "image/*,.pdf" }),
-      servicesRow("unicodeDrop", "Glisser-déposer", "file", { appearance: "dropzone", accept: "image/*,.pdf", dropLabel: "Déposer un fichier", browseLabel: "Parcourir" })
+      pair("drops", "file", "Plusieurs fichiers", { appearance: "dropzone", multiple: true, accept: "image/*,.pdf", showFileList: true }, "Plusieurs fichiers")
     ]
   },
   hidden: {
@@ -409,7 +339,7 @@ globalThis.JSDynamicFormPresets = {
     name: "Boutons radio",
     fields: [
       pair("picked", "radio", "Choix", { options: radioOptions() }, "Natif"),
-      pair("buttons", "radio", "Choix", { appearance: "button", options: radioOptions() }, "Bouton")
+      pair("buttons", "radio", "Choix", { appearance: "button", options: radioOptions() }, "Bouton"),
     ]
   },
   checkbox: {
@@ -447,7 +377,14 @@ globalThis.JSDynamicFormPresets = {
         checkboxLabel: "Publié",
         stateLabels: { true: "Actif", false: "Inactif", null: "Neutre" },
         stateColors: { false: "#7c3aed", null: "#ca8a04", true: "#0369a1" }
-      }, "Couleurs")
+      }, "Couleurs"),
+      pair("mark", "checkbox", "Icône", {
+        appearance: "icon",
+        hideCheckboxLabel: true,
+        checked: true,
+        stateIcons: { true: { text: "★" }, false: { text: "☆" } },
+        help: "La case est une icône."
+      }, "Icône"),
     ]
   },
   select: {
@@ -456,7 +393,7 @@ globalThis.JSDynamicFormPresets = {
       pair("one", "select", "Un choix", { options: countryOptions(["fr"]) }, "Liste native"),
       pair("multi", "select", "Plusieurs choix", { help: "Hauteur limitée, avec défilement", multiple: true, options: countryOptions(["fr", "ch"]) }, "Liste native"),
       pair("dual", "select", "Sans recherche", { multiple: true, appearance: "dual-list", options: countryOptions(["fr"]) }, "Deux listes"),
-      pair("search", "select", "Avec recherche", { multiple: true, appearance: "dual-list", searchable: true, options: countryOptions(["fr", "ch"]) }, "Deux listes")
+      pair("search", "select", "Avec recherche", { multiple: true, appearance: "dual-list", searchable: true, options: countryOptions(["fr", "ch"]) }, "Deux listes"),
     ]
   },
   selectapi: {
@@ -559,7 +496,7 @@ globalThis.JSDynamicFormPresets = {
           ],
           help: "Fond clair, texte noir"
         })
-      ])
+      ]),
     ]
   },
   address: {
@@ -575,21 +512,18 @@ globalThis.JSDynamicFormPresets = {
         details: "after-select",
         help: "Recherche directe Photon avec champs d’adresse éditables."
       }),
-      ...servicesPair("address", { ...nominatimAddress, details: "after-select" })
     ]
   },
   textarea: {
     name: "Zone de texte",
     fields: [
       pair("value", "textarea", "Zone de texte", { rows: 3, placeholder: "Votre message", value: "Bonjour" }),
-      ...servicesPair("textarea", { rows: 3, placeholder: "Votre message", value: "Bonjour" })
     ]
   },
   trigger: {
     name: "Trigger",
     fields: [
       pair("value", "trigger", "Trigger", { previewLines: 3, emptyLabel: "Aucun contenu", value: triggerValue }),
-      ...servicesPair("trigger", { previewLines: 3, value: triggerValue })
     ]
   },
   button: actionPage("button", "Bouton", "Action"),

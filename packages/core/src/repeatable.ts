@@ -1,8 +1,10 @@
 import { mustButton, mustElement } from "./dom.ts";
 import { syncTriggerFields } from "./trigger-field.ts";
 import { mountSelectApis } from "./select-api.ts";
-import { nameFields } from "./values.ts";
+import { nameFields, syncClearActions } from "./values.ts";
 import { refreshErrors } from "./validation.ts";
+import { applyVisibility } from "./visibility.ts";
+import { mountPeriods, releasePeriods } from "./extra-fields.ts";
 import { mountWidgets, releaseWidgets } from "./widget-hosts.ts";
 
 export function positiveInteger(value: unknown, fallback: number): number;
@@ -12,16 +14,30 @@ export function positiveInteger(value: unknown, fallback: number | null): number
   return Number.isFinite(number) && number >= 0 ? number : fallback;
 }
 
+function ownButton(item: HTMLElement, selector: string, itemSelector: string): HTMLButtonElement | null {
+  for (const button of item.querySelectorAll(selector)) {
+    if (button instanceof HTMLButtonElement && button.closest(itemSelector) === item) return button;
+  }
+  return null;
+}
+
+function setButtonDisabled(button: HTMLButtonElement | null, disabled: boolean): void {
+  if (button) button.disabled = disabled;
+}
+
 export function updateRepeater(element: HTMLElement): void {
-  const items = mustElement(element, ":scope > [data-repeater-items]").children;
+  const items = [...mustElement(element, ":scope > [data-repeater-items]").children];
   const minItems = positiveInteger(element.dataset.minItems, 0);
   const maxItems = element.dataset.maxItems === ""
     ? Number.POSITIVE_INFINITY
     : positiveInteger(element.dataset.maxItems, Number.POSITIVE_INFINITY);
   mustButton(element, ":scope > [data-repeater-add]").disabled = items.length >= maxItems;
-  for (const removeButton of element.querySelectorAll(":scope > [data-repeater-items] > [data-repeater-item] > [data-repeater-remove]")) {
-    if (removeButton instanceof HTMLButtonElement) removeButton.disabled = items.length <= minItems;
-  }
+  items.forEach((item, index) => {
+    if (!(item instanceof HTMLElement)) return;
+    setButtonDisabled(ownButton(item, "[data-repeater-up]", "[data-repeater-item]"), index === 0);
+    setButtonDisabled(ownButton(item, "[data-repeater-down]", "[data-repeater-item]"), index === items.length - 1);
+    setButtonDisabled(ownButton(item, "[data-repeater-remove]", "[data-repeater-item]"), items.length <= minItems);
+  });
 }
 
 function exclusiveServiceControls(repeatable: HTMLElement, name: string): HTMLInputElement[] {
@@ -62,15 +78,46 @@ export function normalizeExclusiveServices(repeatable: HTMLElement, notify = fal
 }
 
 export function updateRepeatableField(element: HTMLElement): void {
-  const items = mustElement(element, ":scope > [data-repeatable-field-items]").children;
+  const items = [...mustElement(element, ":scope > [data-repeatable-field-items]").children];
   const minItems = positiveInteger(element.dataset.minItems, 1);
   const maxItems = element.dataset.maxItems === ""
     ? Number.POSITIVE_INFINITY
     : positiveInteger(element.dataset.maxItems, Number.POSITIVE_INFINITY);
   mustButton(element, ":scope > [data-repeatable-field-add]").disabled = element.hasAttribute("data-disabled") || items.length >= maxItems;
-  for (const removeButton of element.querySelectorAll("[data-repeatable-field-remove]")) {
-    if (removeButton instanceof HTMLButtonElement) removeButton.disabled = items.length <= minItems;
+  items.forEach((item, index) => {
+    if (!(item instanceof HTMLElement)) return;
+    const disabled = element.hasAttribute("data-disabled");
+    setButtonDisabled(ownButton(item, "[data-repeatable-field-up]", "[data-repeatable-field-item]"), disabled || index === 0);
+    setButtonDisabled(ownButton(item, "[data-repeatable-field-down]", "[data-repeatable-field-item]"), disabled || index === items.length - 1);
+    setButtonDisabled(ownButton(item, "[data-repeatable-field-remove]", "[data-repeatable-field-item]"), disabled || items.length <= minItems);
+  });
+}
+
+export function setItemCount(form: HTMLFormElement, host: HTMLElement, itemsSelector: string, count: number): HTMLElement[] {
+  const items = mustElement(host, itemsSelector);
+  const template = host.querySelector(":scope > template");
+  while (items.children.length > count) {
+    const last = items.lastElementChild;
+    if (last instanceof HTMLElement) {
+      releaseWidgets(form, last);
+      releasePeriods(last);
+    }
+    last?.remove();
   }
+  if (items.children.length < count && !(template instanceof HTMLTemplateElement)) throw new TypeError("Missing template");
+  while (items.children.length < count && template instanceof HTMLTemplateElement) {
+    items.append(template.content.cloneNode(true));
+  }
+  return [...items.children].filter((element): element is HTMLElement => element instanceof HTMLElement);
+}
+
+function moveWithin(parent: HTMLElement, item: HTMLElement, direction: -1 | 1): boolean {
+  const siblings = [...parent.children];
+  const next = siblings[siblings.indexOf(item) + direction];
+  if (!(next instanceof HTMLElement)) return false;
+  if (direction < 0) parent.insertBefore(item, next);
+  else parent.insertBefore(next, item);
+  return true;
 }
 
 export function togglePassword(button: HTMLElement): void {
@@ -102,7 +149,10 @@ export function addRepeatableItem(form: HTMLFormElement, button: HTMLElement): v
   normalizeExclusiveServices(repeatable, true);
   mountSelectApis(repeatable);
   mountWidgets(form, repeatable);
+  mountPeriods(form, repeatable);
   syncTriggerFields(repeatable);
+  applyVisibility(form);
+  syncClearActions(repeatable);
   refreshErrors(form);
 }
 
@@ -111,6 +161,7 @@ export function removeRepeatableItem(form: HTMLFormElement, button: HTMLElement)
   const repeatable = closestElement(button, "[data-repeatable-field]");
   const item = closestElement(button, "[data-repeatable-field-item]");
   releaseWidgets(form, item);
+  releasePeriods(item);
   item.remove();
   nameFields(form);
   updateRepeatableField(repeatable);
@@ -134,7 +185,37 @@ export function addRepeaterItem(form: HTMLFormElement, button: HTMLElement): voi
   }
   mountSelectApis(repeater);
   mountWidgets(form, repeater);
+  mountPeriods(form, repeater);
   syncTriggerFields(repeater);
+  applyVisibility(form);
+  syncClearActions(repeater);
+  refreshErrors(form);
+}
+
+export function moveRepeatableItem(form: HTMLFormElement, button: HTMLElement, direction: -1 | 1): void {
+  if (button instanceof HTMLButtonElement && button.disabled) return;
+  const repeatable = closestElement(button, "[data-repeatable-field]");
+  const item = closestElement(button, "[data-repeatable-field-item]");
+  if (!(item.parentElement instanceof HTMLElement) || !moveWithin(item.parentElement, item, direction)) return;
+  nameFields(form);
+  updateRepeatableField(repeatable);
+  normalizeExclusiveServices(repeatable, true);
+  refreshErrors(form);
+}
+
+export function moveRepeaterItem(form: HTMLFormElement, button: HTMLElement, direction: -1 | 1): void {
+  if (button instanceof HTMLButtonElement && button.disabled) return;
+  const repeater = closestElement(button, "[data-repeater]");
+  const item = closestElement(button, "[data-repeater-item]");
+  if (!(item.parentElement instanceof HTMLElement) || !moveWithin(item.parentElement, item, direction)) return;
+  nameFields(form);
+  updateRepeater(repeater);
+  for (const repeatable of repeater.querySelectorAll("[data-repeatable-field]")) {
+    if (repeatable instanceof HTMLElement) {
+      updateRepeatableField(repeatable);
+      normalizeExclusiveServices(repeatable);
+    }
+  }
   refreshErrors(form);
 }
 
@@ -143,6 +224,7 @@ export function removeRepeaterItem(form: HTMLFormElement, button: HTMLElement): 
   const repeater = closestElement(button, "[data-repeater]");
   const item = closestElement(button, "[data-repeater-item]");
   releaseWidgets(form, item);
+  releasePeriods(item);
   item.remove();
   nameFields(form);
   updateRepeater(repeater);

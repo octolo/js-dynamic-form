@@ -244,13 +244,12 @@ test("builder previews built-in and external errors", async (t) => {
     assert.match(result.checked.banner, /2 erreurs/);
     assert.match(result.checked.banner, /Champs/);
     assert.doesNotMatch(result.checked.banner, /Erreurs générales/);
-    assert.match(result.email, /déjà utilisée/);
+    assert.equal(result.email, "");
     assert.doesNotMatch(result.email, /obligatoire/);
     assert.equal(result.username, "");
-    assert.match(result.banner, /2 erreurs/);
+    assert.match(result.banner, /1 erreur/);
     assert.match(result.banner, /Erreurs générales/);
-    assert.match(result.banner, /Champs/);
-    assert.match(result.banner, /déjà utilisée/);
+    assert.doesNotMatch(result.banner, /déjà utilisée/);
     assert.match(result.banner, /erreur est survenue/i);
     assert.equal(result.rows, 3);
     assert.equal(result.boxes, 9);
@@ -260,7 +259,7 @@ test("builder previews built-in and external errors", async (t) => {
     assert.equal(result.resetReady, true);
     assert.equal(result.afterValues.emailValue, "ada@exemple.fr");
     assert.equal(result.afterValues.usernameValue, "ada");
-    assert.match(result.afterValues.email, /déjà utilisée/);
+    assert.equal(result.afterValues.email, "");
     assert.equal(result.afterValues.banner, false);
     assert.equal(result.afterFull.fields, 2);
     assert.equal(result.afterFull.structure, 2);
@@ -329,6 +328,141 @@ test("form errors render in a browser", async (t) => {
     assert.equal(result.clearedHidden, true);
     assert.equal(result.submitAllowed, true);
     assert.equal(result.afterClear, "");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("adapted errors track edited fields and address surfaces without blocking retries", async (t) => {
+  const executable = await browserPath();
+  if (!executable) {
+    t.skip("no Chrome, Chromium or Edge available");
+    return;
+  }
+  const directory = await mkdtemp(resolve(tmpdir(), "jdf-adapted-errors-"));
+  const file = resolve(directory, "errors.html");
+  const source = pathToFileURL(resolve(root, "packages/core/dist/index.js")).href;
+  try {
+    await writeFile(file, `<!doctype html><meta charset="utf-8"><div id="app"></div><pre id="out"></pre>
+<script type="module">
+import { clearFormErrors, renderForm, setFormErrors, validateForm, writeForm } from "${source}";
+try {
+  const form = renderForm(document.querySelector("#app"), { fields: [
+    { type: "field", inputType: "email", name: "email", label: "E-mail", value: "a@example.test",
+      services: [{ type: "checkbox", name: "flag", title: "Flag" }] },
+    { type: "field", inputType: "text", name: "other", label: "Autre", value: "ok" },
+    { type: "field", inputType: "address", name: "address", label: "Adresse", url: "https://example.test", minLength: 99, required: true },
+    { type: "field", inputType: "address", name: "places", label: "Lieux", url: "https://example.test", minLength: 99, repeatable: true, minItems: 2 },
+    { type: "field", inputType: "selectapi", name: "tags", label: "Tags", appearance: "tags", options: [{ value: "x", label: "X", selected: true }] },
+    { type: "repeater", name: "rows", minItems: 1, form: { fields: [
+      { type: "field", inputType: "text", name: "city", label: "Ville", value: "Paris" }
+    ] } }
+  ] });
+  const field = name => form.querySelector('[data-field="' + name + '"]');
+  const text = name => field(name).querySelector("[data-field-error]").textContent;
+  const banner = () => form.querySelector("[data-form-errors]").textContent;
+  const search = field("address").querySelector("[data-address-search]");
+  search.setAttribute("aria-describedby", "existing-help");
+  const builtInValid = validateForm(form, { focus: false });
+  const addressRequired = {
+    text: text("address"), invalid: search.getAttribute("aria-invalid"),
+    description: search.getAttribute("aria-describedby"),
+    link: form.querySelector("[data-form-errors] a")?.getAttribute("href")
+  };
+  clearFormErrors(form);
+  writeForm(form, { address: { text: "Paris" } });
+  const response = { message: "Erreur générale", issues: [
+    { path: "email.value", messages: ["E-mail refusé"] },
+    { path: "email.flag", messages: ["Service refusé"] },
+    { path: "other", messages: ["Autre refusé"] },
+    { path: "address", messages: ["Adresse refusée"] },
+    { path: "places[0]", messages: ["Premier lieu refusé"] },
+    { path: "places[1]", messages: ["Second lieu refusé"] },
+    { path: "tags", messages: ["Tags refusés"] },
+    { path: "rows[0].city", messages: ["Ville refusée"] }
+  ] };
+  setFormErrors(form, response, data => ({
+    form: data.message,
+    fields: Object.fromEntries(data.issues.map(issue => [issue.path, issue.messages]))
+  }));
+  const email = form.querySelector('[name="email.value"]');
+  const flag = form.querySelector('[name="email.flag"]');
+  const row = form.querySelector('[name="rows[0].city"]');
+  const sharedDescription = email.getAttribute("aria-describedby") === flag.getAttribute("aria-describedby")
+    && Boolean(document.getElementById(email.getAttribute("aria-describedby")));
+  const addressExternal = { text: text("address"), invalid: search.getAttribute("aria-invalid"),
+    link: [...form.querySelectorAll("[data-form-errors] a")].find(link => link.textContent.includes("Adresse refusée"))?.getAttribute("href") };
+  const edit = (control, value) => {
+    control.value = value;
+    control.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  edit(email, "b@example.test");
+  const afterEmail = { email: text("email"), other: text("other"), address: text("address"), banner: banner() };
+  const tagSearch = field("tags").querySelector("[data-select-api-search]");
+  edit(tagSearch, "recherche");
+  const tagSearchError = text("tags");
+  field("tags").querySelector("[data-select-api-remove]").click();
+  const tagChangeError = text("tags");
+  const places = [...form.querySelectorAll('[data-repeatable-field="places"] [data-repeatable-field-item]')];
+  edit(places[0].querySelector("[data-address-search]"), "Paris");
+  const afterFirstPlace = places.map(place => place.querySelector("[data-field-error]").textContent);
+  edit(places[1].querySelector("[data-address-part]"), "Lyon");
+  const afterSecondPlace = places.map(place => place.querySelector("[data-field-error]").textContent);
+  flag.checked = true;
+  flag.dispatchEvent(new Event("change", { bubbles: true }));
+  edit(search, "Lyon");
+  edit(row, "Lyon");
+  const afterEdits = { email: text("email"), other: text("other"), address: text("address"),
+    addressInvalid: search.getAttribute("aria-invalid"), addressDescription: search.getAttribute("aria-describedby"), banner: banner() };
+  let submitted = 0;
+  form.addEventListener("submit", event => { event.preventDefault(); submitted += 1; });
+  form.requestSubmit();
+  const retry = submitted;
+  form.querySelector('[name="other"]').required = true;
+  edit(form.querySelector('[name="other"]'), "");
+  form.requestSubmit();
+  const invalidBlocked = submitted === retry;
+  let invalidAdapter = false;
+  try { setFormErrors(form, response, () => ({ fields: { other: { message: "invalid" } } })); }
+  catch (error) { invalidAdapter = error instanceof TypeError; }
+  document.querySelector("#out").textContent = JSON.stringify({
+    builtInValid, addressRequired, sharedDescription, addressExternal, searchId: search.id,
+    afterEmail, afterEdits, tagSearchError, tagChangeError, afterFirstPlace, afterSecondPlace, retry, invalidBlocked, invalidAdapter
+  });
+} catch (error) {
+  document.querySelector("#out").textContent = JSON.stringify({ error: String(error), stack: error.stack });
+}
+</script>`);
+    const stdout = await runBrowser(executable, pathToFileURL(file).href);
+    const match = stdout.match(/<pre id="out">([\s\S]*?)<\/pre>/);
+    assert.ok(match, stdout);
+    const result = JSON.parse(match[1]);
+    assert.equal(result.error, undefined, result.stack || result.error);
+    assert.equal(result.builtInValid, false);
+    assert.match(result.addressRequired.text, /obligatoire/);
+    assert.equal(result.addressRequired.invalid, "true");
+    assert.match(result.addressRequired.description, /existing-help/);
+    assert.equal(result.addressRequired.link, `#${result.searchId}`);
+    assert.equal(result.sharedDescription, true);
+    assert.deepEqual(result.addressExternal, { text: "Adresse refusée", invalid: "true", link: `#${result.searchId}` });
+    assert.equal(result.afterEmail.email, "Service refusé");
+    assert.equal(result.afterEmail.other, "Autre refusé");
+    assert.equal(result.afterEmail.address, "Adresse refusée");
+    assert.doesNotMatch(result.afterEmail.banner, /E-mail refusé/);
+    assert.equal(result.tagSearchError, "Tags refusés");
+    assert.equal(result.tagChangeError, "");
+    assert.deepEqual(result.afterFirstPlace, ["", "Second lieu refusé"]);
+    assert.deepEqual(result.afterSecondPlace, ["", ""]);
+    assert.equal(result.afterEdits.email, "");
+    assert.equal(result.afterEdits.other, "Autre refusé");
+    assert.equal(result.afterEdits.address, "");
+    assert.equal(result.afterEdits.addressInvalid, null);
+    assert.equal(result.afterEdits.addressDescription, "existing-help");
+    assert.match(result.afterEdits.banner, /Erreur générale/);
+    assert.doesNotMatch(result.afterEdits.banner, /Ville refusée/);
+    assert.equal(result.retry, 1);
+    assert.equal(result.invalidBlocked, true);
+    assert.equal(result.invalidAdapter, true);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

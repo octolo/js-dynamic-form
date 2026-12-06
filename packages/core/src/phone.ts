@@ -1,4 +1,6 @@
 import type { FormWidget, TemplateContext, WidgetContext } from "./types.ts";
+import { disabledWithoutVisibility } from "./dom.ts";
+import { escapeHtml } from "./text.ts";
 import {
   countryByIso,
   countryMatches,
@@ -22,7 +24,10 @@ function configuredCountry(field: TemplateContext["field"]): PhoneCountry {
 function renderPhone(context: TemplateContext): string {
   const country = configuredCountry(context.field);
   const listId = `jdf-phone-${Math.random().toString(36).slice(2, 8)}`;
-  return `<span class="jdf-phone" data-phone data-default-country="${country.iso}"><input class="jdf-phone-number" type="tel" inputmode="tel" autocomplete="tel-national" data-format="phone"${context.attributes ?? ""}><button type="button" class="jdf-phone-toggle" data-phone-toggle aria-haspopup="listbox" aria-expanded="false" aria-controls="${listId}"><img class="jdf-phone-flag" data-phone-flag alt="" width="20" height="15" decoding="async" referrerpolicy="no-referrer"><span data-phone-iso></span><span data-phone-dial></span></button><span class="jdf-phone-menu" data-phone-menu hidden><input type="search" class="jdf-phone-search" data-widget-ui data-phone-search autocomplete="off" aria-label="Rechercher un pays" aria-autocomplete="list" aria-controls="${listId}" aria-expanded="false" placeholder="Pays, FR ou +33"><span class="jdf-phone-list" id="${listId}" role="listbox" data-phone-list></span></span></span>`;
+  const countryLabel = escapeHtml(context.labels?.searchCountry || "Rechercher un pays");
+  const countryPlaceholder = escapeHtml(context.labels?.countryPlaceholder || "Pays, FR ou +33");
+  const autocomplete = context.attributes?.includes("autocomplete=") ? "" : ` autocomplete="tel-national"`;
+  return `<span class="jdf-phone" data-phone data-default-country="${country.iso}"><input class="jdf-phone-number" type="tel" inputmode="tel"${autocomplete} data-format="phone"${context.attributes ?? ""}><button type="button" class="jdf-phone-toggle" data-phone-toggle aria-haspopup="listbox" aria-expanded="false" aria-controls="${listId}"><img class="jdf-phone-flag" data-phone-flag alt="" width="20" height="15" decoding="async" referrerpolicy="no-referrer"><span data-phone-iso></span><span data-phone-dial></span></button><span class="jdf-phone-menu" data-phone-menu hidden><input type="search" class="jdf-phone-search" data-widget-ui data-phone-search autocomplete="off" aria-label="${countryLabel}" aria-autocomplete="list" aria-controls="${listId}" aria-expanded="false" placeholder="${countryPlaceholder}"><span class="jdf-phone-list" id="${listId}" role="listbox" data-phone-list></span></span></span>`;
 }
 
 function flagImage(iso: string): HTMLImageElement {
@@ -78,7 +83,7 @@ function mountPhone(context: WidgetContext): () => void {
     iso.textContent = selected.iso;
     dial.textContent = `+${selected.dial}`;
     button.setAttribute("aria-label", `${selected.name}, +${selected.dial}`);
-    button.disabled = input.disabled || input.readOnly;
+    button.disabled = disabledWithoutVisibility(input) || input.readOnly;
     search.disabled = button.disabled;
   };
 

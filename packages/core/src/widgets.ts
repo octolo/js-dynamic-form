@@ -1,5 +1,6 @@
 import type { FieldConfig, FormOptions, FormWidget, TemplateContext, WidgetContext } from "./types.ts";
 import { addressWidget } from "./address.ts";
+import { disabledWithoutVisibility } from "./dom.ts";
 import { autocompleteWidget, dateRangeWidget, formatWidget, otpWidget } from "./extra-fields.ts";
 import { phoneWidget } from "./phone.ts";
 import { escapeHtml } from "./text.ts";
@@ -43,6 +44,7 @@ export function fieldWidgetName(field: AppearanceField): string {
   if ((field.inputType === "text" || field.inputType === "search") && field.appearance === "autocomplete") return "text-autocomplete";
   if (field.inputType === "text" && field.appearance === "otp") return "text-otp";
   if ((field.inputType === "text" || field.inputType === "tel") && field.format === "phone") return "phone";
+  if (field.inputType === "number" && (field.format === "currency" || field.format === "percent")) return "text-format";
   if ((field.inputType === "text" || field.inputType === "tel") && field.format) return "text-format";
   if (field.inputType === "file" && field.appearance === "dropzone") return "file-dropzone";
   if (field.inputType === "select" && field.appearance === "dual-list") return "select-dual-list";
@@ -341,7 +343,10 @@ function renderDualList(context: TemplateContext): string {
   const selectedLabel = field.selectedLabel || "Sélectionnés";
   const toRight = field.addAllLabel || "Tout vers la droite";
   const toLeft = field.removeAllLabel || "Tout vers la gauche";
-  return `<span class="jdf-dual" data-dual-list><select class="jdf-dual-native"${context.attributes ?? ""} tabindex="-1" aria-hidden="true">${options}</select><span class="jdf-dual-available"><span class="jdf-dual-heading"><span>${escapeHtml(availableLabel)}</span><button type="button" data-dual-add-all aria-label="${escapeHtml(toRight)}" title="${escapeHtml(toRight)}">›</button></span><span class="jdf-dual-control">${searchBox("list-search", field.availableSearchLabel || "Recherche", field.searchable)}<select multiple data-widget-ui data-available-list size="8" aria-label="${escapeHtml(availableLabel)}"></select></span></span><span class="jdf-dual-selected"><span class="jdf-dual-heading"><button type="button" data-dual-remove-all aria-label="${escapeHtml(toLeft)}" title="${escapeHtml(toLeft)}">‹</button><span>${escapeHtml(selectedLabel)}</span></span><span class="jdf-dual-control">${searchBox("selected-search", field.selectedSearchLabel || "Recherche", field.searchable)}<select multiple data-widget-ui data-selected-list size="8" aria-label="${escapeHtml(selectedLabel)}"></select></span></span><p data-dual-status aria-live="polite"></p></span>`;
+  const slots = context.renderServiceSlots?.();
+  const surface = slots ? " jdf-list-surface" : "";
+  const caret = `<span class="jdf-dual-caret" aria-hidden="true"></span>`;
+  return `<span class="jdf-dual${surface}" data-dual-list>${slots?.left ?? ""}<select class="jdf-dual-native"${context.attributes ?? ""} tabindex="-1" aria-hidden="true">${options}</select><span class="jdf-dual-available"><span class="jdf-dual-heading"><span>${escapeHtml(availableLabel)}</span><button type="button" data-dual-add-all aria-label="${escapeHtml(toRight)}" title="${escapeHtml(toRight)}">${caret}</button></span><span class="jdf-dual-control">${searchBox("list-search", field.availableSearchLabel || "Recherche", field.searchable)}<select multiple data-widget-ui data-available-list size="8" aria-label="${escapeHtml(availableLabel)}"></select></span></span><span class="jdf-dual-selected"><span class="jdf-dual-heading"><button type="button" data-dual-remove-all aria-label="${escapeHtml(toLeft)}" title="${escapeHtml(toLeft)}">${caret}</button><span>${escapeHtml(selectedLabel)}</span></span><span class="jdf-dual-control">${searchBox("selected-search", field.selectedSearchLabel || "Recherche", field.searchable)}<select multiple data-widget-ui data-selected-list size="8" aria-label="${escapeHtml(selectedLabel)}"></select></span></span>${slots?.right ?? ""}<p data-dual-status aria-live="polite"></p></span>`;
 }
 
 function listValues(list: HTMLSelectElement): string[] {
@@ -360,7 +365,8 @@ function mountDualList(context: WidgetContext): () => void {
   const availableSearch = root.querySelector("[data-list-search]");
   const selectedSearch = root.querySelector("[data-selected-search]");
   const status = root.querySelector("[data-dual-status]");
-  const buttons = [...root.querySelectorAll("button")].filter((button): button is HTMLButtonElement => button instanceof HTMLButtonElement);
+  const buttons = [...root.querySelectorAll("[data-dual-add-all], [data-dual-remove-all]")]
+    .filter((button): button is HTMLButtonElement => button instanceof HTMLButtonElement);
 
   const paint = (message = "") => {
     const availableQuery = availableSearch instanceof HTMLInputElement ? availableSearch.value.trim().toLocaleLowerCase() : "";
@@ -385,7 +391,7 @@ function mountDualList(context: WidgetContext): () => void {
     if (availableCountElement) availableCountElement.textContent = String(availableCount);
     if (selectedCountElement) selectedCountElement.textContent = String(selectedCount);
     if (status instanceof HTMLElement) status.textContent = message;
-    const disabled = select.disabled;
+    const disabled = disabledWithoutVisibility(select);
     available.disabled = disabled;
     selected.disabled = disabled;
     for (const button of buttons) button.disabled = disabled;
@@ -432,6 +438,8 @@ function mountDualList(context: WidgetContext): () => void {
       paint();
     }, 0);
   };
+  const onNative = () => paint();
+  select.addEventListener("input", onNative);
   root.addEventListener("click", onClick);
   available.addEventListener("dblclick", onDoubleClick);
   selected.addEventListener("dblclick", onDoubleClick);
@@ -442,6 +450,7 @@ function mountDualList(context: WidgetContext): () => void {
   context.form.addEventListener("reset", onReset);
   paint();
   return () => {
+    select.removeEventListener("input", onNative);
     root.removeEventListener("click", onClick);
     available.removeEventListener("dblclick", onDoubleClick);
     selected.removeEventListener("dblclick", onDoubleClick);

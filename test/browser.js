@@ -133,6 +133,16 @@ function createClient(ws) {
       }
       return {
         evaluate,
+        async hover(selector) {
+          const point = await evaluate(`(() => {
+            const element = document.querySelector(${JSON.stringify(selector)});
+            if (!element) throw new Error("Missing hover target");
+            element.scrollIntoView({ block: "center", inline: "center" });
+            const box = element.getBoundingClientRect();
+            return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+          })()`);
+          await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...point }, sessionId);
+        },
         async colorScheme(scheme) {
           await send("Emulation.setEmulatedMedia", {
             features: [{ name: "prefers-color-scheme", value: scheme }]

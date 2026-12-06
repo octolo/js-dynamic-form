@@ -1,5 +1,5 @@
 import { contrastColor } from "./colors.ts";
-import { safeColor } from "./html.ts";
+import { safeColor, safeHttpUrl } from "./html.ts";
 import { escapeHtml } from "./text.ts";
 
 let tooltipSerial = 0;
@@ -78,7 +78,24 @@ export function labelledText(text: string | undefined, source: object | null | u
 
 export function shownLabel(source: object | null | undefined, escapedLabel: string): string {
   const tip = readTooltip(source);
-  return withTooltip(escapedLabel, tip.tooltip, tip.tooltipColor, tip.tooltipDelay);
+  const label = withTooltip(escapedLabel, tip.tooltip, tip.tooltipColor, tip.tooltipDelay);
+  const attribution = addressAttribution(source);
+  return attribution ? `<span class="jdf-labelled">${label}${attribution}</span>` : label;
+}
+
+export function addressAttribution(source: object | null | undefined): string {
+  if (!source || !("inputType" in source) || source.inputType !== "address"
+    || !("attributionLabel" in source) || typeof source.attributionLabel !== "string") return "";
+  const text = source.attributionLabel.trim();
+  if (!text) return "";
+  const url = "attributionUrl" in source && typeof source.attributionUrl === "string" ? safeHttpUrl(source.attributionUrl) : "";
+  const label = escapeHtml(text);
+  const id = `jdf-tooltip-${++tooltipSerial}`;
+  const icon = `<span aria-hidden="true">&copy;</span>`;
+  const trigger = url
+    ? `<a class="jdf-attribution-trigger" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" aria-label="${label}" aria-describedby="${id}">${icon}</a>`
+    : `<button type="button" class="jdf-tooltip-trigger jdf-attribution-trigger" aria-label="${label}" aria-expanded="false" aria-describedby="${id}">${icon}</button>`;
+  return `<span class="jdf-labelled">${trigger}<span class="jdf-tooltip" id="${id}" role="tooltip">${label}</span></span>`;
 }
 
 export function closeTooltips(root: ParentNode): void {

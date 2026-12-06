@@ -12,8 +12,11 @@ import {
 } from "./repeatable.ts";
 import { mountSelectApis, releaseSelectApi } from "./select-api.ts";
 import { closeTooltips, syncTooltipDismiss, syncTooltipText } from "./tooltips.ts";
-import { nameFields, readContainer } from "./values.ts";
+import { nameFields, readContainer, syncClearActions } from "./values.ts";
+import { applyVisibility } from "./visibility.ts";
+import { applyCheckedCopies, writeForm as writeIntoForm } from "./write.ts";
 import { ensureErrorUi, errorState, formStates, rememberForm } from "./validation.ts";
+import { mountPeriods, releasePeriods } from "./extra-fields.ts";
 import { mountWidgets, releaseWidgets } from "./widget-hosts.ts";
 
 export { contrastColor, createSemanticPalette };
@@ -22,6 +25,7 @@ export type { SemanticPalette } from "./colors.ts";
 export { configureForm, resetFormConfiguration };
 export { clearFormErrors, setFormErrors, validateForm } from "./validation.ts";
 export { formHTML };
+export { isValidRadius } from "./radius.ts";
 
 export type {
   FieldInstance,
@@ -38,18 +42,22 @@ export type {
   BinaryCheckboxField,
   CheckboxIcon,
   CheckboxField,
+  CopyRule,
   ColorField,
   ColorScheme,
   FieldConfig,
   FieldService,
   FieldOption,
+  FieldPeriod,
   TriggerField,
   TriggerFieldDetail,
   FieldsetConfig,
   FileField,
   FormattedTextField,
   FormConfig,
+  FormErrorAdapter,
   FormErrors,
+  FormLabels,
   FormMessages,
   FormNode,
   FormOptions,
@@ -81,6 +89,7 @@ export type {
   TimeRangeField,
   TristateCheckboxField,
   ValidationOptions,
+  VisibilityRule,
   WidgetContext
 } from "./types.ts";
 
@@ -91,9 +100,9 @@ const eventCleanups = new WeakMap<HTMLFormElement, () => void>();
  * Repeater "Add" / "Remove" buttons insert or delete a row.
  */
 export function renderForm(container: HTMLElement, config: FormConfig = {}, options: FormOptions = {}): HTMLFormElement {
+  const rendered = renderFormMarkup(config, options);
   const previous = container.querySelector("form");
   if (previous instanceof HTMLFormElement && formStates.has(previous)) destroyForm(previous);
-  const rendered = renderFormMarkup(config, options);
   container.innerHTML = rendered.html;
   syncTooltipDismiss();
   const form = container.querySelector("form");
@@ -121,8 +130,12 @@ function initializeForm(form: HTMLFormElement, config: FormConfig, options: Form
   }
   mountSelectApis(form);
   mountWidgets(form);
+  mountPeriods(form);
   mountTriggerFields(form);
   syncTooltipText(form);
+  applyVisibility(form);
+  applyCheckedCopies(form);
+  syncClearActions(form);
 }
 
 /** Create a detached single-field form instance for mounting in a non-form container. */
@@ -137,6 +150,7 @@ export function createField(field: FieldConfig, options: FormOptions = {}): Fiel
     !candidate.hasAttribute("data-widget-ui")
     && !candidate.hasAttribute("data-select-api-search")
     && !candidate.hasAttribute("data-field-service")
+    && !candidate.hasAttribute("data-period-value")
   );
   const primaryControl = control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement
     ? control
@@ -173,12 +187,18 @@ export function destroyForm(form: HTMLFormElement): void {
   eventCleanups.delete(form);
   releaseSelectApi(form);
   releaseWidgets(form);
+  releasePeriods(form);
   formStates.delete(form);
   form.remove();
   syncTooltipDismiss();
 }
 
-/** Read current values. Fieldsets stay flat. Repeaters become arrays. */
+/** Read current values. Fieldsets stay flat. Repeaters become arrays. Hidden conditional fields are omitted. */
 export function readForm(form: HTMLFormElement): FormValues {
   return readContainer(form);
+}
+
+/** Write values into a form that is already on the page. Missing keys are left unchanged. */
+export function writeForm(form: HTMLFormElement, values: FormValues): void {
+  writeIntoForm(form, values);
 }

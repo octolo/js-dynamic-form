@@ -58,6 +58,15 @@ try {
         { value: "paris", label: "Paris", selected: true },
         { value: "lyon", label: "Lyon" },
         { value: "lille", label: "Lille" }
+      ] },
+      { type: "field", inputType: "select", name: "places", label: "Places", multiple: true, appearance: "dual-list", options: [
+        { value: "paris", label: "Paris" }
+      ], services: [{ type: "checkbox", name: "preferred", title: "Preferred" }], period: true },
+      { type: "field", inputType: "file", name: "served", label: "Served", appearance: "dropzone", services: [
+        { type: "checkbox", name: "preferred", title: "Preferred" }
+      ], period: { start: "2024-01-01" } },
+      { type: "field", inputType: "checkbox", name: "servedSwitch", label: "Switch", appearance: "switch", checkboxLabel: "On", services: [
+        { type: "checkbox", name: "preferred", title: "Preferred", position: "left" }
       ] }
     ]
   });
@@ -171,11 +180,17 @@ try {
   const afterFiltered = readForm(form).cities;
   form.querySelector("[data-selected-list]").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
   const entered = readForm(form).cities;
-  form.querySelector("[data-dual-remove-all]").click();
+  form.querySelector("[data-dual-remove-all] .jdf-dual-caret").click();
   const invalidCities = validateForm(form) === false;
   form.reset();
   await new Promise((resolve) => setTimeout(resolve, 20));
   const resetCities = readForm(form).cities;
+
+  const servedFileType = form.querySelector('[data-field="served"] [data-dropzone-input]').type;
+  const servedSwitch = form.querySelector('[data-field="servedSwitch"] input[type="checkbox"]:not([data-field-service])');
+  const servedSwitchRole = servedSwitch.getAttribute("role");
+  const servedServiceRole = form.querySelector('[data-field="servedSwitch"] [data-field-service]').getAttribute("role");
+  const placesMultiple = form.querySelector('[data-field="places"] select.jdf-dual-native').multiple;
 
   const localForm = renderForm(document.querySelector("#local"), {
     fields: [{ type: "field", inputType: "text", name: "note", label: "Note", widget: "marker" }]
@@ -240,6 +255,10 @@ try {
     entered,
     resetCities,
     invalidCities,
+    servedFileType,
+    servedSwitchRole,
+    servedServiceRole,
+    placesMultiple,
     local: calls.local,
     localMarker: localForm.querySelector("[data-widget]").dataset.local,
     cleanupsBeforeDestroy,
@@ -313,6 +332,10 @@ test("widgets mount, update values and clean up", async (t) => {
     assert.deepEqual(result.entered, ["paris", "lyon", "lille"]);
     assert.deepEqual(result.resetCities, ["paris"]);
     assert.equal(result.invalidCities, true);
+    assert.equal(result.servedFileType, "file");
+    assert.equal(result.servedSwitchRole, "switch");
+    assert.equal(result.servedServiceRole, null);
+    assert.equal(result.placesMultiple, true);
     assert.equal(result.local, 1);
     assert.equal(result.localMarker, "true");
     assert.equal(result.repeated, true);
@@ -411,6 +434,140 @@ test("custom widgets receive the rendered field config", async (t) => {
     assert.equal(result.records[3].id, result.records[4].id);
     assert.notEqual(result.records[2].id, result.records[3].id);
     assert.equal(result.cleanups, result.beforeCleanup + 1);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("list widgets and custom templates host service zones and repeatable actions", async (t) => {
+  const executable = await browserPath();
+  if (!executable) {
+    t.skip("no Chrome, Chromium or Edge available");
+    return;
+  }
+  const directory = await mkdtemp(resolve(tmpdir(), "jdf-widget-slots-"));
+  const file = resolve(directory, "slots.html");
+  const source = pathToFileURL(resolve(root, "packages/core/dist/index.js")).href;
+  const base = pathToFileURL(resolve(root, "packages/core/src/base.css")).href;
+  const html = theme => `<!doctype html><meta charset="utf-8">
+<link rel="stylesheet" href="${base}"><link rel="stylesheet" href="${theme}">
+<style>.jdf-form { width: 800px }</style><div id="app"></div><pre id="out"></pre>
+<script type="module">
+import { renderForm, readForm } from "${source}";
+try {
+  const services = [
+    { type: "checkbox", name: "left", title: "Left", position: "left" },
+    { type: "checkbox", name: "right", title: "Right", position: "right", verticalPosition: "bottom" }
+  ];
+  const options = [{ value: "a", label: "A", selected: true }, { value: "b", label: "B" }];
+  const field = { type: "field", inputType: "select", multiple: true, options, services, period: true };
+  const slotControl = ({ attributes, renderServiceSlots }) => {
+    const slots = renderServiceSlots?.();
+    return '<span data-custom-surface>' + (slots?.left || "") + '<input type="text"' + attributes + '>' + (slots?.right || "") + '</span>';
+  };
+  const form = renderForm(document.querySelector("#app"), { fields: [
+    { ...field, name: "native", label: "Native", repeatable: true, minItems: 1 },
+    { ...field, name: "dual", label: "Dual", appearance: "dual-list", repeatable: true, minItems: 1 },
+    { ...field, name: "singleDual", label: "Single", appearance: "dual-list" },
+    { type: "field", inputType: "select", name: "noServices", label: "No services", multiple: true, appearance: "dual-list", options, repeatable: true,
+      availableLabel: "Available options with a long title", selectedLabel: "Selected options with a long title" },
+    { type: "field", inputType: "text", name: "widget", label: "Widget", widget: "slots", repeatable: true, services },
+    { type: "field", inputType: "number", name: "template", label: "Template", repeatable: true, services }
+  ] }, {
+    widgets: { slots: { render: slotControl, mount() {} } },
+    templates: { number: slotControl }
+  });
+  const repeat = name => form.querySelector('[data-repeatable-field="' + name + '"]');
+  const item = name => repeat(name).querySelector("[data-repeatable-field-item]");
+  const inspect = (host, selector) => {
+    const surface = host.querySelector(selector);
+    const left = surface.querySelector(":scope > .jdf-combined-services-left");
+    const right = surface.querySelector(":scope > .jdf-combined-services-right");
+    const order = right.querySelector(".jdf-move");
+    const remove = right.querySelector("[data-repeatable-field-remove]");
+    const box = element => element.getBoundingClientRect();
+    return {
+      inside: surface.contains(left.querySelector('[data-field-service="left"]'))
+        && surface.contains(right.querySelector('[data-field-service="right"]'))
+        && surface.contains(order) && surface.contains(remove),
+      noOuterFrame: !surface.closest(".jdf-control-frame"),
+      periodBelow: box(host.querySelector(".jdf-period")).top >= box(surface).bottom - 1,
+      top: Math.abs(box(order).top - box(right).top) <= 1.5,
+      bottom: Math.abs(box(remove).bottom - box(right).bottom) <= 1.5
+    };
+  };
+  const native = item("native");
+  const dual = item("dual");
+  const before = { native: inspect(native, ".jdf-multiselect"), dual: inspect(dual, ".jdf-dual") };
+  const single = form.querySelector('[data-field="singleDual"] .jdf-dual');
+  const singleInside = Boolean(single.querySelector(':scope > .jdf-combined-services-left [data-field-service="left"]'))
+    && Boolean(single.querySelector(':scope > .jdf-combined-services-right [data-field-service="right"]'))
+    && !single.closest(".jdf-control-frame");
+  const noServices = item("noServices").querySelector(".jdf-dual");
+  const actionsOnly = Boolean(noServices.querySelector(":scope > .jdf-combined-services-right [data-repeatable-field-remove]"));
+  noServices.style.width = "260px";
+  const alignedHeadings = [dual.querySelector(".jdf-dual"), single, noServices].every(surface => {
+    const headings = [...surface.querySelectorAll(".jdf-dual-heading")];
+    const centers = headings.map(heading => {
+      const label = heading.querySelector(":scope > span").getBoundingClientRect();
+      const button = heading.querySelector("button").getBoundingClientRect();
+      const caret = heading.querySelector(".jdf-dual-caret").getBoundingClientRect();
+      return {
+        aligned: Math.abs((label.top + label.bottom - caret.top - caret.bottom) / 2) <= 1
+          && Math.abs((button.left + button.right - caret.left - caret.right) / 2) <= 1,
+        separate: label.right <= button.left || button.right <= label.left,
+        y: (label.top + label.bottom) / 2
+      };
+    });
+    return centers.length === 2 && centers.every(center => center.aligned && center.separate)
+      && Math.abs(centers[0].y - centers[1].y) <= 1;
+  });
+  const transparentSelect = getComputedStyle(native.querySelector(".jdf-multiselect > select")).backgroundColor === "rgba(0, 0, 0, 0)";
+  const nativeLabel = native.querySelector(".jdf-multiselect > select").getAttribute("aria-label");
+  const disabledAtMinimum = dual.querySelector("[data-repeatable-field-remove]").disabled;
+  repeat("dual").querySelector("[data-repeatable-field-add]").click();
+  const dualItems = repeat("dual").querySelectorAll("[data-repeatable-field-item]");
+  dualItems[0].querySelector("[data-dual-add-all] .jdf-dual-caret").click();
+  const enabledAfterPaint = !dualItems[0].querySelector("[data-repeatable-field-remove]").disabled
+    && dualItems[0].querySelector("[data-repeatable-field-up]").disabled;
+  dualItems[0].querySelector('[data-field-service="left"]').click();
+  dualItems[1].querySelector("[data-repeatable-field-up]").click();
+  const moved = readForm(form).dual.map(value => ({ value: value.value, left: value.left }));
+  repeat("dual").querySelector("[data-repeatable-field-remove]").click();
+  const remaining = readForm(form).dual.length;
+  const slotsInside = ["widget", "template"].every(name => {
+    const surface = item(name).querySelector("[data-custom-surface]");
+    return surface.querySelectorAll("[data-field-service]").length === 2
+      && Boolean(surface.querySelector("[data-repeatable-field-remove]"))
+      && Boolean(surface.querySelector("[data-repeatable-field-up]"));
+  });
+  document.querySelector("#out").textContent = JSON.stringify({ before, singleInside, actionsOnly, transparentSelect,
+    disabledAtMinimum, enabledAfterPaint, moved, remaining, slotsInside, nativeLabel, alignedHeadings });
+} catch (error) { document.querySelector("#out").textContent = JSON.stringify({ error: String(error), stack: error.stack }); }
+</script>`;
+  try {
+    for (const name of ["default", "glass"]) {
+      const theme = pathToFileURL(resolve(root, `packages/core/src/themes/${name}.css`)).href;
+      await writeFile(file, html(theme));
+      const stdout = await runBrowser(executable, pathToFileURL(file).href);
+      const match = stdout.match(/<pre id="out">([\s\S]*?)<\/pre>/);
+      assert.ok(match, stdout);
+      const result = JSON.parse(match[1]);
+      assert.equal(result.error, undefined, result.stack || result.error);
+      for (const [field, check] of Object.entries(result.before)) {
+        assert.deepEqual(check, { inside: true, noOuterFrame: true, periodBelow: true, top: true, bottom: true }, `${name}: ${field}`);
+      }
+      assert.equal(result.singleInside, true);
+      assert.equal(result.actionsOnly, true);
+      assert.equal(result.transparentSelect, true);
+      assert.equal(result.nativeLabel, "Native");
+      assert.equal(result.alignedHeadings, true, name);
+      assert.equal(result.disabledAtMinimum, true);
+      assert.equal(result.enabledAfterPaint, true);
+      assert.deepEqual(result.moved, [{ value: [], left: false }, { value: ["a", "b"], left: true }]);
+      assert.equal(result.remaining, 1);
+      assert.equal(result.slotsInside, true);
+    }
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

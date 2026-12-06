@@ -7,6 +7,7 @@ import type {
   FieldView,
   FieldsetConfig,
   FormConfig,
+  FormLabels,
   FormNode,
   FormOptions,
   FormTemplates,
@@ -18,13 +19,16 @@ import type {
   TemplateContext,
   TemplateFunction
 } from "./types.ts";
-import { globalTemplates, globalWidgets } from "./config.ts";
+import { globalLabels, globalTemplates, globalWidgets } from "./config.ts";
+import { resolveLabels } from "./labels.ts";
 import { attribute, flag, optionalAttribute, present, safeResourceUrl } from "./html.ts";
 import { MESSAGE_KEYS, messageAttributeName } from "./messages.ts";
+import { isValidRadius } from "./radius.ts";
 import { isTagsField, selectApiControl } from "./select-api.ts";
 import { plainText, triggerLabel, triggerPreviewLines } from "./trigger-field.ts";
 import { escapeHtml, readOwn } from "./text.ts";
 import { labelledText, shownLabel } from "./tooltips.ts";
+import { activePeriod, renderFieldPeriod } from "./extra-fields.ts";
 import { fieldWidgetName, initialCheckboxState, widgetFor } from "./widgets.ts";
 
 function positiveInteger(value: unknown, fallback: number): number;
@@ -47,6 +51,10 @@ interface WideContext {
   node?: NodeView;
   content?: string;
   control?: string;
+  rawControl?: string;
+  renderServiceSlots?: () => { left: string; right: string };
+  servicesRendered?: boolean;
+  combinedChrome?: boolean;
   widget?: string;
   initialState?: string;
   widgetField?: number;
@@ -74,6 +82,7 @@ interface ControlMarkup {
 
 interface RenderSession {
   widgetFields: FieldConfig[];
+  labels: FormLabels;
 }
 
 interface RenderedForm {
@@ -87,9 +96,11 @@ interface FieldRendering {
   local: FormTemplates;
   widget: string;
   initialState: string;
+  servicesRendered: boolean;
   widgetField?: number;
 }
 
+let fieldLabelSerial = 0;
 
 
 function isTemplate(value: unknown): value is TemplateFunction {
@@ -131,7 +142,7 @@ function renderBlock(node: BlockConfig, templates: FormOptions, session: RenderS
 }
 
 function renderFieldset(node: FieldsetConfig, templates: FormOptions, session: RenderSession): string {
-  return `<fieldset><legend>${labelledText(node.legend, node)}</legend>${renderNodes(node.fields, templates, session)}</fieldset>`;
+  return `<fieldset${elementAttributes(node)}><legend>${labelledText(node.legend, node)}</legend>${renderNodes(node.fields, templates, session)}</fieldset>`;
 }
 
 function renderNode(node: FormNode | null | undefined, templates: FormOptions, session: RenderSession): string {
@@ -192,12 +203,37 @@ function colorSchemeAttribute(value: unknown): string {
   return ` data-jdf-color-scheme="${scheme}"`;
 }
 
-function elementAttributes(node: NodeView | null | undefined, className = ""): string {
+function behaviorAttributes(node: NodeView | null | undefined): string {
+  if (!node) return "";
+  const parts: string[] = [];
+  const rule = node.visibleWhen;
+  if (rule && typeof rule.field === "string" && rule.field) {
+    const payload: { field: string; equals?: string | number | boolean | null; in?: readonly (string | number | boolean | null)[] } = { field: rule.field };
+    if (rule.equals !== undefined) payload.equals = rule.equals;
+    if (Array.isArray(rule.in)) payload.in = rule.in;
+    parts.push(attribute("data-visible-when", JSON.stringify(payload)));
+  }
+  if (typeof node.sameAs === "string" && node.sameAs) parts.push(attribute("data-same-as", node.sameAs));
+  const copy = node.copy;
+  if (copy && typeof copy.from === "string" && typeof copy.to === "string") {
+    parts.push(attribute("data-copy-from", copy.from), attribute("data-copy-to", copy.to));
+  }
+  return parts.join("");
+}
+
+function elementAttributes(node: NodeView | null | undefined, className = "", extraStyle = ""): string {
   const classes = [className, node?.class].filter(Boolean).join(" ");
   const classAttr = classes ? ` class="${escapeHtml(classes)}"` : "";
-  const style = cssText(node?.style);
+  const style = [cssText(node?.style), extraStyle].filter(Boolean).join("; ");
   const styleAttr = style ? ` style="${escapeHtml(style)}"` : "";
-  return `${classAttr}${styleAttr}`;
+  return `${classAttr}${styleAttr}${behaviorAttributes(node)}`;
+}
+
+function moveButtons(upLabel: string, downLabel: string, upName: string, downName: string, verticalPosition?: "top" | "bottom"): string {
+  const up = escapeHtml(upLabel);
+  const down = escapeHtml(downLabel);
+  const caret = `<span class="jdf-move-caret" aria-hidden="true"></span>`;
+  return `<span class="jdf-move"${optionalAttribute("data-vertical-position", verticalPosition)}><button type="button" data-${upName} aria-label="${up}" title="${up}">${caret}</button><button type="button" data-${downName} aria-label="${down}" title="${down}">${caret}</button></span>`;
 }
 
 const builtInInput: TemplateFunction = ({ type, attributes }) => `<input type="${escapeHtml(type)}"${attributes}>`;
@@ -212,17 +248,33 @@ function isActionInput(type: string | undefined): boolean {
   return type === "button" || type === "submit" || type === "reset" || type === "image";
 }
 
-const builtInField: WideTemplate = ({ field, name, label, control, help, widget, initialState, widgetField }) => {
-  const valueKey = field?.services?.length ? ` data-value-key="${escapeHtml(field.valueKey || "value")}"` : "";
-  const host = `<div${elementAttributes(field)} data-field="${name}"${valueKey}${widgetHost({ widget, initialState, widgetField })}>`;
+function valueKeyAttribute(field: FieldView | undefined): string {
+  if (!field || (!field.services?.length && !activePeriod(field))) return "";
+  return ` data-value-key="${escapeHtml(field.valueKey || "value")}"`;
+}
+
+function periodMarkup(field: FieldView | undefined): string {
+  return field ? renderFieldPeriod(field) : "";
+}
+
+function withoutTrailingPeriod(markup: string, period: string): string {
+  if (!period) return markup;
+  const index = markup.lastIndexOf(period);
+  if (index < 0) return markup;
+  return markup.slice(0, index) + markup.slice(index + period.length);
+}
+
+const builtInField: WideTemplate = ({ field, name, label, control, help, widget, initialState, widgetField, combinedChrome }) => {
+  const host = `<div${elementAttributes(field)} data-field="${name}"${valueKeyAttribute(field)}${widgetHost({ widget, initialState, widgetField })}>`;
   const note = help ?? "";
-  if (field?.services?.length) return `${host}${control}${note}</div>`;
+  const period = periodMarkup(field);
+  if (field?.services?.length || combinedChrome) return `${host}${control}${period}${note}</div>`;
   const text = field?.hideLabel ? "" : shownLabel(field, label ?? "");
   if (isActionInput(field?.inputType)) {
-    if (!text) return `${host}<label>${control}</label>${note}</div>`;
-    return `${host}<span class="jdf-field-label">${text}</span>${note}${control}</div>`;
+    if (!text) return `${host}<label>${control}</label>${period}${note}</div>`;
+    return `${host}<span class="jdf-field-label">${text}</span>${note}${control}${period}</div>`;
   }
-  return `${host}<label>${text}${note}${control}</label></div>`;
+  return `${host}<label>${text}${note}${control}</label>${period}</div>`;
 };
 const builtInRow: TemplateFunction = ({ node, content }) => {
   const rowLabel = node && "label" in node && typeof node.label === "string" ? node.label : "";
@@ -236,7 +288,13 @@ const builtInTemplates: WideTemplates = {
     ? `<span class="jdf-password-control jdf-control-frame"><input type="password"${attributes}><button class="jdf-password-toggle" type="button" data-password-toggle aria-label="Afficher le mot de passe" aria-pressed="false"><span class="jdf-password-show" aria-hidden="true">👁</span><span class="jdf-password-hide" aria-hidden="true">🙈</span></button></span>`
     : `<input type="password"${attributes}>`,
   textarea: ({ attributes, value }) => `<textarea${attributes}>${escapeHtml(value || "")}</textarea>`,
-  select: ({ attributes, options }) => `<select${attributes}>${options}</select>`,
+  select: ({ field, label, attributes, options, renderServiceSlots }) => {
+    const accessibleLabel = field?.multiple && renderServiceSlots && !field.hideLabel && label ? ` aria-label="${label}"` : "";
+    const select = `<select${attributes}${accessibleLabel}>${options}</select>`;
+    if (!field?.multiple || !renderServiceSlots) return select;
+    const slots = renderServiceSlots();
+    return `<span class="jdf-multiselect jdf-list-surface">${slots.left}${select}${slots.right}</span>`;
+  },
   selectapi: selectApiControl,
   radio: ({ attributes, options }) => Array.isArray(options) ? options.map((option) =>
     `<label class="jdf-radio-option"><input type="radio"${attributes} value="${escapeHtml(option.value)}"${option.checked ? " checked" : ""}><span>${escapeHtml(option.label)}</span></label>`
@@ -248,7 +306,7 @@ const builtInTemplates: WideTemplates = {
   row: builtInRow as WideTemplate,
   field: builtInField as WideTemplate,
   fieldTypes: {
-    checkbox: ({ field, name, label, control, help, widget, initialState, widgetField }) => {
+    checkbox: ({ field, name, label, control, help, widget, initialState, widgetField, servicesRendered }) => {
       const legend = field?.hideLabel ? "" : `<legend>${shownLabel(field, label ?? "")}</legend>`;
       const styledAppearance = field?.appearance === "button" || field?.appearance === "icon";
       const appearance = styledAppearance ? ` data-appearance="${field.appearance}"` : "";
@@ -257,25 +315,30 @@ const builtInTemplates: WideTemplates = {
       const helpInCaption = !legend && !button;
       const beforeControl = legend ? helpText : "";
       const afterControl = !legend && button ? helpText : "";
-      return `<fieldset${elementAttributes(field, "jdf-checkbox-group")} data-field="${name}"${appearance}${widgetHost({ widget, initialState, widgetField })}>${legend}${beforeControl}${checkboxOption(field, control ?? "", helpInCaption ? helpText : "")}${afterControl}</fieldset>`;
+      const option = servicesRendered ? (control ?? "") : checkboxOption(field, control ?? "", helpInCaption ? helpText : "");
+      const content = field && !servicesRendered ? servicesControl(field, option, "", false, false, "", [], "span") : option;
+      return `<fieldset${elementAttributes(field, "jdf-checkbox-group")} data-field="${name}"${appearance}${valueKeyAttribute(field)}${widgetHost({ widget, initialState, widgetField })}>${legend}${beforeControl}${content}${afterControl}${periodMarkup(field)}</fieldset>`;
     },
-    radio: ({ field, name, label, control, help, widget, widgetField }) => {
+    radio: ({ field, name, label, control, help, widget, widgetField, servicesRendered }) => {
       const legend = field?.hideLabel ? "" : `<legend>${shownLabel(field, label ?? "")}</legend>`;
       const appearance = field?.appearance === "button" ? ` data-appearance="button"` : "";
-      return `<fieldset${elementAttributes(field, "jdf-radio-group")} data-field="${name}"${appearance}${widgetHost({ widget, widgetField })}>${legend}${help ?? ""}<div class="jdf-radio-options">${control}</div></fieldset>`;
+      const options = servicesRendered ? (control ?? "") : `<div class="jdf-radio-options">${control}</div>`;
+      const content = field && !servicesRendered ? servicesControl(field, options, "", false, false, "", [], "span") : options;
+      return `<fieldset${elementAttributes(field, "jdf-radio-group")} data-field="${name}"${appearance}${valueKeyAttribute(field)}${widgetHost({ widget, widgetField })}>${legend}${help ?? ""}${content}${periodMarkup(field)}</fieldset>`;
     },
     selectapi: ({ field, name, label, control, help }) => {
       const title = field?.hideLabel ? "" : `<span class="jdf-field-label">${shownLabel(field, label ?? "")}</span>`;
-      return `<div${elementAttributes(field)} data-field="${name}">${title}${help ?? ""}${control}</div>`;
+      return `<div${elementAttributes(field)} data-field="${name}"${valueKeyAttribute(field)}>${title}${help ?? ""}${control}${periodMarkup(field)}</div>`;
     },
     address: ({ field, name, label, control, help, widget, widgetField }) => {
       const title = field?.hideLabel ? "" : `<span class="jdf-field-label">${shownLabel(field, label ?? "")}</span>`;
-      return `<div${elementAttributes(field)} data-field="${name}"${widgetHost({ widget, widgetField })}>${title}${help ?? ""}${control}</div>`;
+      return `<div${elementAttributes(field)} data-field="${name}"${valueKeyAttribute(field)}${widgetHost({ widget, widgetField })}>${title}${help ?? ""}${control}${periodMarkup(field)}</div>`;
     },
-    trigger: ({ field, name, label, control, help, widget, initialState, widgetField }) => {
+    trigger: ({ field, name, label, control, help, widget, initialState, widgetField, servicesRendered, renderServiceSlots }) => {
       const title = field?.hideLabel ? "" : `<span class="jdf-field-label">${shownLabel(field, label ?? "")}</span>`;
-      const servicesLeft = triggerServiceGroup(field, "left");
-      const servicesRight = triggerServiceGroup(field, "right");
+      const slots = renderServiceSlots?.();
+      const servicesLeft = slots?.left ?? (servicesRendered ? "" : triggerServiceGroup(field, "left"));
+      const servicesRight = slots?.right ?? (servicesRendered ? "" : triggerServiceGroup(field, "right"));
       const heading = title || servicesLeft || servicesRight
         ? `<div class="jdf-trigger-heading">${servicesLeft}${title}${servicesRight}</div>`
         : "";
@@ -292,8 +355,7 @@ const builtInTemplates: WideTemplates = {
       const disabled = field?.disabled ? " disabled" : "";
       const named = label ? ` aria-label="${label}"` : "";
       const emptyAttr = emptyLabel ? ` data-empty-label="${escapeHtml(emptyLabel)}"` : "";
-      const valueKey = field?.services?.length ? ` data-value-key="${escapeHtml(field.valueKey || "value")}"` : "";
-      return `<div${elementAttributes(field, "jdf-trigger")} data-field="${name}" data-trigger-field data-preview-lines="${lines}" data-more-label="${more}" data-less-label="${less}"${emptyAttr}${valueKey}${widgetHost({ widget, initialState, widgetField })}><div class="jdf-trigger-frame" style="--jdf-trigger-lines: ${lines}">${heading}${help ?? ""}<button type="button" class="jdf-trigger-open" data-trigger-open${named}${disabled}><span class="jdf-trigger-preview${emptyClass}" data-trigger-preview${emptyState}>${preview}</span></button><button type="button" class="jdf-trigger-more" data-trigger-more hidden aria-expanded="false"${disabled}>${more}</button>${control ?? ""}</div></div>`;
+      return `<div${elementAttributes(field, "jdf-trigger")} data-field="${name}" data-trigger-field data-preview-lines="${lines}" data-more-label="${more}" data-less-label="${less}"${emptyAttr}${valueKeyAttribute(field)}${widgetHost({ widget, initialState, widgetField })}><div class="jdf-trigger-frame" style="--jdf-trigger-lines: ${lines}">${heading}${help ?? ""}<button type="button" class="jdf-trigger-open" data-trigger-open${named}${disabled}><span class="jdf-trigger-preview${emptyClass}" data-trigger-preview${emptyState}>${preview}</span></button><button type="button" class="jdf-trigger-more" data-trigger-more hidden aria-expanded="false"${disabled}>${more}</button>${control ?? ""}</div>${periodMarkup(field)}</div>`;
     }
   }
 };
@@ -317,27 +379,87 @@ function serviceIcon(state: "true" | "false", icon: CheckboxIcon | undefined, fa
 function triggerServiceGroup(field: FieldView | undefined, side: "left" | "right"): string {
   const services = (field?.services ?? []).filter(service => side === "left" ? service.position === "left" : service.position !== "left");
   if (!services.length) return "";
-  return `<span class="jdf-trigger-services jdf-trigger-services-${side}">${services.map(serviceMarkup).join("")}</span>`;
+  return `<span class="jdf-trigger-services jdf-trigger-services-${side}">${services.map(service => serviceMarkup(service, field?.disabled)).join("")}</span>`;
 }
 
-function serviceMarkup(service: FieldService): string {
+function serviceMarkup(service: FieldService, disabled = false): string {
   const checked = service.checked ? " checked" : "";
   const exclusive = service.exclusive ? " data-service-exclusive" : "";
   const required = service.required ? " data-service-required" : "";
   const icons = `${serviceIcon("false", service.stateIcons?.false, "○")}${serviceIcon("true", service.stateIcons?.true, "●")}`;
   const title = escapeHtml(service.title);
   const help = escapeHtml(service.help || service.title);
-  return `<label class="jdf-field-service" title="${help}"><input type="checkbox" data-field-service="${escapeHtml(service.name)}" aria-label="${title}"${checked}${exclusive}${required}><span class="jdf-service-icons" title="${help}">${icons}</span></label>`;
+  return `<label class="jdf-field-service" title="${help}"${optionalAttribute("data-vertical-position", service.verticalPosition)}><input type="checkbox" data-field-service="${escapeHtml(service.name)}" aria-label="${title}"${checked}${exclusive}${required}${flag("disabled", disabled)}><span class="jdf-service-icons" title="${help}">${icons}</span></label>`;
 }
 
-function servicesControl(field: FieldView, control: string, label: string, showLabel: boolean, framed = true, help = ""): string {
-  if (!field.services?.length) return control;
-  const left = field.services.filter(service => service.position === "left").map(serviceMarkup).join("");
-  const right = field.services.filter(service => service.position !== "left").map(serviceMarkup).join("");
-  const title = showLabel && !field.hideLabel ? `<span class="jdf-combined-label">${shownLabel(field, label)}</span>` : "";
+interface PositionedAction {
+  position?: "left" | "right" | undefined;
+  verticalPosition?: "top" | "bottom" | undefined;
+  markup: string;
+}
+
+function supportsClearAction(field: FieldView): boolean {
+  const clearableTypes = [
+    "text", "email", "search", "tel", "url", "password", "number", "date",
+    "datetime-local", "month", "week", "time", "textarea", "select", "selectapi",
+    "address", "date-range", "time-range", "datetime-range", "file", "trigger"
+  ];
+  return (!field.widget || field.widget === "address") && clearableTypes.includes(field.inputType ?? "");
+}
+
+function hasServiceChrome(field: FieldView, actions: PositionedAction[]): boolean {
+  return Boolean(field.services?.length || actions.length || supportsClearAction(field));
+}
+
+function fieldActions(field: FieldView, labels: FormLabels): PositionedAction[] {
+  const actions: PositionedAction[] = [];
+  if (field.clearable === true && supportsClearAction(field)) {
+    const disabled = field.disabled || field.readonly ? " disabled" : "";
+    const label = escapeHtml(labels.clear);
+    actions.push({ markup: `<button type="button" class="jdf-service-action" data-field-clear aria-label="${label}" title="${label}" hidden${disabled}><span aria-hidden="true">⌫</span></button>` });
+  }
+  if (field.inputType === "address" && (!field.widget || field.widget === "address")) {
+    const label = escapeHtml(field.detailsLabel || "Détails de l’adresse");
+    const expanded = field.details === "expanded" ? "true" : "false";
+    const disabled = field.disabled ? " disabled" : "";
+    actions.unshift({ markup: `<button type="button" class="jdf-service-action" data-address-toggle aria-expanded="${expanded}" aria-label="${label}" title="${label}"${disabled}><span class="jdf-address-caret" aria-hidden="true"></span></button>` });
+  }
+  return actions;
+}
+
+function serviceGroups(field: FieldView, actions: PositionedAction[] = []): { left: string; right: string } {
+  const entries = [
+    ...(field.services ?? []).map(service => ({
+      position: service.position,
+      verticalPosition: service.verticalPosition,
+      markup: serviceMarkup(service, field.disabled)
+    })),
+    ...actions
+  ];
+  const group = (side: "left" | "right") => {
+    const sideEntries = entries.filter(entry => side === "left" ? entry.position === "left" : entry.position !== "left");
+    const content = [
+      ...sideEntries.filter(entry => entry.verticalPosition !== "bottom"),
+      ...sideEntries.filter(entry => entry.verticalPosition === "bottom")
+    ].map(entry => entry.markup).join("");
+    return `<span class="jdf-combined-services jdf-combined-services-${side}">${content}</span>`;
+  };
+  return { left: group("left"), right: group("right") };
+}
+
+function servicesControl(field: FieldView, control: string, label: string, showLabel: boolean, framed = true, help = "", actions: PositionedAction[] = [], mainTag: "label" | "span" = "label", repeatable = false, servicesRendered = false, labelFor = ""): string {
+  if (!hasServiceChrome(field, actions)) return control;
+  const title = showLabel && !field.hideLabel
+    ? labelFor
+      ? `<label class="jdf-combined-label" for="${labelFor}">${shownLabel(field, label)}</label>`
+      : `<span class="jdf-combined-label">${shownLabel(field, label)}</span>`
+    : "";
   const note = showLabel ? help : "";
+  if (servicesRendered) return showLabel ? `<span class="jdf-combined">${title}${note}${control}</span>` : control;
+  const { left, right } = serviceGroups(field, actions);
   const frame = framed ? " jdf-control-frame" : "";
-  return `<span class="jdf-combined">${title}${note}<span class="jdf-combined-row${frame}"><span class="jdf-combined-services jdf-combined-services-left">${left}</span><label class="jdf-combined-main">${control}</label><span class="jdf-combined-services jdf-combined-services-right">${right}</span></span></span>`;
+  const repeatableClass = repeatable ? " jdf-repeatable-control-frame" : "";
+  return `<span class="jdf-combined">${title}${note}<span class="jdf-combined-row${frame}${repeatableClass}">${left}<${mainTag} class="jdf-combined-main">${control}</${mainTag}>${right}</span></span>`;
 }
 
 function switchColorStyle(field: FieldView): string {
@@ -387,6 +509,8 @@ function validateFieldServices(field: FieldView): void {
   const valueKey = field.valueKey?.trim() || "value";
   const names = new Set<string>();
   for (const service of field.services) {
+    validatePosition(service.position, "service position");
+    validateVerticalPosition(service.verticalPosition, "service verticalPosition");
     if (!service.name || names.has(service.name) || service.name === valueKey) {
       throw new TypeError(`Field service names must be unique and different from "${valueKey}"`);
     }
@@ -400,16 +524,62 @@ function validateFieldServices(field: FieldView): void {
   }
 }
 
+function validatePosition(position: unknown, name: string): void {
+  if (position !== undefined && position !== "left" && position !== "right") {
+    throw new TypeError(`${name} must be "left" or "right"`);
+  }
+}
+
+function validateVerticalPosition(position: unknown, name: string): void {
+  if (position !== undefined && position !== "top" && position !== "bottom") {
+    throw new TypeError(`${name} must be "top" or "bottom"`);
+  }
+}
+
+function validateFieldPeriod(field: FieldView): void {
+  const period = field.period;
+  if (period == null || period === false) return;
+  if (period !== true && (typeof period !== "object" || Array.isArray(period))) {
+    throw new TypeError("Field period must be true or an object");
+  }
+  if (field.inputType === "date-range" || field.inputType === "time-range" || field.inputType === "datetime-range") {
+    throw new TypeError("A period cannot be added to an interval field");
+  }
+  const valueKey = field.valueKey?.trim() || "value";
+  if (valueKey === "start" || valueKey === "end") {
+    throw new TypeError(`Field value key "${valueKey}" is reserved by period`);
+  }
+  for (const service of field.services ?? []) {
+    if (service.name === "start" || service.name === "end") {
+      throw new TypeError(`Field service "${service.name}" is reserved by period`);
+    }
+  }
+}
+
 function renderField(source: FieldConfig, templates: FormOptions, session: RenderSession): string {
   // Widened so input-specific properties can be read without a separate branch per variant.
   const field = source as FieldView;
+  validatePosition(field.removePosition, "removePosition");
+  validatePosition(field.orderPosition, "orderPosition");
+  validatePosition(field.unitPosition, "unitPosition");
+  validateVerticalPosition(field.removeVerticalPosition, "removeVerticalPosition");
+  validateVerticalPosition(field.orderVerticalPosition, "orderVerticalPosition");
   validateFieldServices(field);
+  validateFieldPeriod(field);
   if (!field.repeatable) return renderSingleField(field, templates, session);
 
   const minItems = positiveInteger(field.minItems, 1);
   const parsedMax = field.maxItems === undefined ? null : positiveInteger(field.maxItems, null);
   const maxItems = parsedMax === null ? null : Math.max(minItems, parsedMax);
-  const configured = createFieldRendering({ ...field, repeatable: false }, templates, session);
+  const removeLabel = escapeHtml(field.removeLabel || "Remove");
+  const moves = moveButtons(session.labels.moveUp, session.labels.moveDown, "repeatable-field-up", "repeatable-field-down", field.orderVerticalPosition);
+  const removeButton = `<button type="button" class="jdf-service-action" data-repeatable-field-remove aria-label="${removeLabel}" title="${removeLabel}"${optionalAttribute("data-vertical-position", field.removeVerticalPosition)}>×</button>`;
+  const actions: PositionedAction[] = [
+    { position: field.orderPosition, verticalPosition: field.orderVerticalPosition, markup: moves },
+    { position: field.removePosition, verticalPosition: field.removeVerticalPosition ?? "bottom", markup: removeButton },
+    ...fieldActions(field, session.labels)
+  ];
+  const configured = createFieldRendering({ ...field, repeatable: false }, templates, session, actions);
   const emptyField: FieldView = {
     ...field,
     repeatable: false,
@@ -417,6 +587,7 @@ function renderField(source: FieldConfig, templates: FormOptions, session: Rende
     checked: false
   };
   if (field.services) emptyField.services = field.services.map(service => ({ ...service, checked: false }));
+  if (typeof field.period === "object" && field.period) emptyField.period = { ...field.period, start: null, end: null };
   if (field.options) {
     emptyField.options = field.options.map((option) => {
       const copy: FieldOption = { ...option };
@@ -425,16 +596,14 @@ function renderField(source: FieldConfig, templates: FormOptions, session: Rende
       return copy;
     });
   }
-  const empty = createFieldRendering(emptyField, templates, session);
-  const removeLabel = escapeHtml(field.removeLabel || "Remove");
+  const empty = createFieldRendering(emptyField, templates, session, actions);
 
   function renderItem(rendering: FieldRendering): string {
     const itemField = rendering.context.field as FieldView;
     const buttonCheckbox = itemField.inputType === "checkbox" && itemField.appearance === "button";
-    const looseCheckbox = itemField.inputType === "checkbox" && !buttonCheckbox;
     const radioGroup = itemField.inputType === "radio";
     const dropzone = itemField.inputType === "file" && itemField.appearance === "dropzone";
-    const nativeControl = itemField.inputType === "checkbox"
+    const nativeControl = rendering.servicesRendered ? rendering.control : itemField.inputType === "checkbox"
       ? buttonCheckbox
         ? checkboxOption(itemField, rendering.control, "")
         : `<label class="jdf-checkbox-option">${rendering.control}<span>${escapeHtml(itemField.checkboxLabel || itemField.label)}</span></label>`
@@ -443,27 +612,27 @@ function renderField(source: FieldConfig, templates: FormOptions, session: Rende
         : rendering.control;
     if (itemField.inputType === "trigger") {
       const fieldTemplate = resolveFieldTemplate("trigger", rendering.local);
+      const builtInTrigger = fieldTemplate === builtInTemplates.fieldTypes?.trigger;
       const cardContext: WideContext = {
         ...rendering.context,
+        field: builtInTrigger ? { ...itemField, services: [] } : itemField,
+        servicesRendered: rendering.servicesRendered,
+        rawControl: rendering.control,
         control: rendering.control,
         ...(rendering.widgetField != null ? { widgetField: rendering.widgetField } : {})
       };
-      const card = fieldTemplate(cardContext as TemplateContext);
-      const remove = `<button type="button" class="jdf-repeatable-corner-remove" data-repeatable-field-remove aria-label="${removeLabel}" title="${removeLabel}">${removeLabel}</button>`;
-      const valueKey = field.services?.length ? ` data-value-key="${escapeHtml(field.valueKey || "value")}"` : "";
-      return `<div class="jdf-repeatable-field-item" data-repeatable-field-item${valueKey}>${card}${remove}</div>`;
+      if (builtInTrigger || rendering.servicesRendered) delete cardContext.renderServiceSlots;
+      const period = periodMarkup(itemField);
+      const card = withoutTrailingPeriod(fieldTemplate(cardContext as TemplateContext), period);
+      const content = servicesControl(builtInTrigger ? itemField : { ...itemField, services: [] }, card, "", false, false, "", actions, "span", true, rendering.servicesRendered);
+      return `<div class="jdf-repeatable-field-item" data-repeatable-field-item${valueKeyAttribute(field)}>${content}${period}</div>`;
     }
-    const itemControl = servicesControl(rendering.context.field as FieldView, nativeControl, rendering.context.label ?? "", false, false);
-    const cornerRemove = radioGroup || dropzone || field.inputType === "textarea" || (field.inputType === "select" && (field.multiple || field.appearance === "dual-list"));
-    const removeClass = cornerRemove ? ` class="jdf-repeatable-corner-remove"` : "";
-    const removeText = cornerRemove ? removeLabel : "×";
-    const valueKey = field.services?.length ? ` data-value-key="${escapeHtml(field.valueKey || "value")}"` : "";
+    const period = periodMarkup(itemField);
     const appearance = buttonCheckbox ? ` data-appearance="button"` : "";
-    const remove = `<button type="button"${removeClass} data-repeatable-field-remove aria-label="${removeLabel}" title="${removeLabel}">${removeText}</button>`;
-    const content = cornerRemove || buttonCheckbox || looseCheckbox
-      ? `<div class="jdf-repeatable-field-control">${itemControl}</div>${remove}`
-      : `<div class="jdf-repeatable-control-frame jdf-control-frame"><div class="jdf-repeatable-field-control">${itemControl}</div>${remove}</div>`;
-    return `<div class="jdf-repeatable-field-item" data-repeatable-field-item data-field="${rendering.context.name}"${valueKey}${appearance}${widgetHost(rendering)}>${content}</div>`;
+    const framed = !radioGroup && !dropzone && itemField.inputType !== "checkbox"
+      && itemField.inputType !== "textarea" && !(itemField.inputType === "select" && itemField.multiple);
+    const content = servicesControl(itemField, nativeControl, "", false, framed, "", actions, "span", true, rendering.servicesRendered);
+    return `<div class="jdf-repeatable-field-item" data-repeatable-field-item data-field="${rendering.context.name}"${valueKeyAttribute(field)}${appearance}${widgetHost(rendering)}>${content}${period}</div>`;
   }
 
   const configuredItem = renderItem(configured);
@@ -485,6 +654,7 @@ function inputAttributes(field: FieldView): string {
   const placeholder = field.inputType === "checkbox" ? undefined : present(field.placeholder);
   const value = typeof field.value === "string" || typeof field.value === "number" ? field.value : undefined;
   return [
+    field.inputType === "search" && !field.widget ? " data-jdf-search" : "",
     attribute("placeholder", placeholder),
     attribute("pattern", present(field.pattern)),
     attribute("min", field.min),
@@ -495,6 +665,7 @@ function inputAttributes(field: FieldView): string {
     attribute("accept", present(field.accept)),
     attribute("src", present(safeResourceUrl(field.src))),
     attribute("alt", present(field.alt)),
+    attribute("autocomplete", present(field.autocomplete)),
     attribute("value", value)
   ].join("");
 }
@@ -511,7 +682,7 @@ function controlMarkup(field: FieldView, name: string): ControlMarkup {
   const disabled = flag("disabled", field.disabled);
   const messages = messageAttributes(field);
   if (field.inputType === "textarea") {
-    const text = `${attribute("placeholder", present(field.placeholder))}${attribute("minlength", field.minLength)}${attribute("maxlength", field.maxLength)}${attribute("rows", field.rows)}`;
+    const text = `${attribute("placeholder", present(field.placeholder))}${attribute("minlength", field.minLength)}${attribute("maxlength", field.maxLength)}${attribute("rows", field.rows)}${attribute("autocomplete", present(field.autocomplete))}`;
     return { attributes: ` name="${name}"${text}${required}${disabled}${flag("readonly", field.readonly)}${messages}` };
   }
   if (field.inputType === "select") {
@@ -540,7 +711,7 @@ function controlMarkup(field: FieldView, name: string): ControlMarkup {
   return { attributes: ` name="${name}"${inputAttributes(field)}${flags}${messages}` };
 }
 
-function createFieldRendering(field: FieldView, templates: FormOptions, session: RenderSession): FieldRendering {
+function createFieldRendering(field: FieldView, templates: FormOptions, session: RenderSession, actions: PositionedAction[] = [], labelFor = ""): FieldRendering {
   const name = escapeHtml(field.name);
   const label = escapeHtml(field.label);
   const help = field.help && !field.hideHelp ? `<small>${escapeHtml(field.help)}</small>` : "";
@@ -550,17 +721,29 @@ function createFieldRendering(field: FieldView, templates: FormOptions, session:
   if (widget && !registered) throw new TypeError(`Missing widget ${widget}`);
   const template = registered?.render ?? resolveControlTemplate(field.inputType ?? "", local);
   const markup = controlMarkup(field, name);
-  const attributes = field.hideLabel && label
+  const namedAttributes = label && (field.hideLabel || (hasServiceChrome(field, actions)
+    && field.inputType !== "address" && field.inputType !== "selectapi" && field.inputType !== "trigger"
+    && !(field.inputType === "select" && field.multiple)))
     ? `${markup.attributes} aria-label="${label}"`
     : markup.attributes;
+  const attributes = labelFor ? `${namedAttributes} id="${labelFor}"` : namedAttributes;
   const context: TemplateContext = {
     field: field as FieldConfig,
     name,
     label,
     help,
     attributes,
+    labels: session.labels,
     escapeHtml
   };
+  let servicesRendered = false;
+  if (hasServiceChrome(field, actions)) {
+    context.renderServiceSlots = () => {
+      if (servicesRendered) throw new TypeError("Service slots may only be rendered once");
+      servicesRendered = true;
+      return serviceGroups(field, actions);
+    };
+  }
   if (field.inputType !== undefined) context.type = field.inputType;
   if (markup.options !== undefined) context.options = markup.options;
   if (typeof field.value === "string" || typeof field.value === "number") context.value = field.value;
@@ -572,39 +755,62 @@ function createFieldRendering(field: FieldView, templates: FormOptions, session:
   }
   const initialState = widget.startsWith("checkbox-") ? initialCheckboxState(field) : "";
   if (initialState) context.initialState = initialState;
+  const control = template(context);
   return {
     context,
-    control: template(context),
+    control,
     local,
     widget,
     initialState,
+    get servicesRendered() { return servicesRendered; },
     ...(widgetField != null ? { widgetField } : {})
   };
 }
 
 function renderSingleField(field: FieldView, templates: FormOptions, session: RenderSession): string {
-  const rendering = createFieldRendering(field, templates, session);
-  const { context, control, local } = rendering;
+  const actions = fieldActions(field, session.labels);
   const ownChrome = field.inputType === "checkbox" || field.inputType === "radio" || field.inputType === "selectapi" || field.inputType === "address" || field.inputType === "trigger";
-  const helpInServices = !ownChrome && field.services?.length ? (context.help ?? "") : "";
+  const labelFor = !ownChrome && !field.hideLabel && field.label && hasServiceChrome(field, actions)
+    ? `jdf-control-${++fieldLabelSerial}` : "";
+  const rendering = createFieldRendering(field, templates, session, actions, labelFor);
+  const { context, control, local } = rendering;
+  const helpInServices = !ownChrome && hasServiceChrome(field, actions) ? (context.help ?? "") : "";
   const fieldTemplate = resolveFieldTemplate(field.inputType ?? "", local);
+  const builtInGroup = fieldTemplate === builtInTemplates.fieldTypes?.checkbox
+    || fieldTemplate === builtInTemplates.fieldTypes?.radio;
   const fieldContext: WideContext = {
     ...context,
+    rawControl: control,
+    servicesRendered: rendering.servicesRendered,
+    combinedChrome: !ownChrome && hasServiceChrome(field, actions),
     ...(helpInServices ? { help: "" } : {}),
     ...(rendering.widgetField != null ? { widgetField: rendering.widgetField } : {}),
-    control: field.inputType === "trigger" ? control : servicesControl(field, control, context.label ?? "", true, true, helpInServices)
+    control: field.inputType === "trigger" || builtInGroup
+      ? control
+      : servicesControl(field, control, context.label ?? "", !ownChrome, true, helpInServices, actions, ownChrome ? "span" : "label", false, rendering.servicesRendered, labelFor)
   };
+  if (rendering.servicesRendered) delete fieldContext.renderServiceSlots;
   return fieldTemplate(fieldContext as TemplateContext);
 }
 
 function renderRepeater(node: RepeaterConfig, templates: FormOptions, session: RenderSession): string {
+  validatePosition(node.removePosition, "removePosition");
+  validatePosition(node.orderPosition, "orderPosition");
+  validateVerticalPosition(node.removeVerticalPosition, "removeVerticalPosition");
+  validateVerticalPosition(node.orderVerticalPosition, "orderVerticalPosition");
   const minItems = positiveInteger(node.minItems, 0);
   const parsedMax = node.maxItems === undefined ? null : positiveInteger(node.maxItems, null);
   const maxItems = parsedMax === null ? null : Math.max(minItems, parsedMax);
   const title = node.form?.name ? `<p>${escapeHtml(node.form.name)}</p>` : "";
   const removeLabel = escapeHtml(node.removeLabel || "Remove");
+  const moves = moveButtons(session.labels.moveUp, session.labels.moveDown, "repeater-up", "repeater-down", node.orderVerticalPosition);
   const body = `<div class="jdf-repeater-body" data-row-fields>${title}${renderNodes(node.form?.fields, templates, session)}</div>`;
-  const item = `<div data-repeater-item>${body}<button type="button" data-repeater-remove aria-label="${removeLabel}" title="${removeLabel}">×</button></div>`;
+  const remove = `<button type="button" class="jdf-service-action" data-repeater-remove aria-label="${removeLabel}" title="${removeLabel}"${optionalAttribute("data-vertical-position", node.removeVerticalPosition)}>×</button>`;
+  const groups = serviceGroups({}, [
+    { position: node.orderPosition, verticalPosition: node.orderVerticalPosition, markup: moves },
+    { position: node.removePosition, verticalPosition: node.removeVerticalPosition ?? "bottom", markup: remove }
+  ]);
+  const item = `<div data-repeater-item>${groups.left}${body}${groups.right}</div>`;
   const legend = !node.hideLabel && node.label ? `<legend>${labelledText(node.label, node)}</legend>` : "";
   const initialItems = Array.from({ length: minItems }, () => item).join("");
   const max = maxItems === null ? "" : String(maxItems);
@@ -613,9 +819,13 @@ function renderRepeater(node: RepeaterConfig, templates: FormOptions, session: R
 }
 
 export function renderFormMarkup(config: FormConfig = {}, options: FormOptions = {}): RenderedForm {
-  const session: RenderSession = { widgetFields: [] };
+  if (options.radius !== undefined && !isValidRadius(options.radius)) {
+    throw new TypeError(`Invalid CSS radius: ${options.radius}`);
+  }
+  const session: RenderSession = { widgetFields: [], labels: resolveLabels(config, options, globalLabels) };
   const name = config.name ? ` name="${escapeHtml(config.name)}"` : "";
-  const html = `<form${name}${elementAttributes(config, "jdf-form")}${colorSchemeAttribute(options.colorScheme)}>${renderNodes(config.fields, options, session)}</form>`;
+  const radiusStyle = options.radius === undefined ? "" : `--jdf-custom-radius: ${options.radius}`;
+  const html = `<form${name}${elementAttributes(config, "jdf-form", radiusStyle)}${colorSchemeAttribute(options.colorScheme)}>${renderNodes(config.fields, options, session)}</form>`;
   return { html, widgetFields: session.widgetFields };
 }
 

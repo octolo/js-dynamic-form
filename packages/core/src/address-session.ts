@@ -219,6 +219,7 @@ function bindAddressEvents(ui: AddressUi): () => void {
     if (ui.timer !== undefined) clearTimeout(ui.timer);
     const query = ui.search.value.trim();
     if (query.length < ui.api.minLength) {
+      ui.requestToken += 1;
       ui.controller?.abort();
       closeResults(ui);
       return;

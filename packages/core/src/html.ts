@@ -29,3 +29,15 @@ export function safeResourceUrl(value: unknown): string {
   if (!text || /^[\s\u0000]*(javascript|vbscript):/i.test(text)) return "";
   return text;
 }
+
+export function safeHttpUrl(value: string): string {
+  const text = value.trim();
+  if (!text) return "";
+  try {
+    const base = globalThis.location?.href;
+    const url = base ? new URL(text, base) : new URL(text);
+    return url.protocol === "http:" || url.protocol === "https:" ? url.href : "";
+  } catch {
+    return "";
+  }
+}

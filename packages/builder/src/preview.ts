@@ -1,6 +1,6 @@
 import { contrastColor, destroyForm, readForm, renderForm, setFormErrors, validateForm } from "@octolo/js-dynamic-form";
 import type { FormConfig, FormNode } from "@octolo/js-dynamic-form";
-import { cleanNodes, cloneConfig, writeOwn } from "./model.ts";
+import { cloneConfig, publishedConfig, writeOwn } from "./model.ts";
 import type { BuilderView, EditableNode, ErrorPreset } from "./types.ts";
 import { clicked } from "./builder-view.ts";
 import { applySemanticPalette, defaultThemeRoot } from "./theme-bar.ts";
@@ -96,7 +96,7 @@ const VALUE_BUTTONS = new Set(["button", "submit", "reset", "image"]);
 
 export function nodeHasValue(node: EditableNode) {
   if (node.type === "repeater") return nodesHaveValue(node.form?.fields);
-  if (node.type === "row" || node.type === "block") return nodesHaveValue(node.fields);
+  if (node.type === "row" || node.type === "block" || node.type === "fieldset") return nodesHaveValue(node.fields);
   if (node.type && node.type !== "field") return false;
   if (node.inputType != null && VALUE_BUTTONS.has(node.inputType)) return false;
   if (node.value != null && String(node.value) !== "") return true;
@@ -149,7 +149,7 @@ export function clearStoredValue(node: EditableNode) {
     clearStoredValues(node.form?.fields);
     return;
   }
-  if (node.type === "row" || node.type === "block") {
+  if (node.type === "row" || node.type === "block" || node.type === "fieldset") {
     clearStoredValues(node.fields);
     return;
   }
@@ -264,11 +264,14 @@ export function normalizePreview(config: FormConfig): { config: FormConfig; issu
   return { config: copy, issues };
 }
 
-export function mountPreview(view: BuilderView, publicConfig: FormConfig = cloneConfig({ name: view.config.name, fields: cleanNodes(view.config.fields) })): void {
+export function mountPreview(view: BuilderView, publicConfig: FormConfig = cloneConfig(publishedConfig(view.config))): void {
   view.previewMount?.destroy();
   const normalized = normalizePreview(publicConfig);
+  const formOptions = { ...view.options.formOptions };
+  if (view.radius === undefined) delete formOptions.radius;
+  else formOptions.radius = view.radius;
   const previewForm = renderForm(view.preview, normalized.config, {
-    ...view.options.formOptions,
+    ...formOptions,
     colorScheme: view.colors.colorScheme
   });
   if (normalized.issues.length) {
@@ -287,9 +290,24 @@ export function mountPreview(view: BuilderView, publicConfig: FormConfig = clone
     previewForm.style.setProperty("--jdf-tooltip-color", view.colors.tooltipColor);
     previewForm.style.setProperty("--jdf-tooltip-text", contrastColor(view.colors.tooltipColor));
   }
+  for (const [property, value] of Object.entries(view.palette)) {
+    previewForm.style.setProperty(property, value);
+  }
   const refreshFormData = () => {
     view.formData.textContent = JSON.stringify(readForm(previewForm), fileName, 2);
     paintResetButtons(view);
+  };
+  const onEdit = (event: Event) => {
+    const target = event.target;
+    if (!previewForm.hasAttribute("data-jdf-writing") && target instanceof Element && view.errorForm) {
+      for (const preset of selectedErrorPresets(view.errorForm)) {
+        if (preset.global || firstMatchingControl(previewForm, preset) !== target) continue;
+        const checkbox = [...view.errorForm.querySelectorAll('input[type="checkbox"]')]
+          .find(input => input instanceof HTMLInputElement && input.name === preset.id);
+        if (checkbox instanceof HTMLInputElement) checkbox.checked = false;
+      }
+    }
+    refreshFormData();
   };
   const onSubmitCapture = () => {
     view.checkBuiltIn = true;
@@ -304,8 +322,8 @@ export function mountPreview(view: BuilderView, publicConfig: FormConfig = clone
   };
   previewForm.addEventListener("submit", onSubmitCapture, true);
   previewForm.addEventListener("submit", onSubmit);
-  previewForm.addEventListener("input", refreshFormData);
-  previewForm.addEventListener("change", refreshFormData);
+  previewForm.addEventListener("input", onEdit);
+  previewForm.addEventListener("change", onEdit);
   previewForm.addEventListener("click", onClick);
   let active = true;
   view.previewMount = {
@@ -314,8 +332,8 @@ export function mountPreview(view: BuilderView, publicConfig: FormConfig = clone
       active = false;
       previewForm.removeEventListener("submit", onSubmitCapture, true);
       previewForm.removeEventListener("submit", onSubmit);
-      previewForm.removeEventListener("input", refreshFormData);
-      previewForm.removeEventListener("change", refreshFormData);
+      previewForm.removeEventListener("input", onEdit);
+      previewForm.removeEventListener("change", onEdit);
       previewForm.removeEventListener("click", onClick);
       destroyForm(previewForm);
     }

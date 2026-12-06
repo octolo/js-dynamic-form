@@ -19,6 +19,28 @@ export interface FormMessages {
   rangeOverflow: string;
   stepMismatch: string;
   badInput: string;
+  sameAsMismatch: string;
+}
+
+export interface FormLabels {
+  search: string;
+  searchCountry: string;
+  countryPlaceholder: string;
+  searchAddress: string;
+  moveUp: string;
+  moveDown: string;
+  clear: string;
+}
+
+export interface VisibilityRule {
+  field: string;
+  equals?: string | number | boolean | null;
+  in?: readonly (string | number | boolean | null)[];
+}
+
+export interface CopyRule {
+  from: string;
+  to: string;
 }
 
 export interface FieldOption {
@@ -39,6 +61,8 @@ export interface FieldService {
   title: string;
   help?: string;
   position?: "left" | "right";
+  /** Vertical alignment when services are stacked beside a tall control. */
+  verticalPosition?: "top" | "bottom";
   checked?: boolean;
   exclusive?: boolean;
   required?: boolean;
@@ -46,6 +70,15 @@ export interface FieldService {
     true?: CheckboxIcon;
     false?: CheckboxIcon;
   };
+}
+
+export interface FieldPeriod {
+  start?: string | null;
+  end?: string | null;
+  min?: string;
+  max?: string;
+  /** Requires the start date. The end date stays optional. Defaults to the field required flag. */
+  required?: boolean;
 }
 
 export interface TemplateContext {
@@ -59,10 +92,15 @@ export interface TemplateContext {
   value?: string | number;
   widget?: string;
   initialState?: string;
+  labels?: FormLabels;
   escapeHtml?: (value: unknown) => string;
   node?: FormNode;
   content?: string;
   control?: string;
+  /** Render the left and right service zones inside a control or widget template. */
+  renderServiceSlots?: () => { left: string; right: string };
+  /** The control before the default field template adds its service wrapper. */
+  rawControl?: string;
 }
 
 export type TemplateFunction = (context: TemplateContext) => string;
@@ -89,8 +127,11 @@ export type ColorScheme = "auto" | "light" | "dark";
 
 export interface FormOptions {
   colorScheme?: ColorScheme;
+  /** Non-negative CSS length or percentage for control corners. */
+  radius?: string;
   templates?: FormTemplates;
   messages?: Partial<FormMessages>;
+  labels?: Partial<FormLabels>;
   widgets?: Record<string, FormWidget>;
 }
 
@@ -106,6 +147,8 @@ export interface FormErrors {
   fields?: Record<string, string | readonly string[]>;
 }
 
+export type FormErrorAdapter<T> = (source: T) => FormErrors;
+
 export interface ValidationOptions {
   focus?: boolean;
 }
@@ -113,6 +156,7 @@ export interface ValidationOptions {
 interface NodePresentation {
   class?: string;
   style?: StyleConfig;
+  visibleWhen?: VisibilityRule;
 }
 
 interface TooltipConfig {
@@ -132,16 +176,30 @@ interface FieldCommon extends NodePresentation, TooltipConfig {
   required?: boolean;
   disabled?: boolean;
   readonly?: boolean;
+  /** Show a clear action for compatible fields. Defaults to false. */
+  clearable?: boolean;
   hideLabel?: boolean;
   hideHelp?: boolean;
+  autocomplete?: string;
+  sameAs?: string;
   messages?: Partial<FormMessages>;
   repeatable?: boolean;
   valueKey?: string;
   services?: FieldService[];
+  /** Adds a date interval. The end date is optional. The field value becomes an object. */
+  period?: boolean | FieldPeriod;
   minItems?: number;
   maxItems?: number;
   addLabel?: string;
   removeLabel?: string;
+  /** Side of the remove action for repeatable fields. Defaults to right. */
+  removePosition?: "left" | "right";
+  /** Side of the move actions for repeatable fields. Defaults to right. */
+  orderPosition?: "left" | "right";
+  /** Vertical alignment of the remove action when actions are stacked. */
+  removeVerticalPosition?: "top" | "bottom";
+  /** Vertical alignment of the move actions when actions are stacked. */
+  orderVerticalPosition?: "top" | "bottom";
   value?: string | number;
 }
 
@@ -169,11 +227,16 @@ export interface OtpField extends Omit<TextField, "inputType"> {
 }
 
 export interface FormattedTextField extends Omit<TextField, "inputType"> {
-  inputType: "text" | "tel";
+  inputType: "text" | "tel" | "number";
   format: TextFormat;
   currency?: string;
+  /** Side of the currency or percent symbol. Defaults to the locale placement. */
+  unitPosition?: "left" | "right";
   /** ISO 3166-1 alpha-2 country used when format is "phone". Defaults to FR. */
   country?: string;
+  min?: string | number;
+  max?: string | number;
+  step?: string | number;
 }
 
 export interface PasswordField extends FieldCommon {
@@ -254,6 +317,7 @@ interface CheckboxCommon extends FieldCommon {
     false?: CheckboxIcon;
     null?: CheckboxIcon;
   };
+  copy?: CopyRule;
 }
 
 export interface BinaryCheckboxField extends CheckboxCommon {
@@ -454,6 +518,10 @@ export interface RepeaterConfig extends NodePresentation, TooltipConfig {
   maxItems?: number;
   addLabel?: string;
   removeLabel?: string;
+  removePosition?: "left" | "right";
+  orderPosition?: "left" | "right";
+  removeVerticalPosition?: "top" | "bottom";
+  orderVerticalPosition?: "top" | "bottom";
   form?: FormConfig;
 }
 
@@ -468,6 +536,7 @@ export type FormNode =
 export interface FormConfig extends NodePresentation {
   name?: string;
   messages?: Partial<FormMessages>;
+  labels?: Partial<FormLabels>;
   fields?: FormNode[];
 }
 

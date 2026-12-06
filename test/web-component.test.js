@@ -43,6 +43,8 @@ try {
   const valid = host.validate();
   host.setErrors({ fields: { email: "Déjà utilisée" } });
   const fieldError = host.querySelector("[data-field-error]").textContent.trim();
+  host.setErrors({ message: "Erreur adaptée" }, response => ({ fields: { email: response.message } }));
+  const adaptedError = host.querySelector("[data-field-error]").textContent.trim();
   host.clearErrors();
   const cleared = host.querySelector("[data-field-error]").hidden;
   host.remove();
@@ -68,6 +70,7 @@ try {
     submit: seen.submit[0],
     valid,
     fieldError,
+    adaptedError,
     cleared,
     reconnected,
     custom,
@@ -106,6 +109,7 @@ test("web component mounts, updates, emits and cleans up", async (t) => {
     assert.deepEqual(result.submit, { email: "ada@exemple.fr" });
     assert.equal(result.valid, true);
     assert.match(result.fieldError, /Déjà utilisée/);
+    assert.equal(result.adaptedError, "Erreur adaptée");
     assert.equal(result.cleared, true);
     assert.equal(result.reconnected, true);
     assert.equal(result.custom, true);

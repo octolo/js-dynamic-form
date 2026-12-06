@@ -119,7 +119,7 @@ export function openTriggerField(opener: HTMLElement): void {
 }
 
 export function activateTriggerField(target: Element): boolean {
-  if (target.closest("[data-trigger-more], .jdf-tooltip-trigger, .jdf-tooltip, .jdf-field-service")) return false;
+  if (target.closest("[data-trigger-more], .jdf-tooltip-trigger, .jdf-tooltip, .jdf-field-service, [data-repeatable-field-remove], [data-repeatable-field-up], [data-repeatable-field-down]")) return false;
   const frame = target.closest(".jdf-trigger-frame");
   if (!(frame instanceof HTMLElement)) return false;
   const opener = frame.querySelector("[data-trigger-open]");

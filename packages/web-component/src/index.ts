@@ -6,7 +6,7 @@ import {
   setFormErrors,
   validateForm
 } from "@octolo/js-dynamic-form";
-import type { FormConfig, FormErrors, FormOptions, FormValues, ValidationOptions } from "@octolo/js-dynamic-form";
+import type { FormConfig, FormErrorAdapter, FormErrors, FormOptions, FormValues, ValidationOptions } from "@octolo/js-dynamic-form";
 
 const TAG_NAME = "js-dynamic-form";
 
@@ -45,8 +45,12 @@ export class JSDynamicFormElement extends HTMLElement {
     return options ? validateForm(this.#form, options) : validateForm(this.#form);
   }
 
-  setErrors(errors: FormErrors): void {
-    if (this.#form) setFormErrors(this.#form, errors);
+  setErrors(errors: FormErrors): void;
+  setErrors<T>(source: T, adapter: FormErrorAdapter<T>): void;
+  setErrors<T>(source: T | FormErrors, adapter?: FormErrorAdapter<T>): void {
+    if (!this.#form) return;
+    if (adapter) setFormErrors(this.#form, source as T, adapter);
+    else setFormErrors(this.#form, source as FormErrors);
   }
 
   clearErrors(): void {
@@ -107,6 +111,7 @@ export interface JSDynamicFormElement {
   values: FormValues;
   validate(options?: ValidationOptions): boolean;
   setErrors(errors: FormErrors): void;
+  setErrors<T>(source: T, adapter: FormErrorAdapter<T>): void;
   clearErrors(): void;
 }
 

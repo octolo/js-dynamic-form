@@ -55,7 +55,7 @@ const sample = `(async () => {
     const repeatTags = repeat.querySelector(".jdf-tags-control");
     const repeatSearch = repeat.querySelector("[data-select-api-search]");
     const password = field("secret");
-    const passwordFrame = password.querySelector(".jdf-password-control");
+    const passwordFrame = password.querySelector(".jdf-combined-row");
     const passwordInput = password.querySelector('input[type="password"]');
     const passwordToggle = password.querySelector("[data-password-toggle]");
     const address = field("place").querySelector("[data-address-search]");
@@ -69,16 +69,16 @@ const sample = `(async () => {
     const smallForm = document.querySelector("#small form");
     const largeForm = document.querySelector("#large form");
     return {
-      text: focusPair(text, text, null),
+      text: focusPair(text, text.closest(".jdf-control-frame"), text),
       textHeight: snap(text).height,
-      classic: focusPair(classicButton, classicButton, null),
+      classic: focusPair(classicButton, classic.querySelector(".jdf-control-frame"), classicButton),
       panelHeight,
-      tags: focusPair(tagsSearch, tagsControl, tagsSearch),
+      tags: focusPair(tagsSearch, tags.querySelector(".jdf-control-frame"), tagsSearch),
       repeatTags: focusPair(repeatSearch, repeatFrame, repeatTags),
       repeatSearch: focusPair(repeatSearch, repeatSearch, null),
       password: focusPair(passwordInput, passwordFrame, passwordInput),
       passwordToggle: focusPair(passwordToggle, passwordFrame, passwordToggle),
-      address: focusPair(address, address, null),
+      address: focusPair(address, address.closest(".jdf-control-frame"), address),
       dual: focusPair(dualSearch, dual, dualSearch),
       disabledClassic: { ...snap(disabledClassic), disabled: disabledClassic.disabled },
       disabledTags: { ...snap(disabledTags), disabled: disabledSearch.disabled },
@@ -105,7 +105,7 @@ const sample = `(async () => {
     }
     return read();
   }
-  const themes = { default: await use("default"), underline: await use("underline") };
+  const themes = { default: await use("default") };
   const form = document.querySelector("#app form");
   JSDynamicForm.validateForm(form, { focus: false });
   const classicButton = field("classic").querySelector(".jdf-select-api-button");
@@ -194,7 +194,7 @@ test("theme matrix keeps one focus owner and shared control states", async (t) =
       const tab = await browser.open(pathToFileURL(fixture).href);
       await tab.colorScheme("light");
       const styles = await tab.evaluate(sample);
-      for (const theme of ["default", "underline"]) {
+      for (const theme of ["default"]) {
         assert.equal(styles[theme].smallVar, "2rem", theme);
         assert.equal(styles[theme].largeVar, "3.25rem", theme);
         assert.ok(parseFloat(styles[theme].smallHeight) < parseFloat(styles[theme].textHeight), theme);
@@ -217,30 +217,8 @@ test("theme matrix keeps one focus owner and shared control states", async (t) =
       assertFocus("default", "passwordToggle", styles, { outline: "2px" });
       assertFocus("default", "address", styles, { outline: "2px" });
       assertFocus("default", "dual", styles, { outline: "2px" });
-      assertFocus("underline", "text", styles, { outline: "0px", line: true });
-      assertFocus("underline", "classic", styles, { outline: "0px", line: true });
-      assertFocus("underline", "tags", styles, { outline: "0px", line: true });
-      assertFocus("underline", "repeatTags", styles, { outline: "0px", line: true });
-      assert.equal(styles.underline.repeatSearch.active.owner.outlineWidth, "0px");
-      assert.equal(styles.underline.repeatTags.active.inner.bottom, "0px");
-      assertFocus("underline", "password", styles, { outline: "0px", line: true });
-      assert.equal(styles.underline.password.active.inner.bottom, "0px");
-      assertFocus("underline", "passwordToggle", styles, { outline: "0px", line: true });
-      assertFocus("underline", "address", styles, { outline: "0px", line: true });
-      assertFocus("underline", "dual", styles, { outline: "0px", line: true });
-      assert.equal(styles.underline.row.bottom, "1px");
-      assert.equal(styles.underline.row.top, "0px");
-      for (const key of ["lineText", "lineTags", "lineButton", "lineFrame"]) {
-        assert.equal(styles.underline[key].bottom, "0px", key);
-        assert.equal(styles.underline[key].top, "0px", key);
-      }
-      assert.equal(styles.default.radio.top, "1px");
+      assert.equal(styles.default.radio.top, "0px");
       assert.equal(styles.default.radio.radius, "4px");
-      assert.equal(styles.underline.radio.top, "0px");
-      assert.equal(styles.underline.radio.right, "0px");
-      assert.equal(styles.underline.radio.left, "0px");
-      assert.equal(styles.underline.radio.bottom, "1px");
-      assert.equal(styles.underline.radio.radius, "0px");
       assert.equal(styles.validation.classicInvalid, "true");
       assert.ok(styles.validation.classicDescribed);
       assert.equal(styles.validation.tagsInvalid, "true");

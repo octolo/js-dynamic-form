@@ -6,6 +6,7 @@ import type {
   AddressValue
 } from "./types.ts";
 import { pathValue } from "./text.ts";
+import { safeHttpUrl } from "./html.ts";
 
 export interface ResolvedAddressApi {
   url: string;
@@ -46,18 +47,6 @@ export const defaultAddressParts: readonly AddressPartConfig[] = [
 
 function numberOption(value: number | undefined, fallback: number, minimum = 0): number {
   return Number.isFinite(value) ? Math.max(minimum, Number(value)) : fallback;
-}
-
-function safeHttpUrl(value: string): string {
-  const text = value.trim();
-  if (!text) return "";
-  try {
-    const base = globalThis.location?.href;
-    const url = base ? new URL(text, base) : new URL(text);
-    return url.protocol === "http:" || url.protocol === "https:" ? url.href : "";
-  } catch {
-    return "";
-  }
 }
 
 export function resolveAddressApi(field: AddressField): ResolvedAddressApi {

@@ -29,7 +29,7 @@
   max-width: 100%;
 }
 
-.jdf-form .jdf-tooltip-trigger {
+.jdf-form :is(.jdf-tooltip-trigger, .jdf-attribution-trigger) {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
@@ -49,9 +49,15 @@
   font-weight: 700;
   line-height: 1;
   cursor: help;
+  text-decoration: none;
 }
 
-.jdf-form .jdf-tooltip-trigger:focus-visible {
+.jdf-form .jdf-attribution-trigger {
+  border: 0;
+  font-weight: normal;
+}
+
+.jdf-form :is(.jdf-tooltip-trigger, .jdf-attribution-trigger):focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
@@ -149,7 +155,7 @@
   min-height: var(--jdf-control-height, 2.75rem);
   padding: 0 var(--jdf-padding-inline, 0.75rem);
   border: var(--jdf-border-width, 0) solid var(--jdf-border-color, transparent);
-  border-radius: var(--jdf-radius, 0.25rem);
+  border-radius: var(--jdf-custom-radius, var(--jdf-radius, 0.25rem));
   font: inherit;
   line-height: 1.2;
 }
@@ -215,7 +221,7 @@
   min-width: 0;
 }
 
-.jdf-form .jdf-combined:has(> small) {
+.jdf-form .jdf-combined:has(> :is(small, .jdf-combined-label)) {
   gap: 0.35rem;
 }
 
@@ -233,7 +239,7 @@
   min-width: 0;
 }
 
-.jdf-form .jdf-combined-main > :is(input, select, textarea, .jdf-password-control, .jdf-select-api, .jdf-address, .jdf-dropzone, .jdf-phone) {
+.jdf-form .jdf-combined-main > :is(input, select, textarea, .jdf-password-control, .jdf-select-api, .jdf-address, .jdf-dropzone, .jdf-phone, .jdf-unit, .jdf-dual, .jdf-trigger, .jdf-radio-options) {
   flex: 1 1 auto;
   width: 100%;
   min-width: 0;
@@ -242,6 +248,74 @@
 .jdf-form .jdf-combined-services {
   display: inline-flex;
   flex: 0 0 auto;
+  align-items: flex-start;
+}
+
+.jdf-form .jdf-combined-services > .jdf-service-action {
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  width: var(--jdf-control-height, 2.75rem);
+  min-width: var(--jdf-control-height, 2.75rem);
+  height: var(--jdf-control-height, 2.75rem);
+  min-height: var(--jdf-control-height, 2.75rem);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.jdf-form .jdf-combined-services > .jdf-service-action:focus-visible {
+  outline: 2px solid var(--jdf-focus-color, currentColor);
+  outline-offset: -2px;
+}
+
+.jdf-form .jdf-combined-services > .jdf-service-action[hidden] {
+  display: none;
+}
+
+.jdf-form .jdf-service-action:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.jdf-form .jdf-combined-services > .jdf-move {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--jdf-muted, currentColor);
+}
+
+.jdf-form .jdf-combined-row:has(.jdf-combined-main > :is(textarea, select[multiple], .jdf-dual, .jdf-dropzone, .jdf-radio-options, .jdf-trigger)) > .jdf-combined-services {
+  flex-direction: column;
+  align-items: center;
+}
+
+.jdf-form :is(
+  .jdf-combined-row:has(> .jdf-combined-main > :is(textarea, select[multiple], .jdf-dual, .jdf-dropzone, .jdf-radio-options, .jdf-trigger)) > .jdf-combined-services,
+  .jdf-list-surface > .jdf-combined-services,
+  [data-repeater-item] > .jdf-combined-services
+):has(> [data-vertical-position]) {
+  flex-direction: column;
+  align-items: center;
+  align-self: stretch;
+}
+
+.jdf-form .jdf-combined-row:has(> .jdf-combined-main > :is(textarea, select[multiple], .jdf-dual, .jdf-dropzone, .jdf-radio-options, .jdf-trigger)) > .jdf-combined-services:has(> :is(.jdf-move, [data-repeatable-field-remove])) {
+  align-self: stretch;
+}
+
+.jdf-form :is(
+  .jdf-combined-row:has(> .jdf-combined-main > :is(textarea, select[multiple], .jdf-dual, .jdf-dropzone, .jdf-radio-options, .jdf-trigger)) > .jdf-combined-services,
+  .jdf-list-surface > .jdf-combined-services,
+  [data-repeater-item] > .jdf-combined-services:has(> [data-vertical-position])
+) > :is([data-vertical-position="bottom"], [data-repeatable-field-remove]:not([data-vertical-position]), [data-repeater-remove]:not([data-vertical-position])):not(
+  :is([data-vertical-position="bottom"], [data-repeatable-field-remove]:not([data-vertical-position]), [data-repeater-remove]:not([data-vertical-position])) ~ *
+) {
+  margin-top: auto;
 }
 
 .jdf-form .jdf-field-service {
@@ -250,6 +324,7 @@
   place-items: center;
   width: var(--jdf-control-height, 2.75rem);
   min-width: var(--jdf-control-height, 2.75rem);
+  min-height: var(--jdf-control-height, 2.75rem);
   cursor: pointer;
 }
 
@@ -352,6 +427,15 @@
   min-width: 0;
 }
 
+.jdf-form .jdf-row.jdf-fit .jdf-row-fields > * {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+.jdf-form .jdf-row.jdf-fit [data-appearance="button"] .jdf-checkbox-option {
+  width: auto;
+}
+
 .jdf-form .jdf-row-fields > .jdf-repeatable-field {
   margin: 0;
   padding: 0;
@@ -434,6 +518,34 @@
   gap: 0.75rem;
 }
 
+.jdf-form .jdf-repeatable-field > legend {
+  padding: 0;
+}
+
+.jdf-form .jdf-repeatable-field:has(> legend + :is(small, .jdf-repeatable-field-items)) {
+  padding-top: 0;
+}
+
+.jdf-form .jdf-repeatable-field > legend + small {
+  margin-top: 0.35rem;
+}
+
+.jdf-form .jdf-repeatable-field:has(> small) {
+  row-gap: 0;
+}
+
+.jdf-form .jdf-repeatable-field > :is(legend, small) + .jdf-repeatable-field-items {
+  margin-top: 0.35rem;
+}
+
+.jdf-form .jdf-repeatable-field:has(> small) > [data-repeatable-field-add] {
+  margin-top: 0.75rem;
+}
+
+.jdf-form .jdf-row-fields > .jdf-repeatable-field:has(> small) > [data-repeatable-field-add] {
+  margin-top: 0;
+}
+
 .jdf-form .jdf-repeatable-field-item {
   display: grid;
   gap: 0;
@@ -442,7 +554,139 @@
 }
 
 .jdf-form .jdf-repeatable-control-frame {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
   min-width: 0;
+}
+
+.jdf-form .jdf-item-actions {
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.jdf-form .jdf-move {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: var(--jdf-control-height, 2.75rem);
+  height: var(--jdf-control-height, 2.75rem);
+  overflow: hidden;
+  border: var(--jdf-border-width, 0) solid var(--jdf-border-color, currentColor);
+  border-radius: var(--jdf-custom-radius, var(--jdf-radius, 0.25rem));
+  background: var(--jdf-background, canvas);
+  color: var(--jdf-color, inherit);
+}
+
+.jdf-form .jdf-move > button {
+  display: grid;
+  flex: 1 1 50%;
+  place-items: center;
+  width: 100%;
+  min-width: 0;
+  height: 50%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  appearance: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 0;
+  cursor: pointer;
+}
+
+.jdf-form .jdf-move > button + button {
+  border-top: var(--jdf-border-width, 0) solid var(--jdf-border-soft, currentColor);
+}
+
+.jdf-form .jdf-field-service:hover:not(:has(input:disabled)),
+.jdf-form :is(.jdf-service-action, [data-repeatable-field-remove], [data-repeater-remove]):hover:not(:disabled),
+.jdf-form .jdf-move > button:hover:not(:disabled) {
+  background-color: var(--jdf-hover, color-mix(in oklch, currentColor 6%, transparent));
+  color: var(--jdf-hover-text, var(--jdf-color, currentColor));
+}
+
+.jdf-form .jdf-move > button:focus {
+  outline: 0;
+}
+
+.jdf-form .jdf-move > button:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--jdf-focus-color, currentColor);
+}
+
+.jdf-form .jdf-move-caret {
+  display: block;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+}
+
+.jdf-form .jdf-move > button:first-child .jdf-move-caret {
+  transform: translateY(0.12rem) rotate(225deg);
+}
+
+.jdf-form .jdf-move > button:last-child .jdf-move-caret {
+  transform: translateY(-0.12rem) rotate(45deg);
+}
+
+.jdf-form .jdf-control-frame > .jdf-move {
+  border: 0;
+  border-left: var(--jdf-border-width, 0) solid var(--jdf-border-soft, currentColor);
+  border-radius: 0;
+  background: transparent;
+}
+
+.jdf-form .jdf-repeatable-control-frame > .jdf-move + button {
+  margin-left: -0.35rem;
+}
+
+.jdf-form .jdf-item-actions:not(.jdf-item-actions-corner) > .jdf-move + button {
+  margin-left: -0.25rem;
+}
+
+.jdf-form .jdf-repeatable-field-item:not([data-appearance="button"]):has(> .jdf-repeatable-field-control > .jdf-checkbox-option) > .jdf-move + button {
+  margin-left: -0.5rem;
+}
+
+.jdf-form .jdf-repeatable-action-host {
+  position: relative;
+  min-width: 0;
+}
+
+.jdf-form .jdf-item-actions-corner {
+  position: absolute;
+  z-index: 1;
+  right: 0.55rem;
+  bottom: 0.3rem;
+}
+
+.jdf-form .jdf-item-actions-corner > .jdf-move {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+
+.jdf-form .jdf-item-actions-corner .jdf-move-caret {
+  width: 0.32rem;
+  height: 0.32rem;
+}
+
+.jdf-form .jdf-item-actions-corner > button {
+  width: auto;
+  min-height: 0;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--jdf-muted, currentColor);
+  font-size: 0.75em;
 }
 
 .jdf-form .jdf-repeatable-control-frame > .jdf-repeatable-field-control {
@@ -481,7 +725,8 @@
   align-items: start;
 }
 
-.jdf-form .jdf-repeatable-field-item:has(> .jdf-repeatable-corner-remove) {
+.jdf-form .jdf-repeatable-field-item:has(> .jdf-repeatable-corner-remove),
+.jdf-form .jdf-repeatable-field-item:has(> .jdf-item-actions-corner) {
   position: relative;
   grid-template-columns: minmax(0, 1fr);
 }
@@ -513,14 +758,16 @@
   text-underline-offset: 0.12em;
 }
 
-.jdf-form .jdf-repeatable-field-item:has(> .jdf-repeatable-corner-remove) > .jdf-repeatable-field-control > .jdf-dual,
-.jdf-form .jdf-repeatable-field-item:has(> .jdf-repeatable-corner-remove) > .jdf-repeatable-field-control > .jdf-dropzone {
-  padding-bottom: 1.7rem;
+.jdf-form .jdf-repeatable-action-host .jdf-dual,
+.jdf-form .jdf-repeatable-action-host .jdf-dropzone {
+  padding-bottom: 2rem;
 }
 
-.jdf-form .jdf-repeatable-field-item:has(> .jdf-repeatable-corner-remove) > .jdf-repeatable-field-control > select[multiple],
-.jdf-form .jdf-repeatable-field-item:has(> .jdf-repeatable-corner-remove) > .jdf-repeatable-field-control > textarea {
-  padding-bottom: 1.35rem;
+.jdf-form .jdf-repeatable-action-host > select[multiple],
+.jdf-form .jdf-repeatable-action-host > textarea,
+.jdf-form .jdf-repeatable-action-host .jdf-combined-main > select[multiple],
+.jdf-form .jdf-repeatable-action-host .jdf-combined-main > textarea {
+  padding-bottom: 1.85rem;
 }
 
 .jdf-form .jdf-repeatable-field-control > .jdf-checkbox-option {
@@ -535,7 +782,11 @@
   padding-right: 2.25rem;
 }
 
-.jdf-form .jdf-repeatable-field-item[data-appearance="button"] > [data-repeatable-field-remove] {
+.jdf-form .jdf-repeatable-field-item[data-appearance="button"] > .jdf-repeatable-action-host {
+  display: grid;
+}
+
+.jdf-form .jdf-repeatable-field-item[data-appearance="button"] > .jdf-repeatable-action-host > [data-repeatable-field-remove] {
   position: absolute;
   z-index: 1;
   top: 50%;
@@ -554,20 +805,33 @@
   transform: translateY(-50%);
 }
 
-.jdf-form .jdf-repeatable-field-item[data-appearance="button"] > [data-repeatable-field-remove]:hover {
+.jdf-form .jdf-repeatable-field-item[data-appearance="button"] > .jdf-repeatable-action-host > [data-repeatable-field-remove]:hover {
   background: transparent;
   color: var(--jdf-on-accent, #fff);
   opacity: 0.8;
 }
 
-.jdf-form .jdf-repeatable-field-item[data-appearance="button"]:has(input:checked) > [data-repeatable-field-remove]:hover {
+.jdf-form .jdf-repeatable-field-item[data-appearance="button"]:has(input:checked) > .jdf-repeatable-action-host > [data-repeatable-field-remove]:hover {
   color: var(--jdf-on-accent, #fff);
   opacity: 0.8;
 }
 
-.jdf-form .jdf-repeatable-field-item:has(> .jdf-repeatable-field-control > .jdf-radio-options) {
-  position: relative;
-  padding: 0.75rem 0.75rem 1.75rem;
+.jdf-form .jdf-repeatable-action-host:has(> .jdf-radio-options) {
+  padding: 0.75rem 0.75rem 2.1rem;
+}
+
+.jdf-form .jdf-repeatable-field-item:not([data-appearance="button"]):has(> .jdf-repeatable-field-control > .jdf-checkbox-option):has(> .jdf-period) {
+  display: grid;
+  grid-template-columns: auto auto auto;
+  align-items: center;
+  justify-content: start;
+  width: max-content;
+  max-width: 100%;
+  gap: 0.5rem;
+}
+
+.jdf-form .jdf-repeatable-field-item:not([data-appearance="button"]):has(> .jdf-repeatable-field-control > .jdf-checkbox-option) > .jdf-period {
+  grid-column: 1 / -1;
 }
 
 .jdf-form .jdf-repeatable-field-control {
@@ -582,8 +846,40 @@
 
 .jdf-form [data-repeater-item] {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
+  gap: 0.35rem;
+}
+
+.jdf-form [data-repeater-item]:has(.jdf-period) {
+  align-items: start;
+}
+
+.jdf-form [data-repeater-item]:has(> .jdf-repeater-body > [data-field]:only-child > .jdf-period) {
+  grid-template-rows: auto auto;
+  row-gap: 0;
+}
+
+.jdf-form [data-repeater-item]:has(> .jdf-repeater-body > [data-field]:only-child > .jdf-period) > .jdf-repeater-body {
+  display: grid;
+  grid-row: 1 / span 2;
+  grid-template-rows: subgrid;
+  align-self: stretch;
+}
+
+.jdf-form [data-repeater-item]:has(> .jdf-repeater-body > [data-field]:only-child > .jdf-period) > .jdf-repeater-body > [data-field] {
+  grid-row: 1 / span 2;
+  grid-template-rows: subgrid;
+  align-self: stretch;
+}
+
+.jdf-form [data-repeater-item]:has(> .jdf-repeater-body > [data-field]:only-child > .jdf-period) > .jdf-combined-services {
+  grid-row: 1;
+  align-self: center;
+}
+
+.jdf-form [data-repeater-item]:has(> .jdf-repeater-body > [data-field]:only-child > .jdf-period) > .jdf-combined-services:has(> [data-vertical-position]) {
+  align-self: stretch;
 }
 
 .jdf-form .jdf-repeater-body {
@@ -632,7 +928,7 @@
 .jdf-form .jdf-form-errors {
   padding: var(--jdf-padding-block, 0.5rem) var(--jdf-padding-inline, 0.75rem);
   border: var(--jdf-border-width, 0) solid var(--jdf-danger-border, #a33b3b);
-  border-radius: var(--jdf-radius, 0.25rem);
+  border-radius: var(--jdf-custom-radius, var(--jdf-radius, 0.25rem));
   background: var(--jdf-danger-background, #f8d7d7);
   color: var(--jdf-danger-text, #7a1f1f);
   font-size: var(--jdf-error-font-size);
@@ -642,7 +938,7 @@
 .jdf-form:has(.small):not(:has(.large)) > .jdf-form-errors {
   --jdf-padding-block: var(--jdf-padding-block-small, 0.35rem);
   --jdf-padding-inline: var(--jdf-padding-inline-small, 0.5rem);
-  --jdf-radius: var(--jdf-radius-small, 0.15rem);
+  --jdf-radius: var(--jdf-custom-radius, var(--jdf-radius-small, 0.15rem));
   --jdf-error-font-size: 0.75rem;
 }
 
@@ -650,7 +946,7 @@
 .jdf-form:has(.large):not(:has(.small)) > .jdf-form-errors {
   --jdf-padding-block: var(--jdf-padding-block-large, 0.65rem);
   --jdf-padding-inline: var(--jdf-padding-inline-large, 1rem);
-  --jdf-radius: var(--jdf-radius-large, 0.35rem);
+  --jdf-radius: var(--jdf-custom-radius, var(--jdf-radius-large, 0.35rem));
   --jdf-error-font-size: 1rem;
 }
 
@@ -785,7 +1081,7 @@
   padding: 0.3rem 0.5rem;
   border: 0;
   border-bottom: var(--jdf-border-width, 0) solid var(--jdf-border-color, currentColor);
-  border-radius: var(--jdf-radius, 0.25rem);
+  border-radius: var(--jdf-custom-radius, var(--jdf-radius, 0.25rem));
   background: transparent;
   color: inherit;
   font: inherit;
@@ -874,7 +1170,7 @@
   gap: 0.15rem;
   max-width: 100%;
   padding: 0.15rem 0.2rem 0.15rem 0.45rem;
-  border-radius: var(--jdf-radius, 0.25rem);
+  border-radius: var(--jdf-custom-radius, var(--jdf-radius, 0.25rem));
   background: var(--jdf-tag-color, color-mix(in oklch, var(--jdf-color, currentColor) 12%, var(--jdf-background, transparent)));
   color: var(--jdf-tag-contrast, inherit);
   line-height: 1.4;
@@ -895,7 +1191,7 @@
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: var(--jdf-radius, 0.25rem);
+  border-radius: var(--jdf-custom-radius, var(--jdf-radius, 0.25rem));
   background: transparent;
   color: inherit;
   font: inherit;
@@ -1070,7 +1366,7 @@
   min-height: var(--jdf-control-height, 2.75rem);
   padding: 0 var(--jdf-padding-inline, 0.75rem);
   border: var(--jdf-border-width, 1px) solid transparent;
-  border-radius: var(--jdf-radius, 0.25rem);
+  border-radius: var(--jdf-custom-radius, var(--jdf-radius, 0.25rem));
   font: inherit;
   line-height: 1.2;
   cursor: pointer;
@@ -1160,8 +1456,8 @@
   gap: 0.75rem;
   min-height: 7.5rem;
   padding: 1.25rem;
-  border: 1px dashed var(--jdf-border-color, currentColor);
-  border-radius: var(--jdf-radius, 0.25rem);
+  border: var(--jdf-border-width, 1px) dashed var(--jdf-border-color, currentColor);
+  border-radius: var(--jdf-custom-radius, var(--jdf-radius, 0.25rem));
   background: var(--jdf-background, transparent);
   cursor: pointer;
 }
@@ -1202,35 +1498,6 @@
   display: none;
 }
 
-.jdf-form .jdf-combined-row:has(> .jdf-combined-main > .jdf-dropzone) {
-  position: relative;
-}
-
-.jdf-form .jdf-combined-row:has(> .jdf-combined-main > .jdf-dropzone) > .jdf-combined-services {
-  position: absolute;
-  z-index: 1;
-  top: 0.45rem;
-}
-
-.jdf-form .jdf-combined-row:has(> .jdf-combined-main > .jdf-dropzone) > .jdf-combined-services-left {
-  left: 0.55rem;
-}
-
-.jdf-form .jdf-combined-row:has(> .jdf-combined-main > .jdf-dropzone) > .jdf-combined-services-right {
-  right: 0.55rem;
-}
-
-.jdf-form .jdf-combined-row:has(> .jdf-combined-main > .jdf-dropzone) > .jdf-combined-services .jdf-field-service {
-  width: auto;
-  min-width: 1.75rem;
-  height: 1.75rem;
-  border: 0;
-}
-
-.jdf-form .jdf-combined-row:has(> .jdf-combined-main > .jdf-dropzone) > .jdf-combined-main > .jdf-dropzone {
-  padding-top: 2.35rem;
-}
-
 .jdf-form .jdf-dropzone-list,
 .jdf-form [data-dropzone-list] {
   display: grid;
@@ -1257,8 +1524,79 @@
   align-items: stretch;
   min-width: 0;
   padding: 0.75rem;
-  border: 1px solid currentColor;
-  border-radius: 0.75rem;
+  border: var(--jdf-border-width, 1px) solid var(--jdf-border-color, currentColor);
+  border-radius: var(--jdf-custom-radius, var(--jdf-radius, 0.75rem));
+}
+
+.jdf-form .jdf-list-surface {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.jdf-form .jdf-list-surface > .jdf-combined-services {
+  flex-direction: column;
+  align-items: center;
+  align-self: stretch;
+}
+
+.jdf-form .jdf-list-surface > .jdf-combined-services:empty {
+  display: none;
+}
+
+.jdf-form .jdf-multiselect {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  min-width: 0;
+  border: var(--jdf-border-width, 0) solid var(--jdf-border-color, currentColor);
+  border-radius: var(--jdf-custom-radius, var(--jdf-radius, 0.25rem));
+  background: var(--jdf-background, canvas);
+}
+
+.jdf-form .jdf-multiselect > .jdf-combined-services-left {
+  grid-column: 1;
+}
+
+.jdf-form .jdf-multiselect > select[multiple] {
+  grid-column: 2;
+  width: 100%;
+  min-width: 0;
+}
+
+.jdf-form .jdf-multiselect > .jdf-combined-services-right {
+  grid-column: 3;
+}
+
+.jdf-form .jdf-dual.jdf-list-surface {
+  grid-template:
+    "left available selected right" minmax(0, 1fr)
+    / auto minmax(0, 1fr) minmax(0, 1fr) auto;
+  column-gap: 0;
+}
+
+.jdf-form .jdf-dual.jdf-list-surface > .jdf-combined-services-left {
+  grid-area: left;
+  margin-right: 0.5rem;
+}
+
+.jdf-form .jdf-dual.jdf-list-surface > .jdf-combined-services-right {
+  grid-area: right;
+  margin-left: 0.5rem;
+}
+
+.jdf-form .jdf-dual.jdf-list-surface > .jdf-dual-available {
+  margin-right: 0.375rem;
+}
+
+.jdf-form .jdf-dual.jdf-list-surface > .jdf-dual-selected {
+  margin-left: 0.375rem;
+}
+
+.jdf-form .jdf-dual-available {
+  grid-area: available;
+}
+
+.jdf-form .jdf-dual-selected {
+  grid-area: selected;
 }
 
 .jdf-form .jdf-dual-native,
@@ -1335,9 +1673,13 @@
 
 .jdf-form .jdf-dual-heading button {
   appearance: none;
+  display: grid;
   flex: 0 0 auto;
+  place-items: center;
+  box-sizing: border-box;
   width: 1.25rem;
   height: 1.25rem;
+  margin: 0;
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -1347,6 +1689,19 @@
   font-size: 1.4rem;
   line-height: 1;
   cursor: pointer;
+}
+
+.jdf-form .jdf-dual-caret {
+  box-sizing: border-box;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+.jdf-form [data-dual-remove-all] .jdf-dual-caret {
+  transform: rotate(135deg);
 }
 
 .jdf-form .jdf-dual select[data-widget-ui] {
@@ -1376,34 +1731,15 @@
 
 .jdf-form .jdf-address-search {
   position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
 }
 
 .jdf-form .jdf-address-search > input {
-  grid-column: 1 / -1;
-  grid-row: 1;
-  padding-right: var(--jdf-control-height);
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
-.jdf-form .jdf-address-search-attributed > input {
-  grid-column: 1 / -1;
-  padding-left: 1.75rem;
-}
-
-.jdf-form .jdf-address-search > button {
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  grid-column: 2;
-  grid-row: 1;
-  width: var(--jdf-control-height);
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
+.jdf-form :is([data-jdf-search], [data-address-search])::-webkit-search-cancel-button {
+  appearance: none;
 }
 
 .jdf-form .jdf-address-caret,
@@ -1417,7 +1753,7 @@
   transition: transform 150ms ease;
 }
 
-.jdf-form .jdf-address-search > button[aria-expanded="true"] .jdf-address-caret,
+.jdf-form [data-address-toggle][aria-expanded="true"] .jdf-address-caret,
 .jdf-form .jdf-address-group[open] .jdf-address-section-caret {
   transform: rotate(225deg);
 }
@@ -1476,18 +1812,14 @@
   display: grid;
   gap: 0.5rem;
   margin: 0;
-  padding: 0.65rem 0 0;
+  padding: 0;
   border: 0;
-  border-top: 1px solid currentColor;
-}
-
-.jdf-form .jdf-address-group-primary {
-  padding-top: 0;
-  border-top: 0;
 }
 
 .jdf-form .jdf-address-group-title,
 .jdf-form .jdf-address-group > summary {
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid currentColor;
   font-size: 0.8em;
   font-weight: 600;
 }
@@ -1527,24 +1859,7 @@
   font-size: 1.25em;
 }
 
-.jdf-form .jdf-address-attribution {
-  position: absolute;
-  z-index: 1;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  display: grid;
-  place-items: center;
-  width: 1.75rem;
-  margin: 0;
-  box-sizing: border-box;
-  color: inherit;
-  font-size: 0.65em;
-  line-height: 1;
-  text-decoration: none;
-}
-
-/* Shared by the default and underline themes. */
+/* Shared control styles. */
 .jdf-form [data-field],
 .jdf-form [data-field] > label {
   gap: 0.35rem;
@@ -1565,6 +1880,7 @@
 .jdf-form .jdf-select-api-options button:hover,
 .jdf-form .jdf-select-api-options button[aria-selected="true"] {
   background: var(--jdf-hover);
+  color: var(--jdf-hover-text, var(--jdf-color));
 }
 
 .jdf-form [data-field] .jdf-tags-control input[data-select-api-search],
@@ -1625,7 +1941,8 @@
   line-height: calc(var(--jdf-control-height) - (var(--jdf-padding-block) * 2));
 }
 
-.jdf-form [data-field] small {
+.jdf-form [data-field] small,
+.jdf-form [data-repeatable-field] > small {
   color: var(--jdf-muted);
   font-size: 0.875em;
 }
@@ -1643,8 +1960,12 @@
 
 .jdf-form [data-repeatable-field-add]:disabled,
 .jdf-form [data-repeatable-field-remove]:disabled,
+.jdf-form [data-repeatable-field-up]:disabled,
+.jdf-form [data-repeatable-field-down]:disabled,
 .jdf-form [data-repeater-add]:disabled,
-.jdf-form [data-repeater-remove]:disabled {
+.jdf-form [data-repeater-remove]:disabled,
+.jdf-form [data-repeater-up]:disabled,
+.jdf-form [data-repeater-down]:disabled {
   cursor: not-allowed;
   opacity: 0.5;
 }
@@ -1694,8 +2015,7 @@
   border-right: var(--jdf-border-width) solid var(--jdf-border-soft);
 }
 
-.jdf-form .jdf-field-service:has(input:checked),
-.jdf-form .jdf-field-service:hover:not(:has(input:disabled)) {
+.jdf-form .jdf-field-service:has(input:checked) {
   color: var(--jdf-focus-color);
 }
 
@@ -1732,13 +2052,12 @@
   color: var(--jdf-focus-color);
 }
 
-.jdf-form .jdf-address-attribution:hover {
-  background: color-mix(in oklch, var(--jdf-focus-color) 16%, transparent);
-  color: var(--jdf-focus-color);
-}
-
 .jdf-form .jdf-address:has([data-address-search]:disabled) {
   opacity: 0.5;
+}
+
+.jdf-form .jdf-period {
+  margin-top: 0.35rem;
 }
 
 .jdf-form .jdf-date-range,
@@ -1811,6 +2130,38 @@
 .jdf-form .jdf-autocomplete-options > button[aria-selected="true"],
 .jdf-form .jdf-autocomplete-options > button:hover {
   background: var(--jdf-hover);
+  color: var(--jdf-hover-text, inherit);
+}
+
+.jdf-form .jdf-unit {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+}
+
+.jdf-form [data-field] .jdf-unit > input {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+
+.jdf-form .jdf-unit-mark {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: var(--jdf-control-height, 2.75rem);
+  padding: 0 0.7rem;
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.jdf-form .jdf-unit-start > .jdf-unit-mark {
+  order: -1;
 }
 
 .jdf-form .jdf-phone {
@@ -1863,7 +2214,7 @@
   max-height: 16rem;
   overflow: auto;
   border: 1px solid var(--jdf-border-color, currentColor);
-  border-radius: var(--jdf-radius, 0.25rem);
+  border-radius: var(--jdf-custom-radius, var(--jdf-radius, 0.25rem));
   background: var(--jdf-background, canvas);
   color: var(--jdf-color, canvastext);
   box-shadow: 0 0.35rem 1rem color-mix(in oklch, var(--jdf-color, canvastext) 18%, transparent);
@@ -1897,6 +2248,7 @@
 .jdf-form .jdf-phone-option[aria-selected="true"],
 .jdf-form .jdf-phone-option:hover {
   background: var(--jdf-hover, color-mix(in oklch, canvas, canvastext 8%));
+  color: var(--jdf-hover-text, inherit);
 }
 
 .jdf-form .jdf-phone-name {
@@ -1929,8 +2281,8 @@
   gap: 0.35rem;
   min-width: 0;
   padding: var(--jdf-padding-block, 0.5rem) var(--jdf-padding-inline, 0.75rem);
-  border: 1px solid var(--jdf-border-color, color-mix(in oklch, var(--jdf-color, currentColor) 18%, transparent));
-  border-radius: var(--jdf-radius, 0.25rem);
+  border: var(--jdf-border-width, 1px) solid var(--jdf-border-color, color-mix(in oklch, var(--jdf-color, currentColor) 18%, transparent));
+  border-radius: var(--jdf-custom-radius, var(--jdf-radius, 0.25rem));
   background: var(--jdf-background, canvas);
   color: var(--jdf-color, canvastext);
   cursor: pointer;
@@ -1969,8 +2321,8 @@
   height: 1.75rem;
 }
 
-.jdf-form .jdf-repeatable-field-item:has(> .jdf-repeatable-corner-remove) > .jdf-trigger .jdf-trigger-frame {
-  padding-bottom: 1.6rem;
+.jdf-form .jdf-repeatable-action-host > .jdf-trigger .jdf-trigger-frame {
+  padding-bottom: 1.9rem;
 }
 
 .jdf-form .jdf-trigger-frame > small {
@@ -2079,6 +2431,7 @@
 .jdf-form [data-field] .jdf-control-frame.jdf-control-frame > :is(input, select, textarea),
 .jdf-form [data-field] .jdf-control-frame.jdf-control-frame > .jdf-repeatable-field-control > :is(input, select, textarea),
 .jdf-form [data-field] .jdf-control-frame.jdf-control-frame .jdf-combined-main > :is(input, select, textarea),
+.jdf-form [data-field] .jdf-control-frame.jdf-control-frame .jdf-unit > input,
 .jdf-form [data-field] .jdf-control-frame.jdf-control-frame .jdf-password-control > input,
 .jdf-form [data-field] .jdf-control-frame.jdf-control-frame .jdf-select-api-button,
 .jdf-form [data-field] .jdf-control-frame.jdf-control-frame .jdf-tags-control,
@@ -2088,4 +2441,15 @@
   outline: 0;
   box-shadow: none;
   background: transparent;
+}
+
+.jdf-form [data-field][data-jdf-hidden],
+.jdf-form [data-repeater][data-jdf-hidden],
+.jdf-form [data-row][data-jdf-hidden],
+.jdf-form [data-block][data-jdf-hidden],
+.jdf-form [data-separator][data-jdf-hidden],
+.jdf-form fieldset[data-jdf-hidden],
+.jdf-form [data-repeater-item][data-jdf-hidden],
+.jdf-form.jdf-form .jdf-repeatable-field-item[data-jdf-hidden]:not([data-jdf-shown]) {
+  display: none;
 }

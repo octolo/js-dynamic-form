@@ -1,6 +1,6 @@
 {
   "name": "@octolo/js-dynamic-form-react",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "React wrapper for js-dynamic-form.",
   "repository": {
     "type": "git",
@@ -20,7 +20,7 @@
     "dist"
   ],
   "dependencies": {
-    "@octolo/js-dynamic-form": "^0.2.0"
+    "@octolo/js-dynamic-form": "^0.2.1"
   },
   "peerDependencies": {
     "react": ">=18",

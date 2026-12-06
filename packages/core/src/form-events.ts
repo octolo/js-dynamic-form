@@ -20,6 +20,8 @@ import {
 import {
   addRepeatableItem,
   addRepeaterItem,
+  moveRepeatableItem,
+  moveRepeaterItem,
   normalizeExclusiveService,
   normalizeExclusiveServices,
   removeRepeatableItem,
@@ -27,18 +29,23 @@ import {
   togglePassword
 } from "./repeatable.ts";
 import { closeTooltips, syncTooltipDismiss } from "./tooltips.ts";
-import { applyValidation, errorState, validateForm } from "./validation.ts";
+import { applyValidation, clearEditedFieldError, errorState, validateSubmission } from "./validation.ts";
+import { applyVisibility } from "./visibility.ts";
+import { applyCheckedCopies, clearFieldElement, syncCopies } from "./write.ts";
+import { syncClearActions } from "./values.ts";
 
 function onFormSubmit(event: SubmitEvent): void {
   const form = event.currentTarget;
   if (!(form instanceof HTMLFormElement)) return;
-  if (validateForm(form)) return;
+  if (validateSubmission(form)) return;
   event.preventDefault();
   event.stopImmediatePropagation();
 }
 
 
 function onFormEdit(event: Event): void {
+  const form = event.currentTarget;
+  if (!(form instanceof HTMLFormElement) || form.hasAttribute("data-jdf-writing")) return;
   const target = event.target;
   if (target instanceof HTMLInputElement && target.hasAttribute("data-service-exclusive")) {
     const repeatable = target.closest("[data-repeatable-field]");
@@ -54,8 +61,11 @@ function onFormEdit(event: Event): void {
     const widget = search.closest("[data-select-api]");
     querySelectApi(widget instanceof HTMLElement ? widget : null);
   }
-  const form = event.currentTarget;
-  if (!(form instanceof HTMLFormElement) || !errorState(form).showBuiltIn) return;
+  const cleared = target instanceof Element && clearEditedFieldError(form, target);
+  if (target instanceof Element) syncCopies(form, target);
+  syncClearActions(form);
+  applyVisibility(form);
+  if (!cleared && !errorState(form).showBuiltIn) return;
   applyValidation(form);
 }
 
@@ -70,6 +80,10 @@ function onFormReset(event: Event): void {
       if (widget instanceof HTMLElement) syncSelectApi(widget);
     }
     syncTriggerFields(form);
+    applyVisibility(form);
+    applyCheckedCopies(form);
+    syncClearActions(form);
+    if (errorState(form).showBuiltIn) applyValidation(form);
   }, 0);
 }
 
@@ -127,6 +141,14 @@ function onFormClick(form: HTMLFormElement, event: MouseEvent): void {
   }
   closeTooltips(form);
   syncTooltipDismiss();
+  const clear = target.closest("[data-field-clear]");
+  if (clear instanceof HTMLButtonElement) {
+    if (clear.hidden || clear.matches(":disabled")) return;
+    const field = clear.closest("[data-repeatable-field-item], [data-field]");
+    if (!(field instanceof HTMLElement)) throw new TypeError("Missing clearable field");
+    clearFieldElement(field);
+    return;
+  }
   const clickedWidget = target.closest("[data-select-api]");
   for (const widget of form.querySelectorAll("[data-select-api]")) {
     if (widget !== clickedWidget && widget instanceof HTMLElement) closeSelectApi(widget);
@@ -167,10 +189,18 @@ function onFormClick(form: HTMLFormElement, event: MouseEvent): void {
   if (passwordButton instanceof HTMLElement) return togglePassword(passwordButton);
   const addFieldButton = target.closest("[data-repeatable-field-add]");
   if (addFieldButton instanceof HTMLElement) return addRepeatableItem(form, addFieldButton);
+  const repeatableUp = target.closest("[data-repeatable-field-up]");
+  if (repeatableUp instanceof HTMLElement) return moveRepeatableItem(form, repeatableUp, -1);
+  const repeatableDown = target.closest("[data-repeatable-field-down]");
+  if (repeatableDown instanceof HTMLElement) return moveRepeatableItem(form, repeatableDown, 1);
   const removeFieldButton = target.closest("[data-repeatable-field-remove]");
   if (removeFieldButton instanceof HTMLElement) return removeRepeatableItem(form, removeFieldButton);
   const addButton = target.closest("[data-repeater-add]");
   if (addButton instanceof HTMLElement) return addRepeaterItem(form, addButton);
+  const repeaterUp = target.closest("[data-repeater-up]");
+  if (repeaterUp instanceof HTMLElement) return moveRepeaterItem(form, repeaterUp, -1);
+  const repeaterDown = target.closest("[data-repeater-down]");
+  if (repeaterDown instanceof HTMLElement) return moveRepeaterItem(form, repeaterDown, 1);
   const removeButton = target.closest("[data-repeater-remove]");
   if (removeButton instanceof HTMLElement) removeRepeaterItem(form, removeButton);
 }

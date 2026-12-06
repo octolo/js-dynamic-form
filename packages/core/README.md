@@ -78,19 +78,15 @@ Le thème est facultatif et remplaçable :
 
 ```js
 import "@octolo/js-dynamic-form/themes/default.css";
+// ou "@octolo/js-dynamic-form/themes/glass.css"
 ```
 
-Un second thème sans arrondi utilise uniquement une bordure basse :
+`@octolo/js-dynamic-form/style.css` importe la structure et le thème par défaut.
+Glass reprend ces règles et donne aux contrôles un fond translucide, un flou
+et un rayon plus doux. Un nouveau thème peut modifier couleurs, espacements,
+tailles et bordures sans réimplémenter la structure.
 
-```js
-import "@octolo/js-dynamic-form/themes/underline.css";
-```
-
-`@octolo/js-dynamic-form/style.css` importe les deux fichiers pour un usage rapide.
-Un nouveau thème peut modifier couleurs, espacements, tailles et bordures sans
-réimplémenter la structure.
-
-Le thème visuel (`default`, `underline`) est distinct du mode de couleur.
+Le thème visuel est distinct du mode de couleur.
 `auto` est le mode par défaut : il suit `prefers-color-scheme`. `light` et
 `dark` le remplacent. Le CSS réagit au changement du système, sans JavaScript.
 
@@ -100,15 +96,39 @@ renderForm(document.querySelector("#app"), config, { colorScheme: "dark" });
 
 Le formulaire reçoit `data-jdf-color-scheme`. `auto` laisse `color-scheme: light dark`.
 Un mode forcé fixe `color-scheme` sur `light` ou `dark`. Les palettes sont dans
-`@octolo/js-dynamic-form/themes/palette.css`, importée par les deux thèmes. Un thème
-tiers peut importer cette palette ou redéfinir les mêmes sélecteurs. Les
-mélanges de bordure, de focus et de survol restent dans chaque thème.
+`@octolo/js-dynamic-form/themes/palette.css`, importée par les thèmes default et
+glass. Un thème tiers peut importer cette palette ou redéfinir les mêmes sélecteurs.
+Les mélanges de bordure, de focus et de survol restent dans chaque thème.
 
 `contrastColor(color)` choisit un texte noir ou blanc pour une couleur
 hexadécimale explicite. `createSemanticPalette(themeColor)` adapte seulement
 success, danger, warning et info à une couleur de fond personnalisée. Ces deux
 fonctions ne suivent pas la préférence du système. Une variable CSS posée sur
 le formulaire reste prioritaire sur la palette automatique.
+
+L'option `radius` définit le rayon des contrôles indépendamment du thème :
+
+```js
+renderForm(document.querySelector("#app"), config, { radius: "2px" });
+```
+
+Elle accepte une seule longueur CSS positive ou nulle, par exemple `0`,
+`4px`, `0.25rem` ou `50%`. Les valeurs invalides déclenchent une `TypeError`.
+`isValidRadius(value)` permet de vérifier une valeur avant de l'utiliser.
+Sans cette option, les rayons par défaut varient selon la taille du champ.
+Les thèmes personnalisés peuvent utiliser `--jdf-custom-radius` pour la prendre en charge.
+Les surfaces extérieures des listes, zones de dépôt et cartes trigger suivent
+également ce rayon et la classe `border` appliquée au formulaire ou au champ.
+Les séparateurs, bordures internes et formes spécifiques aux widgets restent
+distincts. Pour un widget personnalisé, ces variables permettent d'adopter les
+mêmes réglages sans ajouter de cadre autour du widget :
+
+```css
+.my-widget {
+  border: var(--jdf-border-width, 0) solid var(--jdf-border-color, currentColor);
+  border-radius: var(--jdf-custom-radius, var(--jdf-radius, 0.25rem));
+}
+```
 
 `renderForm` écrit le formulaire dans l’élément donné. `readForm` relit les
 valeurs : les groupes restent à plat, les sous-formulaires répétables deviennent
@@ -223,13 +243,21 @@ publique, une instance privée ou un proxy. `searchParam`, `resultsPath`,
 leur libellé, leur groupe et leur type. `minLength`, `debounce`, `limit` et
 `details` règlent la recherche et le dépliage.
 
+L’action d’effacement est désactivée par défaut pour les champs compatibles ;
+`clearable: true` l’active et elle apparaît lorsqu’une valeur existe. Pour une adresse, elle efface aussi les
+composants structurés. Les champs désactivés ou en lecture seule ne sont pas
+effaçables. Les widgets personnalisés conservent leur propre comportement.
+
 Les exemples fournissent deux associations complètes pour Nominatim et Photon ;
 ce ne sont pas des providers intégrés. Ils appellent directement les services
 publics uniquement après une saisie. L’exemple Nominatim attend 3 caractères
 et une seconde, limite les résultats et utilise le cache mémoire du widget. En production,
 respectez les conditions du fournisseur ; un proxy ou une instance dédiée est
-préférable pour un trafic soutenu. L’attribution OpenStreetMap est affichée par
-défaut et reste configurable.
+préférable pour un trafic soutenu. Les exemples configurent l’attribution
+OpenStreetMap avec `attributionLabel` et `attributionUrl`. Elle apparaît sous
+forme de © à côté du libellé : le texte est visible au survol ou au focus et
+l’icône ouvre le lien lorsqu’une URL HTTP(S) est fournie. Si le libellé est
+masqué, l’attribution reste visible au-dessus du contrôle.
 
 ## Apparences
 
@@ -300,6 +328,8 @@ L’autocomplétion renvoie `string` ou `null`. Sans `freeValue`, une valeur
 absente des options est effacée. Le code à usage unique renvoie une seule
 chaîne. `mode: "text"` accepte autre chose que des chiffres. Les formats
 affichent une saisie lisible et `readForm` renvoie la valeur canonique.
+Pour `currency` et `percent`, `unitPosition: "left"` ou `"right"` choisit
+le côté du symbole ; sans cette option, le placement habituel est conservé.
 `format: "phone"` ajoute un sélecteur de pays cherchable (ISO 3166-1 alpha-2,
 drapeau `https://flagcdn.com/fr.svg`) et normalise le numéro en E.164 : avec
 FR +33, `06 12 34 56 78` devient `+33612345678`. `country` fixe le pays par
@@ -308,6 +338,48 @@ pourcentage décimal, ou un IBAN en majuscules sans espaces. `date-range`, `time
 `datetime-range` sont des types à part entière. Leur valeur est
 `{ start, end }`, chaque côté pouvant être `null`. `min` et `max` bornent
 les deux côtés, et la fin doit suivre le début.
+
+`period` ajoute ce même intervalle à n’importe quel autre champ. La fin reste
+facultative. `readForm` renvoie alors un objet, comme pour les services : la
+valeur du champ est sous `valueKey` (ou `value`), avec `start` et `end`.
+`end` vaut `null` tant qu’elle est vide. `min` et `max` se règlent dans
+`period`, à part de ceux du champ. Si le champ est obligatoire, le début l’est
+aussi, sauf avec `period.required: false`. Une fin sans début est refusée, et
+la fin doit suivre le début. `start` et `end` ne peuvent pas servir de
+`valueKey` ni de nom de service.
+
+```js
+{
+  type: "field",
+  inputType: "text",
+  name: "role",
+  label: "Fonction",
+  value: "Directrice",
+  period: { start: "2024-01-01", end: null }
+}
+```
+
+`readForm` renvoie `{ role: { value: "Directrice", start: "2024-01-01", end: null } }`.
+Le même ajout vaut pour un champ répétable. `start` et `end` rejoignent les services dans chaque objet :
+
+```js
+{
+  type: "field",
+  inputType: "email",
+  name: "roles",
+  label: "Fonctions",
+  repeatable: true,
+  valueKey: "label",
+  minItems: 1,
+  value: "Directrice",
+  period: { start: "2024-01-01", end: null },
+  services: [
+    { type: "checkbox", name: "preferred", title: "Préféré", position: "left" }
+  ]
+}
+```
+
+`readForm` renvoie `{ roles: [{ label: "Directrice", preferred: false, start: "2024-01-01", end: null }] }`.
 
 ## Champ trigger
 
@@ -387,7 +459,10 @@ Un message peut remplacer le texte par défaut :
 d’erreurs. `configureForm({ messages })` change les textes de tous les formulaires.
 
 Une erreur venue d’ailleurs, par exemple un e-mail déjà utilisé, s’ajoute avec
-`setFormErrors`. Elle reste affichée avec les erreurs de saisie.
+`setFormErrors`. Elle reste affichée avec les erreurs de saisie. Modifier un
+champ retire uniquement son erreur externe ; les erreurs générales et celles
+des autres champs restent affichées. Les erreurs externes ne bloquent pas un
+nouvel envoi : le serveur peut ainsi revérifier les données.
 
 ```js
 import { renderForm, readForm, setFormErrors } from "@octolo/js-dynamic-form";
@@ -409,9 +484,26 @@ form.addEventListener("submit", async (event) => {
 });
 ```
 
+Pour un autre format, fournir une fonction d’adaptation. Elle reçoit la réponse
+et renvoie `{ form, fields }` ; les clés de `fields` sont les noms des contrôles
+du formulaire, y compris les indices des champs imbriqués.
+
+```js
+setFormErrors(form, responseData, data => ({
+  form: data.message,
+  fields: Object.fromEntries(data.issues.map(issue => [issue.path, issue.messages]))
+}));
+```
+
+Par exemple, une erreur sur la première ligne d’un formulaire répétable peut
+utiliser `rows[0].email`. L’adaptateur doit convertir les chemins et messages
+du système utilisé. Une réponse ou un résultat d’adaptation invalide déclenche
+une `TypeError`.
+
 `clearFormErrors(form)` retire les erreurs externes et celles de la saisie.
 `validateForm(form)` relance la vérification et renvoie `true` quand tout est
-valide.
+valide, y compris en l’absence d’erreurs externes. À l’envoi, seules les
+erreurs de validation locales bloquent le gestionnaire `submit`.
 
 Un mot de passe peut proposer l’affichage de sa valeur :
 
@@ -461,6 +553,14 @@ Un champ peut produire directement un tableau de valeurs :
 ```
 
 `readForm` renvoie alors `{ emails: ["a@exemple.fr", "b@exemple.fr"] }`.
+Les actions de suppression et de déplacement se placent indépendamment avec
+`removePosition` et `orderPosition` (`"left"` ou `"right"`, à droite par
+défaut). Les boutons monter et descendre restent superposés. Ces options
+s'appliquent aussi aux nœuds `repeater`. La période reste sous le contrôle.
+En disposition verticale, `removeVerticalPosition` et `orderVerticalPosition`
+acceptent `"top"` ou `"bottom"`. Par défaut, les boutons d'ordre sont en haut
+et la suppression en bas. Ces options permettent aussi d'empiler les actions
+d'un `repeater` sur le côté choisi.
 
 Un champ répétable peut conserver une ligne simple tout en ajoutant des
 services iconiques à gauche ou à droite du contrôle. `valueKey` nomme la
@@ -508,6 +608,35 @@ La valeur obtenue est
 `{ emails: [{ email: "a@exemple.fr", preferred: true, verified: false }] }`.
 Un service `exclusive` ne peut être actif que sur une ligne. Avec `required`,
 une ligne reste toujours active. Chaque service affiche seulement son icône.
+La position par défaut est `"right"`. Sur un contrôle haut, les services
+sont empilés sur leur côté. Pour les listes à sélection multiple natives et
+les doubles listes, services et actions répétables sont intégrés dans la
+surface de la liste, sans second fond. Les autres widgets utilisent par défaut
+la même disposition autour de leur rendu ; un widget personnalisé peut aussi
+intégrer ces zones dans sa propre surface.
+Les services et les actions d'ordre ou de suppression partagent les couleurs
+de survol du thème (`--jdf-hover` et `--jdf-hover-text`) lorsqu'ils sont actifs.
+Chaque service peut préciser `verticalPosition: "top"` ou `"bottom"` pour
+l'aligner en haut ou en bas de son côté. Les éléments sans position verticale
+rejoignent le groupe du haut lorsqu'une position est indiquée. L'ordre des
+éléments dans chaque groupe est conservé ; le groupe haut précède le groupe bas,
+y compris lorsque le contrôle reste sur une ligne. Sans option verticale, la
+disposition précédente des services est conservée. Dans un `trigger` non répétable, les
+services restent sur une ligne dans l'en-tête ; pour un `trigger` répétable,
+ils partagent les zones latérales avec les actions.
+
+```js
+{
+  type: "field", inputType: "textarea", name: "notes", label: "Notes",
+  repeatable: true, rows: 8,
+  orderPosition: "left", orderVerticalPosition: "top",
+  removePosition: "left", removeVerticalPosition: "bottom",
+  services: [
+    { type: "checkbox", name: "important", title: "Important", position: "right", verticalPosition: "top" },
+    { type: "checkbox", name: "verified", title: "Vérifié", position: "right", verticalPosition: "bottom" }
+  ]
+}
+```
 `title` est le nom accessible. `help` est le texte d’aide : il devient
 l’infobulle au survol. Sans `help`, l’infobulle reprend `title`.
 
@@ -515,6 +644,48 @@ l’infobulle au survol. Sans `help`, l’infobulle reprend `title`.
 Font Awesome ou une bibliothèque propriétaire sont chargés par l’application,
 jamais par `@octolo/js-dynamic-form`. Le texte et les classes sont échappés ; du HTML
 ou du SVG arbitraire doit passer par un widget ou un template personnalisé.
+
+## Comportements
+
+`visibleWhen` affiche un champ, une ligne, un bloc, un fieldset, un séparateur
+ou un répétiteur selon un autre champ. Sans `equals` ni `in`, le bloc apparaît
+quand la valeur n’est pas vide. Une case cochée vaut `true`.
+
+```js
+{ type: "field", inputType: "text", name: "detail", label: "Précisez", visibleWhen: { field: "other", equals: true } }
+```
+
+Un champ masqué n’est ni validé ni renvoyé par `readForm`. Ses contrôles nommés
+sont temporairement désactivés : un envoi HTML classique ne les transmet pas
+non plus. Leurs valeurs et leur état désactivé initial sont conservés lorsque
+le champ redevient visible. Le serveur doit toujours contrôler les données reçues.
+
+`writeForm(form, values)` remplit un formulaire déjà affiché. Les clés absentes
+restent inchangées. Les répétiteurs s’ajustent à la longueur du tableau. Un
+fichier ne peut pas être recopié depuis du JSON.
+
+`sameAs` exige la même valeur qu’un autre champ. Le message se remplace avec
+`messages.sameAsMismatch`. `copy` sur une case recopie `from` vers `to` tant
+qu’elle est cochée, puis laisse la copie modifiable.
+
+`autocomplete` est l’attribut HTML du navigateur (`email`, `street-address`,
+`new-password`). Les boutons monter et descendre réordonnent un répétiteur et
+un champ répétable.
+
+`labels` remplace les textes d’interface, sur le formulaire ou avec
+`configureForm({ labels })`. Les textes de validation restent dans `messages`.
+
+```js
+labels: {
+  search: "Rechercher",
+  searchCountry: "Rechercher un pays",
+  countryPlaceholder: "Pays, FR ou +33",
+  searchAddress: "Rechercher une adresse",
+  moveUp: "Monter",
+  moveDown: "Descendre",
+  clear: "Effacer"
+}
+```
 
 ## Infobulle
 
@@ -578,6 +749,29 @@ renderForm(element, config, {
 La résolution est : type local, `input` local, type global, `input` global,
 puis template interne. `field` surcharge l’enveloppe de tous les champs et
 `fieldTypes.checkbox` ou `fieldTypes.radio` une enveloppe particulière.
+
+Un template de contrôle ou `render` d'un widget personnalisé peut appeler
+`renderServiceSlots()` pour placer les services et actions répétables dans sa
+propre surface. La fonction est facultative et n'est fournie que s'il y a des
+services ou des actions. Insérez les deux zones retournées, même si l'une est
+vide, et appelez-la au plus une fois ; sinon une erreur est levée. Sans appel,
+le rendu générique les place autour du contrôle.
+
+```js
+const widget = {
+  render: ({ attributes, renderServiceSlots }) => {
+    const slots = renderServiceSlots?.() ?? { left: "", right: "" };
+    return `<div class="my-widget">${slots.left}<input${attributes}>${slots.right}</div>`;
+  },
+  mount: ({ host }) => { /* initialiser le widget */ }
+};
+```
+
+Un template `field` ou `fieldTypes` peut également utiliser cette fonction si
+le contrôle ne l'a pas déjà appelée. Dans ce cas, utilisez `rawControl` avec les
+zones retournées, plutôt que `control`, qui contient déjà l'enveloppe générique
+des services. Si le contrôle a intégré les zones, `renderServiceSlots` n'est
+plus fourni au template de champ et `control` contient ce rendu intégré.
 
 ## Navigateur
 

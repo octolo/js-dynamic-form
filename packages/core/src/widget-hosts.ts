@@ -30,7 +30,12 @@ export function mountWidgets(form: HTMLFormElement, root: ParentNode = form): vo
     const name = host.dataset.widget ?? "";
     const widget = state.widgets[name];
     if (!widget) throw new TypeError(`Missing widget ${name}`);
-    const control = controlsOf(host).find(candidate => !candidate.hasAttribute("data-widget-ui")) ?? null;
+    const control = controlsOf(host).find(candidate =>
+      !candidate.hasAttribute("data-widget-ui")
+      && !candidate.hasAttribute("data-select-api-search")
+      && !candidate.hasAttribute("data-field-service")
+      && !candidate.hasAttribute("data-period-value")
+    ) ?? null;
     const rawField = host.dataset.widgetField;
     const fieldIndex = rawField == null ? Number.NaN : Number(rawField);
     const field = Number.isInteger(fieldIndex) && fieldIndex >= 0 ? state.widgetFields[fieldIndex] : undefined;

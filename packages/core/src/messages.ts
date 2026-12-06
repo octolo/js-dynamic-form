@@ -13,7 +13,8 @@ export const MESSAGE_KEYS = [
   "rangeUnderflow",
   "rangeOverflow",
   "stepMismatch",
-  "badInput"
+  "badInput",
+  "sameAsMismatch"
 ] as const;
 
 export type MessageKey = (typeof MESSAGE_KEYS)[number];

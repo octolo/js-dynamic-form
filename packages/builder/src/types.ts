@@ -6,9 +6,14 @@ import type {
   DateRangeValue,
   CheckboxIcon,
   FieldOption,
+  FieldPeriod,
   FieldService,
+  CopyRule,
   FormConfig,
-  FormOptions
+  FormLabels,
+  FormMessages,
+  FormOptions,
+  VisibilityRule
 } from "@octolo/js-dynamic-form";
 
 export interface FormBuilderTheme {
@@ -31,10 +36,17 @@ export interface FormBuilderOptions {
   onThemeColorChange?: (color: string) => void;
   onThemeTextColorChange?: (color: string) => void;
   onTooltipColorChange?: (color: string) => void;
+  onRadiusChange?: (radius: string | undefined) => void;
+  onPaletteChange?: (palette: FormPalette) => void;
 }
+
+export type FormPalette = Record<string, string>;
 
 export interface FormBuilder {
   getConfig(): FormConfig;
+  getRadius(): string | undefined;
+  setRadius(radius?: string): void;
+  getPalette(): FormPalette;
   destroy(): void;
 }
 
@@ -42,6 +54,8 @@ export type EditableOption = FieldOption;
 
 export interface EditableForm {
   name?: string;
+  messages?: Partial<FormMessages>;
+  labels?: Partial<FormLabels>;
   fields: EditableNode[];
 }
 
@@ -49,8 +63,10 @@ export interface EditableNode {
   _id?: string;
   type: string;
   inputType?: string;
+  widget?: string;
   name?: string;
   label?: string;
+  legend?: string;
   tooltip?: string;
   tooltipColor?: string;
   tooltipDelay?: number;
@@ -60,11 +76,13 @@ export interface EditableNode {
   required?: boolean;
   disabled?: boolean;
   readonly?: boolean;
+  clearable?: boolean;
   hideLabel?: boolean;
   hideHelp?: boolean;
   repeatable?: boolean;
   valueKey?: string;
   services?: FieldService[];
+  period?: boolean | FieldPeriod;
   minItems?: number;
   maxItems?: number;
   addLabel?: string;
@@ -148,6 +166,10 @@ export interface EditableNode {
   detailsLabel?: string;
   attributionLabel?: string;
   attributionUrl?: string;
+  autocomplete?: string;
+  sameAs?: string;
+  visibleWhen?: VisibilityRule;
+  copy?: CopyRule;
   fields?: EditableNode[];
   form?: EditableForm;
 }
@@ -157,6 +179,8 @@ export interface EditableConfig {
   fields: EditableNode[];
   class?: string;
   style?: string | Record<string, string | number>;
+  messages?: Partial<FormMessages>;
+  labels?: Partial<FormLabels>;
 }
 
 export interface ThemeColors {
@@ -189,6 +213,8 @@ export interface BuilderView {
   config: EditableConfig;
   options: FormBuilderOptions;
   colors: ThemeColors;
+  radius: string | undefined;
+  palette: FormPalette;
   container: HTMLElement;
   builder: HTMLElement;
   preview: HTMLElement;
@@ -198,6 +224,7 @@ export interface BuilderView {
   errorForm?: HTMLFormElement;
   previewMount?: { destroy(): void };
   redraw?: () => void;
+  refreshPalette?: () => void;
 }
 
 export interface BuilderApi {
@@ -209,11 +236,16 @@ export interface BuilderApi {
   nextNodeId: () => string;
   setBorderClass: (enabled: boolean) => void;
   setSizeClass: (size: string) => void;
+  setRadius: (radius?: string) => void;
   setLabelsVisible: (visible: boolean) => void;
   setHelpVisible: (visible: boolean) => void;
   setTooltipsVisible: (visible: boolean) => void;
   setInputsDisabled: (enabled: boolean) => void;
   setInputsRequired: (enabled: boolean) => void;
+  setClearable: (enabled: boolean) => void;
+  setRepeatable: (enabled: boolean) => void;
+  setFieldPeriod: (enabled: boolean) => void;
+  setUnicodeServices: (enabled: boolean) => void;
 }
 
 export interface DragState {

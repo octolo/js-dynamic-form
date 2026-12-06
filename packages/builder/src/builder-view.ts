@@ -104,7 +104,7 @@ export function nodeActions(id: string | undefined) {
 
 export function nestedActions(id: string | undefined, removable: boolean | undefined = true) {
   const remove = removable ? actionIcon("delete", id, "Supprimer", "×") : "";
-  return `<span class="jdfb-actions">${actionIcon("add-field", id, "Ajouter un input", "▣")}${actionIcon("add-block", id, "Ajouter un bloc", "⧉")}${actionIcon("add-form", id, "Ajouter un formulaire", "≡")}${actionIcon("add-row", id, "Ajouter une ligne", "▭")}${actionIcon("add-separator", id, "Ajouter un séparateur", "—")}${actionIcon("edit", id, "Modifier", "⚙")}${remove}</span>`;
+  return `<span class="jdfb-actions">${actionIcon("add-field", id, "Ajouter un input", "▣")}${actionIcon("add-block", id, "Ajouter un bloc", "⧉")}${actionIcon("add-fieldset", id, "Ajouter un fieldset", "▤")}${actionIcon("add-form", id, "Ajouter un formulaire", "≡")}${actionIcon("add-row", id, "Ajouter une ligne", "▭")}${actionIcon("add-separator", id, "Ajouter un séparateur", "—")}${actionIcon("edit", id, "Modifier", "⚙")}${remove}</span>`;
 }
 
 export function fieldTypeLabel(type: string | undefined) {
@@ -138,6 +138,11 @@ export function renderBlockNode(node: EditableNode) {
   return `<div class="jdfb-block" data-node-id="${node._id}"><div class="jdfb-nested-header"><b class="jdfb-handle" draggable="true">☰</b>${componentHeading("", "bloc")}${nestedActions(node._id)}</div>${list}</div>`;
 }
 
+export function renderFieldsetNode(node: EditableNode) {
+  const list = renderList(node.fields, node._id);
+  return `<div class="jdfb-nested" data-node-id="${node._id}"><div class="jdfb-nested-header"><b class="jdfb-handle" draggable="true">☰</b>${componentHeading(node.legend, "fieldset")}${nestedActions(node._id)}</div>${list}</div>`;
+}
+
 export function renderRepeaterNode(node: EditableNode) {
   const list = renderList(node.form?.fields, node._id, "form");
   return `<div class="jdfb-nested" data-node-id="${node._id}"><div class="jdfb-nested-header"><b class="jdfb-handle" draggable="true">☰</b>${componentHeading(node.label, "form")}${nestedActions(node._id)}</div>${list}</div>`;
@@ -153,7 +158,8 @@ const structureViews = {
   field: renderFieldNode,
   separator: renderSeparatorNode,
   row: renderRowNode,
-  block: renderBlockNode
+  block: renderBlockNode,
+  fieldset: renderFieldsetNode
 };
 
 export function listClass(mode: string) {
@@ -216,6 +222,10 @@ export function builderShell(options: FormBuilderOptions, name: string) {
       <details>
         <summary>Configuration JSON</summary>
         <pre class="jdfb-json" data-json></pre>
+      </details>
+      <details>
+        <summary>Palette CSS JSON</summary>
+        <pre class="jdfb-json" data-palette-json>{}</pre>
       </details>
       <dialog class="jdfb-dialog" data-dialog>
         <form method="dialog" data-editor-form>

@@ -31,9 +31,11 @@ var JSDynamicFormElement = (() => {
   var contrastColor = api.contrastColor;
   var createSemanticPalette = api.createSemanticPalette;
   var formHTML = api.formHTML;
+  var isValidRadius = api.isValidRadius;
   var createField = api.createField;
   var renderForm = api.renderForm;
   var readForm = api.readForm;
+  var writeForm = api.writeForm;
   var setFormErrors = api.setFormErrors;
   var clearFormErrors = api.clearFormErrors;
   var validateForm = api.validateForm;
@@ -70,8 +72,10 @@ var JSDynamicFormElement = (() => {
       if (!this.#form) return false;
       return options ? validateForm(this.#form, options) : validateForm(this.#form);
     }
-    setErrors(errors) {
-      if (this.#form) setFormErrors(this.#form, errors);
+    setErrors(source, adapter) {
+      if (!this.#form) return;
+      if (adapter) setFormErrors(this.#form, source, adapter);
+      else setFormErrors(this.#form, source);
     }
     clearErrors() {
       if (this.#form) clearFormErrors(this.#form);

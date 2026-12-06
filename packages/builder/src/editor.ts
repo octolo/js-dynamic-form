@@ -34,6 +34,9 @@ export function commonFieldInputs(node: EditableNode) {
     tooltipInputs(node),
     checkboxInput("required", "Obligatoire", node.required),
     checkboxInput("disabled", "Désactivé", node.disabled),
+    `<input type="hidden" name="clearableConfigured" value="1">`,
+    checkboxInput("clearable", "Effaçable", node.clearable === true),
+    periodInputs(node),
     checkboxInput("repeatable", "Plusieurs valeurs", node.repeatable, "data-repeatable-toggle"),
     `<div data-repeatable-options>`,
     textInput("minItems", "Nombre minimum", node.minItems ?? 1, 'type="number" min="0"'),
@@ -53,6 +56,33 @@ export function commonFieldInputs(node: EditableNode) {
     `</div>`,
     presentationInputs(node),
     `<div data-type-options></div>`
+  ].join("");
+}
+
+function periodValue(node: EditableNode) {
+  const period = node.period;
+  if (!period || typeof period !== "object") return { start: "", end: "", min: "", max: "", required: false };
+  return {
+    start: period.start || "",
+    end: period.end || "",
+    min: period.min || "",
+    max: period.max || "",
+    required: period.required === true
+  };
+}
+
+export function periodInputs(node: EditableNode) {
+  const period = periodValue(node);
+  const enabled = node.period === true || typeof node.period === "object";
+  return [
+    checkboxInput("period", "Période", enabled, "data-period-toggle"),
+    `<div data-period-options>`,
+    textInput("periodStart", "Début de période", period.start, 'type="date"'),
+    textInput("periodEnd", "Fin de période", period.end, 'type="date"'),
+    textInput("periodMin", "Minimum de la période", period.min, 'type="date"'),
+    textInput("periodMax", "Maximum de la période", period.max, 'type="date"'),
+    checkboxInput("periodRequired", "Début obligatoire", period.required),
+    `</div>`
   ].join("");
 }
 
@@ -124,11 +154,19 @@ export function dateRangeParts(node: EditableNode) {
   };
 }
 
+function unitFormatForm(node: EditableNode): string {
+  return [
+    `<label>Format<select name="format" data-format><option value="">Aucun</option>${selectedOption("currency", node.format, "Montant")}${selectedOption("percent", node.format, "Pourcentage")}</select></label>`,
+    node.format === "currency" ? textInput("currency", "Devise", node.currency || "EUR", 'placeholder="EUR"') : ""
+  ].join("");
+}
+
 export function measuredFieldForm(node: EditableNode, type: string) {
   const limitAttributes = `type="${measuredLimitType(type)}" step="any"`;
   return [
     textInput("placeholder", "Placeholder", node.placeholder),
     textInput("value", "Valeur initiale", node.value),
+    type === "number" ? unitFormatForm(node) : "",
     textInput("min", "Minimum", node.min, limitAttributes),
     textInput("max", "Maximum", node.max, limitAttributes),
     textInput("step", "Pas", node.step, 'placeholder="1 ou any"')
@@ -388,6 +426,17 @@ export function updateRepeatableOptions(editorFields: HTMLElement) {
   if (toggle instanceof HTMLInputElement && options instanceof HTMLElement) options.hidden = !toggle.checked;
 }
 
+export function updatePeriodOptions(editorFields: HTMLElement) {
+  const toggle = editorFields.querySelector("[data-period-toggle]");
+  const options = editorFields.querySelector("[data-period-options]");
+  const type = editorFields.querySelector("[data-input-type]");
+  const interval = type instanceof HTMLSelectElement
+    && (type.value === "date-range" || type.value === "time-range" || type.value === "datetime-range");
+  const label = toggle?.closest("label");
+  if (label instanceof HTMLElement) label.hidden = interval;
+  if (options instanceof HTMLElement) options.hidden = interval || !(toggle instanceof HTMLInputElement && toggle.checked);
+}
+
 export function editorTitle(session: EditSession, isNew: boolean, createLabel: string, editLabel: string) {
   const title = session.container.querySelector("[data-editor-title]");
   if (title) title.textContent = isNew ? createLabel : editLabel;
@@ -418,14 +467,26 @@ export function openBlockEditor(session: EditSession, node: EditableNode) {
   session.dialog.showModal();
 }
 
+export function openFieldsetEditor(session: EditSession, node: EditableNode) {
+  session.editing = { node, isNew: false };
+  editorTitle(session, false, "", "Modifier le fieldset");
+  session.editorFields.innerHTML = textInput("legend", "Légende", node.legend) + tooltipInputs(node) + presentationInputs(node);
+  session.dialog.showModal();
+}
+
 export function openFieldEditor(session: EditSession, node: EditableNode, owner: string | null | undefined, isNew: boolean) {
   session.editing = { node, owner, isNew };
   editorTitle(session, isNew, "Ajouter un input", "Modifier l’input");
   session.editorFields.innerHTML = commonFieldInputs(node);
   updateRepeatableOptions(session.editorFields);
+  updatePeriodOptions(session.editorFields);
   renderTypeOptions(session.editorFields, node);
   session.editorFields.querySelector("[data-input-type]")?.addEventListener("change", () => {
     renderTypeOptions(session.editorFields, node);
+    updatePeriodOptions(session.editorFields);
+  });
+  session.editorFields.querySelector("[data-period-toggle]")?.addEventListener("change", () => {
+    updatePeriodOptions(session.editorFields);
   });
   session.editorFields.querySelector("[data-repeatable-toggle]")?.addEventListener("change", () => {
     updateRepeatableOptions(session.editorFields);
@@ -484,6 +545,7 @@ export function openEditor(session: EditSession, node: EditableNode | null) {
   if (node.type === "field") return openFieldEditor(session, node, null, false);
   if (node.type === "row") return openRowEditor(session, node);
   if (node.type === "block") return openBlockEditor(session, node);
+  if (node.type === "fieldset") return openFieldsetEditor(session, node);
   if (node.type === "separator") return openSeparatorEditor(session, node, null, false);
   return openFormEditor(session, node, null, false);
 }
@@ -548,6 +610,10 @@ export function createBlock(id: string) {
   return { _id: id, type: "block", fields: [] };
 }
 
+export function createFieldset(id: string) {
+  return { _id: id, type: "fieldset", legend: "", fields: [] };
+}
+
 export function addEmptyNode(api: BuilderApi, owner: string | null | undefined, create: (id: string) => EditableNode) {
   api.getList(owner).push(create(api.nextNodeId()));
   api.render();
@@ -569,6 +635,8 @@ export function onBuilderClick(event: MouseEvent, session: EditSession, api: Bui
   if (addRow) return addEmptyNode(api, addRow.dataset.addRow, createRow);
   const addBlock = clicked(event, "[data-add-block]");
   if (addBlock) return addEmptyNode(api, addBlock.dataset.addBlock, createBlock);
+  const addFieldset = clicked(event, "[data-add-fieldset]");
+  if (addFieldset) return addEmptyNode(api, addFieldset.dataset.addFieldset, createFieldset);
   const addSeparator = clicked(event, "[data-add-separator]");
   if (addSeparator) return openSeparatorEditor(session, createSeparator(api.nextNodeId()), addSeparator.dataset.addSeparator, true);
   const edit = clicked(event, "[data-edit]");

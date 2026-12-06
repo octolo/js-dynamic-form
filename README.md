@@ -26,10 +26,11 @@ Le CSS n’est jamais injecté. Chaque page ou application le charge elle-même 
 ```js
 import "@octolo/js-dynamic-form/base.css";
 import "@octolo/js-dynamic-form/themes/default.css";
+// ou "@octolo/js-dynamic-form/themes/glass.css"
 ```
 
-`@octolo/js-dynamic-form/themes/underline.css` est l’autre thème fourni.
 `@octolo/js-dynamic-form/style.css` importe la structure et le thème par défaut.
+Le rayon des champs se règle indépendamment avec l’option `radius` de `renderForm`.
 
 La configuration, les styles, les templates, les widgets et les URL distantes
 sont des entrées de confiance. Le détail est dans
@@ -44,7 +45,17 @@ npm install
 npm run typecheck
 npm run build
 npm test
+npx playwright install chromium firefox webkit
+npm run test:browser
 ```
+
+Le développement et le build nécessitent Node.js 20.19+ ou 22.12+.
+Le paquet cœur reste compatible avec Node.js 18 et plus.
+Les tests navigateur couvrent Chromium, Firefox et WebKit, avec un contrôle
+automatisé d'accessibilité ciblé sur un formulaire représentatif. Ce contrôle
+ne remplace pas un audit manuel. `npm run coverage` mesure les modules exécutés
+par Node ; son échantillon navigateur est distinct et ne représente pas toute
+la suite navigateur.
 
 `npm run build` produit, dans l’ordre, le cœur, le constructeur, le Web
 Component, React et Vue, puis les applications Vite React et Vue.
@@ -66,8 +77,8 @@ React et Vue sont de petites applications Vite. Elles se lancent avec
 
 ## Publication npm
 
-Chaque paquet est publié indépendamment par GitHub Actions. Publiez d'abord
-les nouveaux paquets manuellement, en commençant par le cœur :
+Les cinq paquets sont publiés ensemble par GitHub Actions, en commençant par
+le cœur. Pour une première publication manuelle :
 
 ```bash
 npm test
@@ -84,19 +95,17 @@ dépôt `js-dynamic-form`, fichier `publish.yml`, avec **Allow npm publish**.
 Une nouvelle configuration doit réussir une publication dans les deux jours.
 Protégez les tags de publication contre la création non autorisée.
 
-Pour une nouvelle version, modifiez la version du paquet, mettez à jour le
-lockfile, puis committez et poussez les changements. Créez et poussez ensuite
-un tag correspondant, par exemple :
+Pour une nouvelle version, donnez la même version aux cinq paquets, mettez à
+jour leurs dépendances au cœur et le lockfile, puis committez et poussez les
+changements. Créez et poussez ensuite un tag correspondant, par exemple :
 
 ```bash
-git tag core-v0.1.1
-git push origin core-v0.1.1
+git tag v0.2.1
+git push origin v0.2.1
 ```
 
-Les préfixes sont `core-v`, `builder-v`, `react-v`, `vue-v` et
-`web-component-v`. La version stable du tag doit correspondre au `package.json`
-du paquet et ne pas être déjà publiée. Si un paquet utilise une nouvelle
-version du cœur, mettez à jour sa dépendance et publiez d'abord le cœur.
+La version stable du tag doit correspondre à celle des cinq paquets et ne pas
+être déjà publiée. Les autres paquets doivent dépendre du cœur à cette version.
 
 ## Intégrations
 

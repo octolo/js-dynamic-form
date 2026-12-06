@@ -24,6 +24,24 @@ var JSDynamicFormBuilder = (() => {
     createFormBuilder: () => createFormBuilder
   });
 
+  // js-dynamic-form-global:@octolo/js-dynamic-form
+  var api = globalThis.JSDynamicForm;
+  var configureForm = api.configureForm;
+  var resetFormConfiguration = api.resetFormConfiguration;
+  var contrastColor = api.contrastColor;
+  var createSemanticPalette = api.createSemanticPalette;
+  var formHTML = api.formHTML;
+  var isValidRadius = api.isValidRadius;
+  var createField = api.createField;
+  var renderForm = api.renderForm;
+  var readForm = api.readForm;
+  var writeForm = api.writeForm;
+  var setFormErrors = api.setFormErrors;
+  var clearFormErrors = api.clearFormErrors;
+  var validateForm = api.validateForm;
+  var destroyForm = api.destroyForm;
+  var escapeHtml = api.escapeHtml;
+
   // src/model.ts
   var OPTIONAL_FIELD_PROPERTIES = [
     "value",
@@ -135,17 +153,17 @@ var JSDynamicFormBuilder = (() => {
     if (node.type === "repeater") return node.form?.fields;
     return node.fields;
   }
-  function addIds(fields, nextNodeId) {
-    if (!fields) return;
-    for (const node of fields) {
+  function addIds(fields2, nextNodeId) {
+    if (!fields2) return;
+    for (const node of fields2) {
       node._id = nextNodeId();
       const children = childFields(node);
       if (children) addIds(children, nextNodeId);
     }
   }
-  function findNode(id, fields) {
-    if (!id || !fields) return null;
-    for (const node of fields) {
+  function findNode(id, fields2) {
+    if (!id || !fields2) return null;
+    for (const node of fields2) {
       if (node._id === id) return node;
       const children = childFields(node);
       if (!children) continue;
@@ -161,17 +179,28 @@ var JSDynamicFormBuilder = (() => {
     if (!list) throw new TypeError("Missing list");
     return list;
   }
-  function removeNode(id, fields) {
-    if (!id || !fields) return null;
-    const index = fields.findIndex((node) => node._id === id);
-    if (index >= 0) return fields.splice(index, 1)[0] ?? null;
-    for (const node of fields) {
+  function removeNode(id, fields2) {
+    if (!id || !fields2) return null;
+    const index = fields2.findIndex((node) => node._id === id);
+    if (index >= 0) return fields2.splice(index, 1)[0] ?? null;
+    for (const node of fields2) {
       const children = childFields(node);
       if (!children) continue;
       const found = removeNode(id, children);
       if (found) return found;
     }
     return null;
+  }
+  function conditionProps(node) {
+    return node.visibleWhen ? { visibleWhen: node.visibleWhen } : {};
+  }
+  function publishedConfig(config) {
+    return {
+      name: config.name,
+      ...config.messages ? { messages: config.messages } : {},
+      ...config.labels ? { labels: config.labels } : {},
+      fields: cleanNodes(config.fields)
+    };
   }
   function cleanRepeater(node) {
     if (!node.form) throw new TypeError("Missing repeater form");
@@ -182,7 +211,13 @@ var JSDynamicFormBuilder = (() => {
       ...tooltipProps(node),
       ...presentation(node),
       ...repeaterOptions(node),
-      form: { ...node.form.name ? { name: node.form.name } : {}, fields: cleanNodes(node.form.fields) }
+      ...conditionProps(node),
+      form: {
+        ...node.form.name ? { name: node.form.name } : {},
+        ...node.form.messages ? { messages: node.form.messages } : {},
+        ...node.form.labels ? { labels: node.form.labels } : {},
+        fields: cleanNodes(node.form.fields)
+      }
     };
   }
   function cleanRow(node) {
@@ -191,6 +226,7 @@ var JSDynamicFormBuilder = (() => {
       ...node.label ? { label: node.label } : {},
       ...tooltipProps(node),
       ...presentation(node),
+      ...conditionProps(node),
       fields: cleanNodes(node.fields)
     };
   }
@@ -198,6 +234,17 @@ var JSDynamicFormBuilder = (() => {
     return {
       type: "block",
       ...presentation(node),
+      ...conditionProps(node),
+      fields: cleanNodes(node.fields)
+    };
+  }
+  function cleanFieldset(node) {
+    return {
+      type: "fieldset",
+      ...node.legend ? { legend: node.legend } : {},
+      ...tooltipProps(node),
+      ...presentation(node),
+      ...conditionProps(node),
       fields: cleanNodes(node.fields)
     };
   }
@@ -207,7 +254,8 @@ var JSDynamicFormBuilder = (() => {
       ...node.label ? { label: node.label } : {},
       ...node.align === "left" || node.align === "right" ? { align: node.align } : {},
       ...tooltipProps(node),
-      ...presentation(node)
+      ...presentation(node),
+      ...conditionProps(node)
     };
   }
   var COMMON_FIELD_KEYS = /* @__PURE__ */ new Set([
@@ -221,6 +269,7 @@ var JSDynamicFormBuilder = (() => {
     "required",
     "disabled",
     "readonly",
+    "clearable",
     "hideLabel",
     "hideHelp",
     "hideTooltip",
@@ -228,6 +277,7 @@ var JSDynamicFormBuilder = (() => {
     "repeatable",
     "valueKey",
     "services",
+    "period",
     "minItems",
     "maxItems",
     "addLabel",
@@ -246,7 +296,7 @@ var JSDynamicFormBuilder = (() => {
     tel: ["pattern", "minLength", "maxLength", "format", "currency", "country"],
     url: ["pattern", "minLength", "maxLength"],
     password: ["pattern", "minLength", "maxLength", "revealable"],
-    number: ["min", "max", "step"],
+    number: ["min", "max", "step", "format", "currency"],
     range: ["min", "max", "step"],
     date: ["min", "max", "step"],
     "date-range": ["min", "max"],
@@ -281,6 +331,9 @@ var JSDynamicFormBuilder = (() => {
       if (!KNOWN_FIELD_KEYS.has(key) || allowed.has(key)) continue;
       Reflect.deleteProperty(field, key);
     }
+    if (node.inputType === "date-range" || node.inputType === "time-range" || node.inputType === "datetime-range") {
+      Reflect.deleteProperty(field, "period");
+    }
     return field;
   }
   function cleanNode(node) {
@@ -288,13 +341,14 @@ var JSDynamicFormBuilder = (() => {
     if (typeof clean === "function") return clean(node);
     return cleanField(node);
   }
-  function cleanNodes(fields) {
-    return (fields ?? []).map((node) => cleanNode(node));
+  function cleanNodes(fields2) {
+    return (fields2 ?? []).map((node) => cleanNode(node));
   }
   var nodeCleaners = {
     repeater: cleanRepeater,
     row: cleanRow,
     block: cleanBlock,
+    fieldset: cleanFieldset,
     separator: cleanSeparator
   };
   function assignOptional(node, data, properties) {
@@ -369,9 +423,11 @@ var JSDynamicFormBuilder = (() => {
   var TEXT_FORMATS = /* @__PURE__ */ new Set(["phone", "currency", "percent", "iban"]);
   function saveAdvancedText(node, data) {
     const textual = node.inputType === "text" || node.inputType === "search" || node.inputType === "tel";
-    const formatted = (node.inputType === "text" || node.inputType === "tel") && node.appearance !== "autocomplete" && node.appearance !== "otp";
+    const unitField = node.inputType === "number";
+    const formatted = (node.inputType === "text" || node.inputType === "tel") && node.appearance !== "autocomplete" && node.appearance !== "otp" || unitField;
     const format = data.get("format");
-    if (formatted && typeof format === "string" && TEXT_FORMATS.has(format)) node.format = format;
+    const unitFormat = format === "currency" || format === "percent";
+    if (formatted && typeof format === "string" && TEXT_FORMATS.has(format) && (!unitField || unitFormat)) node.format = format;
     else delete node.format;
     const currency = optionalValue(data, "currency");
     if (node.format === "currency" && currency) node.currency = currency;
@@ -392,6 +448,28 @@ var JSDynamicFormBuilder = (() => {
       delete node.length;
       delete node.mode;
     }
+  }
+  function savePeriod(node, data) {
+    if (node.inputType === "date-range" || node.inputType === "time-range" || node.inputType === "datetime-range" || !data.has("period")) {
+      delete node.period;
+      return;
+    }
+    const start = optionalValue(data, "periodStart");
+    const end = optionalValue(data, "periodEnd");
+    const min = optionalValue(data, "periodMin");
+    const max = optionalValue(data, "periodMax");
+    const required = data.has("periodRequired");
+    if (!start && !end && !min && !max && !required) {
+      node.period = true;
+      return;
+    }
+    const period = {};
+    if (start) period.start = start;
+    if (end) period.end = end;
+    if (min) period.min = min;
+    if (max) period.max = max;
+    if (required) period.required = true;
+    node.period = period;
   }
   function saveDateRange(node, data) {
     if (node.inputType !== "date-range" && node.inputType !== "time-range" && node.inputType !== "datetime-range") return;
@@ -535,6 +613,10 @@ var JSDynamicFormBuilder = (() => {
     assignTooltip(node, data);
     node.required = data.has("required");
     node.disabled = data.has("disabled");
+    if (data.has("clearableConfigured")) {
+      if (data.has("clearable")) node.clearable = true;
+      else delete node.clearable;
+    }
     node.repeatable = data.has("repeatable");
     node.placeholder = optionalValue(data, "placeholder") || "";
     assignPresentation(node, data);
@@ -557,6 +639,7 @@ var JSDynamicFormBuilder = (() => {
     else delete node.selectedDisplay;
     saveAdvancedText(node, data);
     saveDateRange(node, data);
+    savePeriod(node, data);
     saveRepeatable(node, data);
     saveActionLabels(node, data);
     parseOptions(node, data);
@@ -580,6 +663,11 @@ var JSDynamicFormBuilder = (() => {
   function saveBlock(node, data) {
     assignPresentation(node, data);
   }
+  function saveFieldset(node, data) {
+    node.legend = fieldText(data, "legend");
+    assignTooltip(node, data);
+    assignPresentation(node, data);
+  }
   function saveRepeater(node, data) {
     node.label = fieldText(data, "label");
     node.name = fieldText(data, "name");
@@ -600,24 +688,9 @@ var JSDynamicFormBuilder = (() => {
     row: saveRow,
     separator: saveSeparator,
     block: saveBlock,
+    fieldset: saveFieldset,
     repeater: saveRepeater
   };
-
-  // js-dynamic-form-global:@octolo/js-dynamic-form
-  var api = globalThis.JSDynamicForm;
-  var configureForm = api.configureForm;
-  var resetFormConfiguration = api.resetFormConfiguration;
-  var contrastColor = api.contrastColor;
-  var createSemanticPalette = api.createSemanticPalette;
-  var formHTML = api.formHTML;
-  var createField = api.createField;
-  var renderForm = api.renderForm;
-  var readForm = api.readForm;
-  var setFormErrors = api.setFormErrors;
-  var clearFormErrors = api.clearFormErrors;
-  var validateForm = api.validateForm;
-  var destroyForm = api.destroyForm;
-  var escapeHtml = api.escapeHtml;
 
   // src/builder-view.ts
   var FIELD_TYPES = {
@@ -706,7 +779,7 @@ var JSDynamicFormBuilder = (() => {
   }
   function nestedActions(id, removable = true) {
     const remove = removable ? actionIcon("delete", id, "Supprimer", "\xD7") : "";
-    return `<span class="jdfb-actions">${actionIcon("add-field", id, "Ajouter un input", "\u25A3")}${actionIcon("add-block", id, "Ajouter un bloc", "\u29C9")}${actionIcon("add-form", id, "Ajouter un formulaire", "\u2261")}${actionIcon("add-row", id, "Ajouter une ligne", "\u25AD")}${actionIcon("add-separator", id, "Ajouter un s\xE9parateur", "\u2014")}${actionIcon("edit", id, "Modifier", "\u2699")}${remove}</span>`;
+    return `<span class="jdfb-actions">${actionIcon("add-field", id, "Ajouter un input", "\u25A3")}${actionIcon("add-block", id, "Ajouter un bloc", "\u29C9")}${actionIcon("add-fieldset", id, "Ajouter un fieldset", "\u25A4")}${actionIcon("add-form", id, "Ajouter un formulaire", "\u2261")}${actionIcon("add-row", id, "Ajouter une ligne", "\u25AD")}${actionIcon("add-separator", id, "Ajouter un s\xE9parateur", "\u2014")}${actionIcon("edit", id, "Modifier", "\u2699")}${remove}</span>`;
   }
   function fieldTypeLabel(type) {
     return String(readOwn(FIELD_TYPES, type ?? "") || type || "");
@@ -733,6 +806,10 @@ var JSDynamicFormBuilder = (() => {
     const list = renderList(node.fields, node._id, "block");
     return `<div class="jdfb-block" data-node-id="${node._id}"><div class="jdfb-nested-header"><b class="jdfb-handle" draggable="true">\u2630</b>${componentHeading("", "bloc")}${nestedActions(node._id)}</div>${list}</div>`;
   }
+  function renderFieldsetNode(node) {
+    const list = renderList(node.fields, node._id);
+    return `<div class="jdfb-nested" data-node-id="${node._id}"><div class="jdfb-nested-header"><b class="jdfb-handle" draggable="true">\u2630</b>${componentHeading(node.legend, "fieldset")}${nestedActions(node._id)}</div>${list}</div>`;
+  }
   function renderRepeaterNode(node) {
     const list = renderList(node.form?.fields, node._id, "form");
     return `<div class="jdfb-nested" data-node-id="${node._id}"><div class="jdfb-nested-header"><b class="jdfb-handle" draggable="true">\u2630</b>${componentHeading(node.label, "form")}${nestedActions(node._id)}</div>${list}</div>`;
@@ -746,15 +823,16 @@ var JSDynamicFormBuilder = (() => {
     field: renderFieldNode,
     separator: renderSeparatorNode,
     row: renderRowNode,
-    block: renderBlockNode
+    block: renderBlockNode,
+    fieldset: renderFieldsetNode
   };
   function listClass(mode) {
     if (mode === "row") return " jdfb-row-list";
     if (mode === "block") return " jdfb-block-list";
     return "";
   }
-  function renderList(fields, owner, mode = "form") {
-    const items = (fields ?? []).length ? (fields ?? []).map(renderStructureNode).join("") : "<em>Ajoute un \xE9l\xE9ment\u2026</em>";
+  function renderList(fields2, owner, mode = "form") {
+    const items = (fields2 ?? []).length ? (fields2 ?? []).map(renderStructureNode).join("") : "<em>Ajoute un \xE9l\xE9ment\u2026</em>";
     return `<div class="jdfb-list${listClass(mode)}" data-list="${owner}">${items}</div>`;
   }
   function renderRoot(config) {
@@ -802,6 +880,10 @@ var JSDynamicFormBuilder = (() => {
         <summary>Configuration JSON</summary>
         <pre class="jdfb-json" data-json></pre>
       </details>
+      <details>
+        <summary>Palette CSS JSON</summary>
+        <pre class="jdfb-json" data-palette-json>{}</pre>
+      </details>
       <dialog class="jdfb-dialog" data-dialog>
         <form method="dialog" data-editor-form>
           <h2 data-editor-title></h2>
@@ -817,14 +899,14 @@ var JSDynamicFormBuilder = (() => {
 
   // src/builder-controls.ts
   function updateClasses(config, render, change) {
-    const visit = (fields) => {
-      for (const node of fields ?? []) {
+    const visit = (fields2) => {
+      for (const node of fields2 ?? []) {
         if (node.type === "field" || node.type === "row" || node.type === "block") {
           const names = change(String(node.class || "").split(/\s+/).filter(Boolean));
           if (names.length) node.class = names.join(" ");
           else delete node.class;
         }
-        if (node.type === "row" || node.type === "block") visit(node.fields);
+        if (node.type === "row" || node.type === "block" || node.type === "fieldset") visit(node.fields);
         if (node.type === "repeater") visit(node.form?.fields);
       }
     };
@@ -846,8 +928,8 @@ var JSDynamicFormBuilder = (() => {
     });
   }
   var DISPLAY_SKIPPED_INPUTS = /* @__PURE__ */ new Set(["button", "submit", "reset", "image", "hidden"]);
-  function visitEditableNodes(fields, visit) {
-    for (const node of fields ?? []) {
+  function visitEditableNodes(fields2, visit) {
+    for (const node of fields2 ?? []) {
       visit(node);
       visitEditableNodes(node.fields, visit);
       visitEditableNodes(node.form?.fields, visit);
@@ -856,6 +938,7 @@ var JSDynamicFormBuilder = (() => {
   function setInputFlag(config, render, property, enabled) {
     visitEditableNodes(config.fields, (node) => {
       if (node.type !== "field" || node.inputType && DISPLAY_SKIPPED_INPUTS.has(node.inputType)) return;
+      if (property === "clearable" && node.widget && node.widget !== "address") return;
       if (enabled) writeOwn(node, property, true);
       else Reflect.deleteProperty(node, property);
     });
@@ -883,6 +966,132 @@ var JSDynamicFormBuilder = (() => {
       if (node.inputType === "hidden") return;
       if (visible) Reflect.deleteProperty(node, "hideTooltip");
       else writeOwn(node, "hideTooltip", true);
+    });
+    render();
+  }
+  var PERIOD_SKIPPED_INPUTS = /* @__PURE__ */ new Set([
+    ...DISPLAY_SKIPPED_INPUTS,
+    "date-range",
+    "time-range",
+    "datetime-range"
+  ]);
+  var injectedRepeatable = /* @__PURE__ */ new WeakMap();
+  var releasedExclusive = /* @__PURE__ */ new WeakMap();
+  var releasedPeriods = /* @__PURE__ */ new WeakMap();
+  function releaseExclusiveServices(node) {
+    for (const service of node.services ?? []) {
+      if (!service.exclusive) continue;
+      releasedExclusive.set(service, { required: service.required === true });
+      Reflect.deleteProperty(service, "exclusive");
+      Reflect.deleteProperty(service, "required");
+    }
+  }
+  function restoreExclusiveServices(node) {
+    for (const service of node.services ?? []) {
+      const saved = releasedExclusive.get(service);
+      if (!saved) continue;
+      writeOwn(service, "exclusive", true);
+      if (saved.required) writeOwn(service, "required", true);
+    }
+  }
+  function setRepeatable(config, render, enabled) {
+    visitEditableNodes(config.fields, (node) => {
+      if (node.type !== "field" || node.inputType && DISPLAY_SKIPPED_INPUTS.has(node.inputType)) return;
+      if (enabled) {
+        if (node.repeatable !== true) {
+          const marks2 = {};
+          if (node.minItems == null) {
+            writeOwn(node, "minItems", 1);
+            marks2.minItems = true;
+          }
+          if (!node.addLabel) {
+            writeOwn(node, "addLabel", "Ajouter");
+            marks2.addLabel = true;
+          }
+          if (!node.removeLabel) {
+            writeOwn(node, "removeLabel", "Supprimer");
+            marks2.removeLabel = true;
+          }
+          injectedRepeatable.set(node, marks2);
+        }
+        writeOwn(node, "repeatable", true);
+        restoreExclusiveServices(node);
+        return;
+      }
+      Reflect.deleteProperty(node, "repeatable");
+      const marks = injectedRepeatable.get(node);
+      if (marks) {
+        if (marks.minItems) Reflect.deleteProperty(node, "minItems");
+        if (marks.addLabel) Reflect.deleteProperty(node, "addLabel");
+        if (marks.removeLabel) Reflect.deleteProperty(node, "removeLabel");
+        injectedRepeatable.delete(node);
+      }
+      releaseExclusiveServices(node);
+    });
+    render();
+  }
+  function unicodeServices() {
+    return [
+      {
+        type: "checkbox",
+        name: "preferred",
+        title: "Pr\xE9f\xE9r\xE9",
+        help: "Marque cette valeur comme pr\xE9f\xE9r\xE9e.",
+        position: "left",
+        stateIcons: { true: { text: "\u2605" }, false: { text: "\u2606" } }
+      },
+      {
+        type: "checkbox",
+        name: "marketing",
+        title: "D\xE9marchage marketing autoris\xE9",
+        help: "Autorise l\u2019envoi de messages commerciaux.",
+        stateIcons: { true: { text: "\u{1F4E3}" }, false: { text: "\u{1F6AB}" } }
+      },
+      {
+        type: "checkbox",
+        name: "verified",
+        title: "V\xE9rifi\xE9",
+        help: "Indique que cette valeur a \xE9t\xE9 confirm\xE9e.",
+        stateIcons: { true: { text: "\u2713" }, false: { text: "\u25CB" } }
+      }
+    ];
+  }
+  var unicodeSnapshots = /* @__PURE__ */ new WeakMap();
+  function setUnicodeServices(config, render, enabled) {
+    visitEditableNodes(config.fields, (node) => {
+      if (node.type !== "field" || node.inputType && DISPLAY_SKIPPED_INPUTS.has(node.inputType)) return;
+      if (enabled) {
+        if (unicodeSnapshots.has(node)) return;
+        const snapshot = { hadValueKey: node.valueKey != null };
+        if (node.services) snapshot.services = node.services;
+        if (node.valueKey != null) snapshot.valueKey = node.valueKey;
+        unicodeSnapshots.set(node, snapshot);
+        writeOwn(node, "services", unicodeServices());
+        if (!node.valueKey) writeOwn(node, "valueKey", "value");
+        return;
+      }
+      const saved = unicodeSnapshots.get(node);
+      if (!saved) return;
+      unicodeSnapshots.delete(node);
+      if (saved.services) writeOwn(node, "services", saved.services);
+      else Reflect.deleteProperty(node, "services");
+      if (!saved.hadValueKey) Reflect.deleteProperty(node, "valueKey");
+      else if (saved.valueKey != null) writeOwn(node, "valueKey", saved.valueKey);
+    });
+    render();
+  }
+  function setFieldPeriod(config, render, enabled) {
+    visitEditableNodes(config.fields, (node) => {
+      if (node.type !== "field" || node.inputType && PERIOD_SKIPPED_INPUTS.has(node.inputType)) return;
+      if (enabled) {
+        if (node.period != null && node.period !== false) return;
+        const saved = releasedPeriods.get(node);
+        writeOwn(node, "period", saved ?? true);
+        return;
+      }
+      if (node.period == null || node.period === false) return;
+      releasedPeriods.set(node, node.period);
+      Reflect.deleteProperty(node, "period");
     });
     render();
   }
@@ -1010,6 +1219,9 @@ var JSDynamicFormBuilder = (() => {
       tooltipInputs(node),
       checkboxInput("required", "Obligatoire", node.required),
       checkboxInput("disabled", "D\xE9sactiv\xE9", node.disabled),
+      `<input type="hidden" name="clearableConfigured" value="1">`,
+      checkboxInput("clearable", "Effa\xE7able", node.clearable === true),
+      periodInputs(node),
       checkboxInput("repeatable", "Plusieurs valeurs", node.repeatable, "data-repeatable-toggle"),
       `<div data-repeatable-options>`,
       textInput("minItems", "Nombre minimum", node.minItems ?? 1, 'type="number" min="0"'),
@@ -1029,6 +1241,31 @@ var JSDynamicFormBuilder = (() => {
       `</div>`,
       presentationInputs(node),
       `<div data-type-options></div>`
+    ].join("");
+  }
+  function periodValue(node) {
+    const period = node.period;
+    if (!period || typeof period !== "object") return { start: "", end: "", min: "", max: "", required: false };
+    return {
+      start: period.start || "",
+      end: period.end || "",
+      min: period.min || "",
+      max: period.max || "",
+      required: period.required === true
+    };
+  }
+  function periodInputs(node) {
+    const period = periodValue(node);
+    const enabled = node.period === true || typeof node.period === "object";
+    return [
+      checkboxInput("period", "P\xE9riode", enabled, "data-period-toggle"),
+      `<div data-period-options>`,
+      textInput("periodStart", "D\xE9but de p\xE9riode", period.start, 'type="date"'),
+      textInput("periodEnd", "Fin de p\xE9riode", period.end, 'type="date"'),
+      textInput("periodMin", "Minimum de la p\xE9riode", period.min, 'type="date"'),
+      textInput("periodMax", "Maximum de la p\xE9riode", period.max, 'type="date"'),
+      checkboxInput("periodRequired", "D\xE9but obligatoire", period.required),
+      `</div>`
     ].join("");
   }
   function readonlyBox(node) {
@@ -1083,11 +1320,18 @@ var JSDynamicFormBuilder = (() => {
       end: value.end ? String(value.end) : ""
     };
   }
+  function unitFormatForm(node) {
+    return [
+      `<label>Format<select name="format" data-format><option value="">Aucun</option>${selectedOption("currency", node.format, "Montant")}${selectedOption("percent", node.format, "Pourcentage")}</select></label>`,
+      node.format === "currency" ? textInput("currency", "Devise", node.currency || "EUR", 'placeholder="EUR"') : ""
+    ].join("");
+  }
   function measuredFieldForm(node, type) {
     const limitAttributes = `type="${measuredLimitType(type)}" step="any"`;
     return [
       textInput("placeholder", "Placeholder", node.placeholder),
       textInput("value", "Valeur initiale", node.value),
+      type === "number" ? unitFormatForm(node) : "",
       textInput("min", "Minimum", node.min, limitAttributes),
       textInput("max", "Maximum", node.max, limitAttributes),
       textInput("step", "Pas", node.step, 'placeholder="1 ou any"')
@@ -1315,6 +1559,15 @@ var JSDynamicFormBuilder = (() => {
     const options = editorFields.querySelector("[data-repeatable-options]");
     if (toggle instanceof HTMLInputElement && options instanceof HTMLElement) options.hidden = !toggle.checked;
   }
+  function updatePeriodOptions(editorFields) {
+    const toggle = editorFields.querySelector("[data-period-toggle]");
+    const options = editorFields.querySelector("[data-period-options]");
+    const type = editorFields.querySelector("[data-input-type]");
+    const interval = type instanceof HTMLSelectElement && (type.value === "date-range" || type.value === "time-range" || type.value === "datetime-range");
+    const label = toggle?.closest("label");
+    if (label instanceof HTMLElement) label.hidden = interval;
+    if (options instanceof HTMLElement) options.hidden = interval || !(toggle instanceof HTMLInputElement && toggle.checked);
+  }
   function editorTitle(session, isNew, createLabel, editLabel) {
     const title = session.container.querySelector("[data-editor-title]");
     if (title) title.textContent = isNew ? createLabel : editLabel;
@@ -1341,14 +1594,25 @@ var JSDynamicFormBuilder = (() => {
     session.editorFields.innerHTML = presentationInputs(node);
     session.dialog.showModal();
   }
+  function openFieldsetEditor(session, node) {
+    session.editing = { node, isNew: false };
+    editorTitle(session, false, "", "Modifier le fieldset");
+    session.editorFields.innerHTML = textInput("legend", "L\xE9gende", node.legend) + tooltipInputs(node) + presentationInputs(node);
+    session.dialog.showModal();
+  }
   function openFieldEditor(session, node, owner, isNew) {
     session.editing = { node, owner, isNew };
     editorTitle(session, isNew, "Ajouter un input", "Modifier l\u2019input");
     session.editorFields.innerHTML = commonFieldInputs(node);
     updateRepeatableOptions(session.editorFields);
+    updatePeriodOptions(session.editorFields);
     renderTypeOptions(session.editorFields, node);
     session.editorFields.querySelector("[data-input-type]")?.addEventListener("change", () => {
       renderTypeOptions(session.editorFields, node);
+      updatePeriodOptions(session.editorFields);
+    });
+    session.editorFields.querySelector("[data-period-toggle]")?.addEventListener("change", () => {
+      updatePeriodOptions(session.editorFields);
     });
     session.editorFields.querySelector("[data-repeatable-toggle]")?.addEventListener("change", () => {
       updateRepeatableOptions(session.editorFields);
@@ -1403,6 +1667,7 @@ var JSDynamicFormBuilder = (() => {
     if (node.type === "field") return openFieldEditor(session, node, null, false);
     if (node.type === "row") return openRowEditor(session, node);
     if (node.type === "block") return openBlockEditor(session, node);
+    if (node.type === "fieldset") return openFieldsetEditor(session, node);
     if (node.type === "separator") return openSeparatorEditor(session, node, null, false);
     return openFormEditor(session, node, null, false);
   }
@@ -1457,6 +1722,9 @@ var JSDynamicFormBuilder = (() => {
   function createBlock(id) {
     return { _id: id, type: "block", fields: [] };
   }
+  function createFieldset(id) {
+    return { _id: id, type: "fieldset", legend: "", fields: [] };
+  }
   function addEmptyNode(api2, owner, create) {
     api2.getList(owner).push(create(api2.nextNodeId()));
     api2.render();
@@ -1476,6 +1744,8 @@ var JSDynamicFormBuilder = (() => {
     if (addRow) return addEmptyNode(api2, addRow.dataset.addRow, createRow);
     const addBlock = clicked(event, "[data-add-block]");
     if (addBlock) return addEmptyNode(api2, addBlock.dataset.addBlock, createBlock);
+    const addFieldset = clicked(event, "[data-add-fieldset]");
+    if (addFieldset) return addEmptyNode(api2, addFieldset.dataset.addFieldset, createFieldset);
     const addSeparator = clicked(event, "[data-add-separator]");
     if (addSeparator) return openSeparatorEditor(session, createSeparator(api2.nextNodeId()), addSeparator.dataset.addSeparator, true);
     const edit = clicked(event, "[data-edit]");
@@ -1491,6 +1761,204 @@ var JSDynamicFormBuilder = (() => {
     return () => {
       view.builder.removeEventListener("click", onClick);
       session.editorForm.removeEventListener("submit", onSubmit);
+    };
+  }
+
+  // src/palette.ts
+  function parseHexColor(value) {
+    if (!/^#([\da-f]{3}|[\da-f]{6})$/i.test(value)) return void 0;
+    const digits = value.slice(1);
+    const hex2 = digits.length === 3 ? [...digits].map((digit) => digit + digit).join("") : digits;
+    return [
+      Number.parseInt(hex2.slice(0, 2), 16),
+      Number.parseInt(hex2.slice(2, 4), 16),
+      Number.parseInt(hex2.slice(4, 6), 16)
+    ];
+  }
+  function luminance(color) {
+    const linear = (component) => {
+      const value = component / 255;
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * linear(color[0]) + 0.7152 * linear(color[1]) + 0.0722 * linear(color[2]);
+  }
+  function contrastRatio(first, second) {
+    const a = luminance(first);
+    const b = luminance(second);
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  }
+  function mixColor(color, target, weight) {
+    return [
+      Math.round(color[0] * weight + target[0] * (1 - weight)),
+      Math.round(color[1] * weight + target[1] * (1 - weight)),
+      Math.round(color[2] * weight + target[2] * (1 - weight))
+    ];
+  }
+  function contrastingColor(color, background, minimum = 4.5) {
+    const black = [0, 0, 0];
+    const white = [255, 255, 255];
+    const target = contrastRatio(black, background) >= contrastRatio(white, background) ? black : white;
+    for (let step = 0; step <= 255; step++) {
+      const adjusted = mixColor(color, target, 1 - step / 255);
+      if (contrastRatio(adjusted, background) >= minimum) {
+        return `#${adjusted.map((component) => component.toString(16).padStart(2, "0")).join("")}`;
+      }
+    }
+    throw new Error("Unable to generate a contrasting color");
+  }
+
+  // src/palette-controls.ts
+  var fields = [
+    ["palettePrimary", "Couleur principale", "--jdf-theme-color"],
+    ["paletteSecondary", "Couleur secondaire", "--jdf-theme-text"],
+    ["paletteBackground", "Fond des champs", "--jdf-theme-color"],
+    ["paletteBorder", "Bordure", "--jdf-theme-border"],
+    ["paletteText", "Texte des champs", "--jdf-theme-text"],
+    ["paletteHover", "Fond au survol", "--jdf-theme-hover"],
+    ["paletteHoverText", "Texte au survol", "--jdf-hover-text"]
+  ];
+  function paletteFields() {
+    return fields.map(([name, label]) => ({
+      type: "field",
+      inputType: "color",
+      name,
+      label
+    }));
+  }
+  function hex(color) {
+    return `#${color.map((value) => value.toString(16).padStart(2, "0")).join("")}`;
+  }
+  function bindPalette(view, form) {
+    const inputs = /* @__PURE__ */ new Map();
+    const selected = /* @__PURE__ */ new Map();
+    const outputElement = view.container.querySelector("[data-palette-json]");
+    if (!(outputElement instanceof HTMLElement)) throw new TypeError("Missing palette output");
+    const output = outputElement;
+    for (const [name] of fields) {
+      const input = form.querySelector(`input[name="${name}"]`);
+      if (input?.type !== "color") throw new TypeError(`Missing ${name} color field`);
+      inputs.set(name, input);
+    }
+    const note = document.createElement("small");
+    note.textContent = "La couleur principale d\xE9finit le fond des champs ; la secondaire influence le texte et les accents. Les deux peuvent \xEAtre utilis\xE9es s\xE9par\xE9ment. Les couleurs choisies ci-dessous remplacent les couleurs g\xE9n\xE9r\xE9es.";
+    const firstRow = get("paletteSecondary").closest("[data-row]");
+    if (!firstRow) throw new TypeError("Missing palette row");
+    firstRow.after(note);
+    function get(name) {
+      const input = inputs.get(name);
+      if (!input) throw new TypeError(`Missing ${name}`);
+      return input;
+    }
+    function resolvedColor(value, preview) {
+      const sample = document.createElement("span");
+      sample.style.color = value;
+      preview.append(sample);
+      const color = getComputedStyle(sample).color;
+      sample.remove();
+      return color;
+    }
+    function renderedBackground(background, preview) {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 1;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Impossible de calculer les couleurs de la palette");
+      context.fillStyle = "#ffffff";
+      context.fillRect(0, 0, 1, 1);
+      const ancestors = [];
+      for (let element = preview; element; element = element.parentElement) ancestors.push(element);
+      for (const element of ancestors.reverse()) {
+        context.fillStyle = getComputedStyle(element).backgroundColor;
+        context.fillRect(0, 0, 1, 1);
+      }
+      context.fillStyle = resolvedColor(background, preview);
+      context.fillRect(0, 0, 1, 1);
+      const [red, green, blue] = context.getImageData(0, 0, 1, 1).data;
+      if (red === void 0 || green === void 0 || blue === void 0) throw new Error("Impossible de lire la couleur");
+      return [red, green, blue];
+    }
+    function refresh() {
+      const preview = view.preview.querySelector(".jdf-form");
+      if (!(preview instanceof HTMLElement)) return;
+      const style = getComputedStyle(preview);
+      for (const [name, , property] of fields) {
+        const value = selected.get(name) || style.getPropertyValue(property).trim() || style.getPropertyValue("--jdf-theme-text").trim();
+        if (value) get(name).value = hex(renderedBackground(value, preview));
+      }
+    }
+    function update() {
+      const preview = view.preview.querySelector(".jdf-form");
+      if (!(preview instanceof HTMLElement)) return;
+      const primaryValue = selected.get("palettePrimary") || "";
+      const secondaryValue = selected.get("paletteSecondary") || "";
+      const primary = parseHexColor(primaryValue);
+      const secondary = parseHexColor(secondaryValue);
+      const base = primary ?? secondary;
+      const backgroundValue = selected.get("paletteBackground") || primaryValue || secondaryValue;
+      const palette = {};
+      for (const property of Object.keys(view.palette)) preview.style.removeProperty(property);
+      if (view.colors.themeColorCustom) {
+        preview.style.setProperty("--jdf-theme-color", view.colors.themeColor);
+        preview.style.setProperty("--jdf-theme-contrast", view.colors.themeContrast ?? "#000000");
+        for (const [property, value] of Object.entries(createSemanticPalette(view.colors.themeColor))) {
+          preview.style.setProperty(property, value);
+        }
+      }
+      if (backgroundValue) {
+        const background = parseHexColor(backgroundValue);
+        if (!background) throw new TypeError(`Invalid palette color: ${backgroundValue}`);
+        palette["--jdf-theme-color"] = backgroundValue;
+        palette["--jdf-theme-contrast"] = contrastColor(hex(background));
+        Object.assign(palette, createSemanticPalette(hex(background)));
+        if (base) {
+          const text = secondary ?? base;
+          const surface = secondary ? mixColor(base, secondary, 0.7) : base;
+          palette["--jdf-theme-border"] = selected.get("paletteBorder") || contrastingColor(surface, background, 3);
+          palette["--jdf-theme-text"] = selected.get("paletteText") || contrastingColor(text, background);
+          palette["--jdf-theme-hover"] = selected.get("paletteHover") || contrastingColor(surface, background, 1.5);
+          const hover = parseHexColor(palette["--jdf-theme-hover"]);
+          if (!hover) throw new TypeError("Invalid palette hover color");
+          palette["--jdf-hover-text"] = selected.get("paletteHoverText") || contrastingColor(text, hover);
+        }
+      }
+      const overrides = [
+        ["paletteBorder", "--jdf-theme-border"],
+        ["paletteText", "--jdf-theme-text"],
+        ["paletteHover", "--jdf-theme-hover"],
+        ["paletteHoverText", "--jdf-hover-text"]
+      ];
+      for (const [name, property] of overrides) {
+        const value = selected.get(name);
+        if (value) palette[property] = value;
+      }
+      for (const [property, value] of Object.entries(palette)) preview.style.setProperty(property, value);
+      view.palette = palette;
+      refresh();
+      output.textContent = JSON.stringify(palette, null, 2);
+      view.options.onPaletteChange?.({ ...palette });
+      view.container.dispatchEvent(new CustomEvent("formbuilder:palettechange", { detail: { ...palette } }));
+    }
+    function onColor(event) {
+      const target = event.target;
+      if (!(target instanceof HTMLInputElement) || inputs.get(target.name) !== target) return;
+      if (selected.get(target.name) === target.value) return;
+      selected.set(target.name, target.value);
+      update();
+    }
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const onSystemChange = () => {
+      if (view.colors.colorScheme === "auto") refresh();
+    };
+    form.addEventListener("input", onColor);
+    form.addEventListener("change", onColor);
+    media.addEventListener("change", onSystemChange);
+    return {
+      update,
+      refresh,
+      destroy() {
+        form.removeEventListener("input", onColor);
+        form.removeEventListener("change", onColor);
+        media.removeEventListener("change", onSystemChange);
+      }
     };
   }
 
@@ -1545,17 +2013,47 @@ var JSDynamicFormBuilder = (() => {
       detail: colorScheme
     }));
   }
+  var DEFAULT_THEMES = [
+    { value: "default", label: "D\xE9faut" },
+    { value: "glass", label: "Glass" }
+  ];
+  var THEME_STYLESHEET = /\/themes\/[^/]+\.css(?=$|[?#])/;
+  function themeList(options) {
+    return options.themes?.length ? options.themes : DEFAULT_THEMES;
+  }
+  function linkedTheme(root = document) {
+    for (const link of root.querySelectorAll("link[rel='stylesheet']")) {
+      if (!(link instanceof HTMLLinkElement)) continue;
+      const match = link.href.match(/\/themes\/([^/]+)\.css(?:$|[?#])/);
+      if (match?.[1]) return match[1];
+    }
+    return void 0;
+  }
+  function selectedTheme(options) {
+    const themes = themeList(options);
+    const preferred = options.theme ?? linkedTheme();
+    if (preferred && themes.some((theme) => theme.value === preferred)) return preferred;
+    return themes[0]?.value ?? "default";
+  }
+  function applyThemeStylesheet(theme, root = document) {
+    if (!/^[a-z0-9-]+$/i.test(theme)) return;
+    for (const link of root.querySelectorAll("link[rel='stylesheet']")) {
+      if (!(link instanceof HTMLLinkElement) || !THEME_STYLESHEET.test(link.href)) continue;
+      link.href = link.href.replace(THEME_STYLESHEET, `/themes/${theme}.css`);
+    }
+  }
   function themeChoice(options) {
-    if (!options.themes?.length) return [];
+    const selected = selectedTheme(options);
     return [{
       type: "field",
       inputType: "select",
       name: "theme",
       label: "Th\xE8me",
-      options: options.themes.map((theme) => ({
+      clearable: false,
+      options: themeList(options).map((theme) => ({
         value: theme.value,
         label: theme.label,
-        selected: theme.value === options.theme
+        selected: theme.value === selected
       }))
     }];
   }
@@ -1567,16 +2065,19 @@ var JSDynamicFormBuilder = (() => {
     ];
   }
   function themeFormConfig(options, colors) {
+    const palette = paletteFields();
     const themeFields = [
       ...themeChoice(options),
       { type: "field", inputType: "color", name: "themeColor", label: "Inputs", value: colors.themeColor },
       { type: "field", inputType: "color", name: "themeTextColor", label: "Texte", value: colors.themeTextColor },
       { type: "field", inputType: "color", name: "tooltipColor", label: "Ic\xF4ne", value: colors.tooltipColor },
+      { type: "field", inputType: "text", name: "radius", label: "Arrondi", value: options.formOptions?.radius ?? "", placeholder: "D\xE9faut", clearable: false },
       {
         type: "field",
         inputType: "select",
         name: "size",
         label: "Taille",
+        clearable: false,
         options: [
           { value: "large", label: "Grand" },
           { value: "normal", label: "Normal", selected: true },
@@ -1599,9 +2100,12 @@ var JSDynamicFormBuilder = (() => {
           }]
         },
         { type: "row", class: "jdf-nowrap small", fields: themeFields },
+        { type: "row", class: "jdf-nowrap small", fields: palette.slice(0, 2) },
+        { type: "row", class: "jdf-nowrap small", fields: palette.slice(2, 5) },
+        { type: "row", class: "jdf-nowrap small", fields: palette.slice(5) },
         {
           type: "row",
-          class: "jdf-nowrap small",
+          class: "small jdf-fit",
           fields: [
             {
               type: "field",
@@ -1645,6 +2149,42 @@ var JSDynamicFormBuilder = (() => {
             {
               type: "field",
               inputType: "checkbox",
+              name: "clearable",
+              label: "Effa\xE7able",
+              hideLabel: true,
+              appearance: "button",
+              checkboxLabel: "effa\xE7able"
+            },
+            {
+              type: "field",
+              inputType: "checkbox",
+              name: "repeatable",
+              label: "R\xE9p\xE9table",
+              hideLabel: true,
+              appearance: "button",
+              checkboxLabel: "r\xE9p\xE9table"
+            },
+            {
+              type: "field",
+              inputType: "checkbox",
+              name: "period",
+              label: "P\xE9riode",
+              hideLabel: true,
+              appearance: "button",
+              checkboxLabel: "p\xE9riode"
+            },
+            {
+              type: "field",
+              inputType: "checkbox",
+              name: "unicode",
+              label: "Services Unicode",
+              hideLabel: true,
+              appearance: "button",
+              checkboxLabel: "unicode"
+            },
+            {
+              type: "field",
+              inputType: "checkbox",
               name: "inputsDisabled",
               label: "D\xE9sactiv\xE9",
               hideLabel: true,
@@ -1676,6 +2216,16 @@ var JSDynamicFormBuilder = (() => {
       api2.setSizeClass(control.value === "normal" ? "" : control.value);
       return;
     }
+    if (control.name === "radius" && control instanceof HTMLInputElement) {
+      const value = control.value.trim();
+      if (value && !isValidRadius(value)) {
+        control.setCustomValidity("Saisissez une longueur CSS positive, par exemple 4px.");
+        control.reportValidity();
+      } else {
+        api2.setRadius(value || void 0);
+      }
+      return;
+    }
     if (control.name === "labels" && control instanceof HTMLInputElement) {
       api2.setLabelsVisible(control.checked);
       return;
@@ -1686,6 +2236,22 @@ var JSDynamicFormBuilder = (() => {
     }
     if (control.name === "tooltips" && control instanceof HTMLInputElement) {
       api2.setTooltipsVisible(control.checked);
+      return;
+    }
+    if (control.name === "clearable" && control instanceof HTMLInputElement) {
+      api2.setClearable(control.checked);
+      return;
+    }
+    if (control.name === "repeatable" && control instanceof HTMLInputElement) {
+      api2.setRepeatable(control.checked);
+      return;
+    }
+    if (control.name === "period" && control instanceof HTMLInputElement) {
+      api2.setFieldPeriod(control.checked);
+      return;
+    }
+    if (control.name === "unicode" && control instanceof HTMLInputElement) {
+      api2.setUnicodeServices(control.checked);
       return;
     }
     if (control.name === "inputsDisabled" && control instanceof HTMLInputElement) {
@@ -1701,6 +2267,7 @@ var JSDynamicFormBuilder = (() => {
       return;
     }
     if (control.name !== "theme") return;
+    applyThemeStylesheet(control.value);
     view.options.onThemeChange?.(control.value);
     view.container.dispatchEvent(new CustomEvent("formbuilder:themechange", {
       detail: control.value
@@ -1753,6 +2320,10 @@ var JSDynamicFormBuilder = (() => {
   function onThemeInput(event, view) {
     const control = formControl(event);
     if (!control) return;
+    if (control.name === "radius" && control instanceof HTMLInputElement) {
+      control.setCustomValidity("");
+      return;
+    }
     if (control.name === "themeColor") return paintThemeColor(event, view);
     if (control.name === "themeTextColor") return paintTextColor(event, view);
     if (control.name === "tooltipColor") paintTooltipColor(event, view);
@@ -1761,12 +2332,24 @@ var JSDynamicFormBuilder = (() => {
     const themeSelect = view.container.querySelector("[data-theme-select]");
     if (!(themeSelect instanceof HTMLElement)) return () => void 0;
     applyColorScheme(view, view.colors.colorScheme);
+    applyThemeStylesheet(selectedTheme(view.options));
     const themeForm = renderForm(defaultThemeRoot(themeSelect), themeFormConfig(view.options, view.colors), {
       colorScheme: view.colors.colorScheme
     });
+    const palette = bindPalette(view, themeForm);
+    view.refreshPalette = palette.refresh;
     const onSubmit = (event) => event.preventDefault();
-    const onChange = (event) => onThemeChoice(event, view, api2);
-    const onInput = (event) => onThemeInput(event, view);
+    const onChange = (event) => {
+      onThemeChoice(event, view, api2);
+      if (formControl(event)?.name === "colorScheme") palette.refresh();
+    };
+    const onInput = (event) => {
+      onThemeInput(event, view);
+      if (formControl(event)?.name === "themeColor") {
+        if (Object.keys(view.palette).length) palette.update();
+        else palette.refresh();
+      }
+    };
     themeForm.addEventListener("submit", onSubmit);
     themeForm.addEventListener("change", onChange);
     themeForm.addEventListener("input", onInput);
@@ -1774,6 +2357,8 @@ var JSDynamicFormBuilder = (() => {
       themeForm.removeEventListener("submit", onSubmit);
       themeForm.removeEventListener("change", onChange);
       themeForm.removeEventListener("input", onInput);
+      delete view.refreshPalette;
+      palette.destroy();
       destroyForm(themeForm);
     };
   }
@@ -1832,7 +2417,7 @@ var JSDynamicFormBuilder = (() => {
     });
   }
   function errorsFromPresets(form, presets) {
-    const fields = {};
+    const fields2 = {};
     const formMessages = [];
     for (const preset of presets) {
       if (preset.global) {
@@ -1840,10 +2425,10 @@ var JSDynamicFormBuilder = (() => {
         continue;
       }
       const control = firstMatchingControl(form, preset);
-      if (control) writeOwn(fields, control.name, preset.message);
+      if (control) writeOwn(fields2, control.name, preset.message);
       else formMessages.push(preset.message);
     }
-    return { form: formMessages, fields };
+    return { form: formMessages, fields: fields2 };
   }
   function syncPreviewErrors(view, { focus = false } = {}) {
     const form = view.preview.querySelector(".jdf-form");
@@ -1860,15 +2445,15 @@ var JSDynamicFormBuilder = (() => {
   var VALUE_BUTTONS = /* @__PURE__ */ new Set(["button", "submit", "reset", "image"]);
   function nodeHasValue(node) {
     if (node.type === "repeater") return nodesHaveValue(node.form?.fields);
-    if (node.type === "row" || node.type === "block") return nodesHaveValue(node.fields);
+    if (node.type === "row" || node.type === "block" || node.type === "fieldset") return nodesHaveValue(node.fields);
     if (node.type && node.type !== "field") return false;
     if (node.inputType != null && VALUE_BUTTONS.has(node.inputType)) return false;
     if (node.value != null && String(node.value) !== "") return true;
     if (node.checked) return true;
     return (node.options || []).some((option) => option.selected || option.checked);
   }
-  function nodesHaveValue(fields) {
-    return (fields || []).some(nodeHasValue);
+  function nodesHaveValue(fields2) {
+    return (fields2 || []).some(nodeHasValue);
   }
   function previewHasValue(view) {
     const form = view.preview.querySelector(".jdf-form");
@@ -1906,7 +2491,7 @@ var JSDynamicFormBuilder = (() => {
       clearStoredValues(node.form?.fields);
       return;
     }
-    if (node.type === "row" || node.type === "block") {
+    if (node.type === "row" || node.type === "block" || node.type === "fieldset") {
       clearStoredValues(node.fields);
       return;
     }
@@ -1919,8 +2504,8 @@ var JSDynamicFormBuilder = (() => {
       delete option.checked;
     }
   }
-  function clearStoredValues(fields) {
-    for (const node of fields ?? []) clearStoredValue(node);
+  function clearStoredValues(fields2) {
+    for (const node of fields2 ?? []) clearStoredValue(node);
   }
   function resetPreview(view, clearValues) {
     view.checkBuiltIn = false;
@@ -1979,10 +2564,10 @@ var JSDynamicFormBuilder = (() => {
   function normalizePreview(config) {
     const issues = [];
     const copy = JSON.parse(JSON.stringify(config));
-    const visit = (fields) => {
-      if (!fields) return;
-      for (let index = fields.length - 1; index >= 0; index -= 1) {
-        const node = fields[index];
+    const visit = (fields2) => {
+      if (!fields2) return;
+      for (let index = fields2.length - 1; index >= 0; index -= 1) {
+        const node = fields2[index];
         if (!node) continue;
         revealTooltip(node);
         if (Array.isArray(node.fields)) visit(node.fields);
@@ -1998,11 +2583,14 @@ var JSDynamicFormBuilder = (() => {
     visit(copy.fields ?? []);
     return { config: copy, issues };
   }
-  function mountPreview(view, publicConfig = cloneConfig({ name: view.config.name, fields: cleanNodes(view.config.fields) })) {
+  function mountPreview(view, publicConfig = cloneConfig(publishedConfig(view.config))) {
     view.previewMount?.destroy();
     const normalized = normalizePreview(publicConfig);
+    const formOptions = { ...view.options.formOptions };
+    if (view.radius === void 0) delete formOptions.radius;
+    else formOptions.radius = view.radius;
     const previewForm = renderForm(view.preview, normalized.config, {
-      ...view.options.formOptions,
+      ...formOptions,
       colorScheme: view.colors.colorScheme
     });
     if (normalized.issues.length) {
@@ -2021,9 +2609,23 @@ var JSDynamicFormBuilder = (() => {
       previewForm.style.setProperty("--jdf-tooltip-color", view.colors.tooltipColor);
       previewForm.style.setProperty("--jdf-tooltip-text", contrastColor(view.colors.tooltipColor));
     }
+    for (const [property, value] of Object.entries(view.palette)) {
+      previewForm.style.setProperty(property, value);
+    }
     const refreshFormData = () => {
       view.formData.textContent = JSON.stringify(readForm(previewForm), fileName, 2);
       paintResetButtons(view);
+    };
+    const onEdit = (event) => {
+      const target = event.target;
+      if (!previewForm.hasAttribute("data-jdf-writing") && target instanceof Element && view.errorForm) {
+        for (const preset of selectedErrorPresets(view.errorForm)) {
+          if (preset.global || firstMatchingControl(previewForm, preset) !== target) continue;
+          const checkbox = [...view.errorForm.querySelectorAll('input[type="checkbox"]')].find((input) => input instanceof HTMLInputElement && input.name === preset.id);
+          if (checkbox instanceof HTMLInputElement) checkbox.checked = false;
+        }
+      }
+      refreshFormData();
     };
     const onSubmitCapture = () => {
       view.checkBuiltIn = true;
@@ -2038,8 +2640,8 @@ var JSDynamicFormBuilder = (() => {
     };
     previewForm.addEventListener("submit", onSubmitCapture, true);
     previewForm.addEventListener("submit", onSubmit);
-    previewForm.addEventListener("input", refreshFormData);
-    previewForm.addEventListener("change", refreshFormData);
+    previewForm.addEventListener("input", onEdit);
+    previewForm.addEventListener("change", onEdit);
     previewForm.addEventListener("click", onClick);
     let active = true;
     view.previewMount = {
@@ -2048,8 +2650,8 @@ var JSDynamicFormBuilder = (() => {
         active = false;
         previewForm.removeEventListener("submit", onSubmitCapture, true);
         previewForm.removeEventListener("submit", onSubmit);
-        previewForm.removeEventListener("input", refreshFormData);
-        previewForm.removeEventListener("change", refreshFormData);
+        previewForm.removeEventListener("input", onEdit);
+        previewForm.removeEventListener("change", onEdit);
         previewForm.removeEventListener("click", onClick);
         destroyForm(previewForm);
       }
@@ -2061,15 +2663,19 @@ var JSDynamicFormBuilder = (() => {
   // src/index.ts
   var instanceNumber = 0;
   function renderBuilder(view) {
-    const publicConfig = cloneConfig({ name: view.config.name, fields: cleanNodes(view.config.fields) });
+    const publicConfig = cloneConfig(publishedConfig(view.config));
     view.builder.innerHTML = renderRoot(view.config);
     const previewName = view.container.querySelector("[data-preview-name]");
     if (previewName) previewName.textContent = view.config.name;
     view.output.textContent = JSON.stringify(publicConfig, null, 2);
     mountPreview(view, publicConfig);
+    view.refreshPalette?.();
     view.container.dispatchEvent(new CustomEvent("formbuilder:change", { detail: publicConfig }));
   }
   function createFormBuilder(container, initialConfig = {}, options = {}) {
+    if (options.formOptions?.radius !== void 0 && !isValidRadius(options.formOptions.radius)) {
+      throw new TypeError(`Invalid CSS radius: ${options.formOptions.radius}`);
+    }
     const uid = `jdfb-${++instanceNumber}`;
     let idNumber = 1;
     const nextNodeId = () => `${uid}-n${idNumber++}`;
@@ -2095,6 +2701,8 @@ var JSDynamicFormBuilder = (() => {
       config,
       options,
       colors,
+      radius: options.formOptions?.radius,
+      palette: {},
       container,
       builder: queryElement(container, "[data-builder]"),
       preview: queryElement(container, "[data-preview]"),
@@ -2111,6 +2719,22 @@ var JSDynamicFormBuilder = (() => {
     };
     const render = () => renderBuilder(view);
     view.redraw = render;
+    const setRadius = (radius) => {
+      if (radius !== void 0 && !isValidRadius(radius)) throw new TypeError(`Invalid CSS radius: ${radius}`);
+      view.radius = radius;
+      const previewForm = view.preview.querySelector(".jdf-form");
+      if (previewForm instanceof HTMLElement) {
+        if (radius === void 0) previewForm.style.removeProperty("--jdf-custom-radius");
+        else previewForm.style.setProperty("--jdf-custom-radius", radius);
+      }
+      const input = view.container.querySelector("[data-theme-select]")?.shadowRoot?.querySelector('input[name="radius"]');
+      if (input instanceof HTMLInputElement) {
+        input.value = radius ?? "";
+        input.setCustomValidity("");
+      }
+      options.onRadiusChange?.(radius);
+      container.dispatchEvent(new CustomEvent("formbuilder:radiuschange", { detail: radius ?? null }));
+    };
     const api2 = {
       config,
       findNode: (id) => findNode(id, config.fields),
@@ -2120,11 +2744,16 @@ var JSDynamicFormBuilder = (() => {
       nextNodeId,
       setBorderClass: (enabled) => setBorderClass(config, render, enabled),
       setSizeClass: (size) => setSizeClass(config, render, size),
+      setRadius,
       setLabelsVisible: (visible) => setLabelsVisible(config, render, visible),
       setHelpVisible: (visible) => setHelpVisible(config, render, visible),
       setTooltipsVisible: (visible) => setTooltipsVisible(config, render, visible),
       setInputsDisabled: (enabled) => setInputFlag(config, render, "disabled", enabled),
-      setInputsRequired: (enabled) => setInputFlag(config, render, "required", enabled)
+      setInputsRequired: (enabled) => setInputFlag(config, render, "required", enabled),
+      setClearable: (enabled) => setInputFlag(config, render, "clearable", enabled),
+      setRepeatable: (enabled) => setRepeatable(config, render, enabled),
+      setFieldPeriod: (enabled) => setFieldPeriod(config, render, enabled),
+      setUnicodeServices: (enabled) => setUnicodeServices(config, render, enabled)
     };
     const cleanups = [
       bindEditor(view, session, api2),
@@ -2137,8 +2766,11 @@ var JSDynamicFormBuilder = (() => {
     let destroyed = false;
     return {
       getConfig() {
-        return cloneConfig({ name: config.name, fields: cleanNodes(config.fields) });
+        return cloneConfig(publishedConfig(config));
       },
+      getRadius: () => view.radius,
+      getPalette: () => ({ ...view.palette }),
+      setRadius,
       destroy() {
         if (destroyed) return;
         destroyed = true;

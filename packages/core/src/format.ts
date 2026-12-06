@@ -27,7 +27,28 @@ export function canonicalFormat(format: TextFormat, text: string): string {
   return text.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
 }
 
-export function displayFormat(format: TextFormat, canonical: string, currency = "EUR"): string {
+export function formatUnit(format: TextFormat, currency = "EUR"): { symbol: string; side: "start" | "end" } | undefined {
+  if (format !== "currency" && format !== "percent") return undefined;
+  const kind = format === "percent" ? "percentSign" : "currency";
+  const options: Intl.NumberFormatOptions = format === "percent"
+    ? { style: "percent", maximumFractionDigits: 0 }
+    : { style: "currency", currency };
+  let parts: Intl.NumberFormatPart[];
+  try {
+    parts = new Intl.NumberFormat("fr-FR", options).formatToParts(format === "percent" ? 0.12 : 1);
+  } catch {
+    parts = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).formatToParts(1);
+  }
+  const symbolIndex = parts.findIndex(part => part.type === kind);
+  const numberIndex = parts.findIndex(part => part.type === "integer");
+  const fallback = format === "percent" ? "%" : "€";
+  return {
+    symbol: parts[symbolIndex]?.value || fallback,
+    side: symbolIndex >= 0 && numberIndex >= 0 && symbolIndex < numberIndex ? "start" : "end"
+  };
+}
+
+export function displayFormat(format: TextFormat, canonical: string): string {
   if (!canonical) return "";
   if (format === "phone") {
     const prefix = canonical.startsWith("+") ? "+" : "";
@@ -37,12 +58,8 @@ export function displayFormat(format: TextFormat, canonical: string, currency = 
   if (format === "iban") return canonical.replace(/(.{4})(?=.)/g, "$1 ").trim();
   const amount = Number(canonical);
   if (!Number.isFinite(amount)) return canonical;
-  if (format === "percent") return `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(amount)} %`;
-  try {
-    return new Intl.NumberFormat("fr-FR", { style: "currency", currency, maximumFractionDigits: 2 }).format(amount);
-  } catch {
-    return new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 2 }).format(amount);
-  }
+  if (format === "percent") return new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(amount);
+  return new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount);
 }
 
 export function formatCaret(format: TextFormat, previous: string, next: string, caret: number): number {

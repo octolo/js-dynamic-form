@@ -34,6 +34,10 @@ document.querySelector("#builder").addEventListener("formbuilder:change", event 
 Le constructeur propose tous les types `input` HTML standards, ainsi que
 `textarea` et `select`. Les champs `radio` et `select` acceptent une liste
 d’options au format `valeur|label|selected`.
+L’option « Effaçable » active l’action d’effacement des champs compatibles,
+désactivée par défaut et visible uniquement lorsqu’une valeur existe.
+Le bouton « effaçable » de la barre de configuration active ou désactive cette
+option sur les champs du formulaire, y compris les champs imbriqués.
 
 Pour `selectapi`, l’éditeur permet de choisir indépendamment la présentation
 des résultats et de la sélection. Le préréglage `inputs/selectapi.html`
@@ -42,9 +46,12 @@ montre les sous-titres sur deux lignes et sous le champ, y compris en mode
 
 La structure commence par le formulaire de départ. Il ne peut pas être supprimé.
 Son en-tête, comme celui d’une ligne, d’un bloc ou d’un formulaire imbriqué,
-ajoute un input, un bloc, un formulaire, une ligne ou un séparateur.
+ajoute un input, un bloc, un fieldset, un formulaire, une ligne ou un séparateur.
 Ces zones s’imbriquent sans limite. Le texte d’un séparateur est facultatif
 et peut être à gauche, au milieu ou à droite.
+
+Le préréglage `form/fieldset.html` montre plusieurs groupes avec légende,
+dont un contenant une ligne. Un fieldset est éditable comme les autres zones.
 
 L’option « Plusieurs valeurs » rend un champ répétable. Elle permet de régler
 le nombre minimum et maximum ainsi que les textes des boutons d’ajout et de
@@ -59,10 +66,46 @@ efface toutes les valeurs, pas la structure, dès qu’il y a une donnée ou une
 `builder.destroy()` retire l’aperçu, puis le constructeur.
 
 `colorScheme` vaut `auto`, `light` ou `dark`. `auto` suit le système pour
-l’interface et l’aperçu. Les couleurs `themeColor`, `themeTextColor` et
+l’interface et l’aperçu. La liste Thème propose Défaut et Glass, et remplace
+la feuille `themes/*.css` déjà chargée par la page. Les couleurs `themeColor`, `themeTextColor` et
 `tooltipColor` ne sont écrites sur l’aperçu que lorsqu’elles sont fournies,
 ou modifiées dans la barre. Sans personnalisation, la palette CSS du thème
 reste active. Un changement émet `formbuilder:colorschemechange`.
+
+La palette permet de choisir une couleur principale et une couleur secondaire
+avec les champs couleur natifs. La principale définit le fond des champs ;
+la secondaire influence le texte et les accents. Chacune peut être utilisée
+seule : la secondaire sert alors aussi de fond. Les réglages facultatifs
+« Fond des champs », « Bordure », « Texte des champs », « Fond au survol » et
+« Texte au survol » prennent la priorité sur les couleurs générées. Ils
+utilisent eux aussi un champ couleur natif. Avant modification, les champs
+affichent les couleurs du thème ou les couleurs générées. Il n'y a pas de
+bouton de remise au défaut ; recréer le constructeur réinitialise la palette.
+
+Les couleurs générées visent un contraste de 4,5:1 pour les textes, 3:1 pour
+la bordure et 1,5:1 pour le fond au survol ; les couleurs choisies manuellement
+ne sont pas corrigées. Les couleurs non personnalisées suivent le mode clair
+ou sombre, y compris automatiquement avec le système. Les réglages
+`themeColor`, `themeTextColor` (texte des labels) et `tooltipColor` restent
+disponibles.
+
+La palette est affichée séparément du JSON du formulaire. `builder.getPalette()`
+renvoie les variables CSS à appliquer dans `style` ; elles ne sont pas incluses
+dans `getConfig()`. Chaque changement notifie `onPaletteChange` et émet
+`formbuilder:palettechange` avec ces variables :
+
+```js
+const config = builder.getConfig();
+config.style = builder.getPalette();
+```
+
+Le champ « Arrondi » règle le rayon de l'aperçu avec une longueur CSS unique
+(par exemple `0`, `4px` ou `0.25rem`). Laisser le champ vide rétablit les
+rayons par défaut. La valeur initiale se définit par `formOptions: { radius: "4px" }`.
+Utilisez `builder.getRadius()` et `builder.setRadius("4px")` pour la lire ou
+la modifier ; `builder.setRadius()` rétablit le défaut. L'événement
+`formbuilder:radiuschange` contient la valeur, ou `null` lors de la réinitialisation.
+Le rayon est une option de rendu, distincte du JSON retourné par `getConfig()`.
 
 Dans le dépôt, les pages de `presets/` peuvent être ouvertes directement sans
 serveur. `form/` contient les exemples, dont un formulaire avec tous les

@@ -1,9 +1,4 @@
-function preferenceEmail(name, label, services, repeatable) {
-  const configuredServices = services.map(service => {
-    if (repeatable || !service.exclusive) return service;
-    const { exclusive, required, ...configured } = service;
-    return configured;
-  });
+function preferenceEmail(name, label, services) {
   return {
     type: "field",
     inputType: "email",
@@ -12,17 +7,11 @@ function preferenceEmail(name, label, services, repeatable) {
     required: true,
     placeholder: "nom@exemple.fr",
     valueKey: "email",
-    help: repeatable
-      ? "Ajoutez d’autres adresses. La première reste alignée sur le champ simple."
-      : "Une seule adresse, avec les services à côté.",
-    ...(repeatable ? {
-      repeatable: true,
-      minItems: 1,
-      maxItems: 5,
-      addLabel: "Ajouter une adresse",
-      removeLabel: "Supprimer cette adresse"
-    } : {}),
-    services: configuredServices
+    help: "Les services s’affichent à côté de l’adresse.",
+    services: services.map(service => {
+      const { exclusive, required, ...configured } = service;
+      return configured;
+    })
   };
 }
 
@@ -31,13 +20,47 @@ function preferenceRow(name, label, services) {
     type: "row",
     label,
     fields: [
-      preferenceEmail(`${name}Single`, "Simple", services, false),
-      preferenceEmail(`${name}Repeatable`, "Répétable", services, true)
+      preferenceEmail(name, "Adresse", services)
     ]
   };
 }
 
 globalThis.JSDynamicFormPresets = {
+  fieldset: {
+    name: "Fieldsets",
+    fields: [
+      {
+        type: "fieldset",
+        legend: "Identité",
+        tooltip: "Informations personnelles",
+        fields: [
+          { type: "field", inputType: "text", name: "firstName", label: "Prénom", value: "Camille" },
+          { type: "field", inputType: "text", name: "lastName", label: "Nom" }
+        ]
+      },
+      {
+        type: "fieldset",
+        legend: "Adresse",
+        fields: [
+          { type: "field", inputType: "text", name: "street", label: "Rue" },
+          {
+            type: "row",
+            fields: [
+              { type: "field", inputType: "text", name: "postalCode", label: "Code postal" },
+              { type: "field", inputType: "text", name: "city", label: "Ville" }
+            ]
+          }
+        ]
+      },
+      {
+        type: "fieldset",
+        legend: "Préférences",
+        fields: [
+          { type: "field", inputType: "checkbox", name: "newsletter", label: "Newsletter", checkboxLabel: "Recevoir les actualités" }
+        ]
+      }
+    ]
+  },
   email: {
     name: "Envoyer un e-mail",
     fields: [
@@ -102,8 +125,8 @@ globalThis.JSDynamicFormPresets = {
         type: "row",
         label: "Coordonnées",
         fields: [
-          { type: "field", inputType: "email", name: "email", label: "E-mail", required: true },
-          { type: "field", inputType: "tel", name: "phone", label: "Téléphones", repeatable: true, minItems: 0, maxItems: 3, addLabel: "Ajouter un téléphone", removeLabel: "Supprimer" },
+          { type: "field", inputType: "email", name: "email", label: "E-mails", required: true, repeatable: true, minItems: 1, maxItems: 3, valueKey: "email", addLabel: "Ajouter un e-mail", removeLabel: "Supprimer", period: { start: "2024-01-01" } },
+          { type: "field", inputType: "tel", name: "phone", label: "Téléphones", repeatable: true, minItems: 0, maxItems: 3, addLabel: "Ajouter un téléphone", removeLabel: "Supprimer", period: true },
           { type: "field", inputType: "tel", name: "mobile", label: "Mobile", format: "phone", country: "FR", value: "+33612345678" }
         ]
       },
@@ -457,6 +480,7 @@ globalThis.JSDynamicFormPresets = {
         fields: [
           { type: "field", inputType: "tel", name: "phone", label: "Téléphone", format: "phone", country: "FR", value: "+33612345678" },
           { type: "field", inputType: "text", name: "amount", label: "Montant", format: "currency", currency: "EUR", value: "1234.5" },
+          { type: "field", inputType: "number", name: "price", label: "Prix", format: "currency", currency: "EUR", value: 42, min: 0, step: "0.01" },
           { type: "field", inputType: "text", name: "share", label: "Part", format: "percent", value: "12.5" },
           { type: "field", inputType: "text", name: "iban", label: "IBAN", format: "iban", value: "FR7630006000011234567890189" }
         ]
@@ -545,32 +569,6 @@ globalThis.JSDynamicFormPresets = {
   preferences: {
     name: "Services",
     fields: [
-      preferenceRow("native", "Unicode natif", [
-        {
-          type: "checkbox",
-          name: "preferred",
-          title: "Adresse préférée",
-          help: "Choisit cette adresse comme adresse principale. Une seule peut l’être.",
-          position: "left",
-          exclusive: true,
-          required: true,
-          stateIcons: { true: { text: "★" }, false: { text: "☆" } }
-        },
-        {
-          type: "checkbox",
-          name: "marketing",
-          title: "Démarchage marketing autorisé",
-          help: "Autorise l’envoi de messages commerciaux à cette adresse.",
-          stateIcons: { true: { text: "📣" }, false: { text: "🚫" } }
-        },
-        {
-          type: "checkbox",
-          name: "verified",
-          title: "Adresse vérifiée",
-          help: "Indique que cette adresse a été confirmée.",
-          stateIcons: { true: { text: "✓" }, false: { text: "○" } }
-        }
-      ]),
       preferenceRow("material", "Material Symbols", [
         {
           type: "checkbox",
@@ -764,6 +762,118 @@ globalThis.JSDynamicFormPresets = {
         }
       },
       { type: "field", inputType: "submit", name: "send", label: "Envoi", hideLabel: true, value: "Envoyer", help: "Envoie la structure saisie." }
+    ]
+  },
+  visibility: {
+    name: "Affichage conditionnel",
+    fields: [
+      { type: "field", inputType: "checkbox", name: "other", label: "Précision", checkboxLabel: "Je veux préciser", help: "La ligne suivante n’apparaît que si la case est cochée." },
+      { type: "field", inputType: "text", name: "detail", label: "Précisez", required: true, visibleWhen: { field: "other", equals: true }, help: "Obligatoire seulement lorsqu’il est affiché." },
+      { type: "field", inputType: "select", name: "delivery", label: "Livraison", options: [
+        { value: "same", label: "Identique à la facturation" },
+        { value: "other", label: "Une autre adresse" }
+      ], help: "Le bloc d’adresse dépend de ce choix." },
+      { type: "fieldset", legend: "Autre adresse", visibleWhen: { field: "delivery", equals: "other" }, fields: [
+        { type: "field", inputType: "text", name: "street", label: "Rue", autocomplete: "street-address" },
+        { type: "field", inputType: "text", name: "city", label: "Ville", autocomplete: "address-level2" }
+      ] }
+    ]
+  },
+  fill: {
+    name: "Remplissage",
+    fields: [
+      { type: "field", inputType: "text", name: "givenName", label: "Prénom", autocomplete: "given-name", help: "Le bouton recopie un dossier déjà enregistré." },
+      { type: "field", inputType: "text", name: "familyName", label: "Nom", autocomplete: "family-name" },
+      { type: "field", inputType: "email", name: "email", label: "E-mail", autocomplete: "email" },
+      { type: "field", inputType: "checkbox", name: "newsletter", label: "Informations", checkboxLabel: "Recevoir les nouvelles" },
+      { type: "repeater", name: "lines", label: "Lignes", minItems: 0, addLabel: "Ajouter une ligne", removeLabel: "Supprimer cette ligne", form: { fields: [
+        { type: "field", inputType: "text", name: "label", label: "Libellé" }
+      ] } },
+      { type: "field", inputType: "button", name: "fill", label: "Remplir", hideLabel: true, value: "Remplir l’exemple" }
+    ]
+  },
+  "same-as": {
+    name: "Confirmation",
+    fields: [
+      { type: "field", inputType: "password", name: "password", label: "Mot de passe", required: true, minLength: 8, autocomplete: "new-password", help: "Au moins 8 caractères." },
+      { type: "field", inputType: "password", name: "confirm", label: "Confirmation", required: true, sameAs: "password", autocomplete: "new-password", help: "Doit être identique au mot de passe." }
+    ]
+  },
+  copy: {
+    name: "Copie",
+    fields: [
+      { type: "field", inputType: "text", name: "billing", label: "Facturation", autocomplete: "street-address", help: "Saisissez l’adresse de facturation." },
+      { type: "field", inputType: "checkbox", name: "sameAddress", label: "Livraison", checkboxLabel: "Utiliser la même adresse", copy: { from: "billing", to: "shipping" }, help: "La livraison suit la facturation tant que la case est cochée." },
+      { type: "field", inputType: "text", name: "shipping", label: "Livraison", autocomplete: "street-address" }
+    ]
+  },
+  reorder: {
+    name: "Réordonnancement",
+    fields: [
+      { type: "repeater", name: "lines", label: "Lignes", minItems: 2, addLabel: "Ajouter une ligne", removeLabel: "Supprimer cette ligne", form: { fields: [
+        { type: "field", inputType: "text", name: "label", label: "Libellé", help: "Montez ou descendez la ligne." }
+      ] } }
+    ]
+  },
+  autocomplete: {
+    name: "Autocomplétion",
+    fields: [
+      { type: "field", inputType: "text", name: "givenName", label: "Prénom", autocomplete: "given-name", help: "Le navigateur peut proposer le prénom enregistré." },
+      { type: "field", inputType: "text", name: "familyName", label: "Nom", autocomplete: "family-name" },
+      { type: "field", inputType: "email", name: "email", label: "E-mail", autocomplete: "email" },
+      { type: "field", inputType: "tel", name: "phone", label: "Téléphone", format: "phone", autocomplete: "tel" },
+      { type: "field", inputType: "text", name: "street", label: "Rue", autocomplete: "street-address" },
+      { type: "field", inputType: "password", name: "password", label: "Mot de passe", autocomplete: "new-password" }
+    ]
+  },
+  labels: {
+    name: "Textes",
+    labels: {
+      search: "Search",
+      searchCountry: "Search a country",
+      countryPlaceholder: "Country, FR or +33",
+      searchAddress: "Search an address",
+      moveUp: "Up",
+      moveDown: "Down"
+    },
+    fields: [
+      { type: "field", inputType: "tel", name: "phone", label: "Téléphone", format: "phone", help: "Le pays se cherche avec le texte remplacé." },
+      { type: "field", inputType: "selectapi", name: "city", label: "Ville", search: true, url: "https://dummyjson.com/users?limit=5", listPath: "response.users", valuePath: "id", displayPath: "firstName", help: "Le champ de recherche du panneau utilise le même texte." },
+      { type: "field", inputType: "address", name: "address", label: "Adresse", url: "https://photon.komoot.io/api", help: "Le placeholder de l’adresse est remplacé." },
+      { type: "repeater", name: "lines", label: "Lignes", minItems: 1, addLabel: "Add", removeLabel: "Remove", form: { fields: [
+        { type: "field", inputType: "text", name: "label", label: "Libellé" }
+      ] } }
+    ]
+  },
+  behaviors: {
+    name: "Tous les comportements",
+    fields: [
+      { type: "separator", label: "Affichage conditionnel" },
+      { type: "field", inputType: "checkbox", name: "other", label: "Précision", checkboxLabel: "Je veux préciser" },
+      { type: "field", inputType: "text", name: "detail", label: "Précisez", required: true, visibleWhen: { field: "other", equals: true } },
+      { type: "field", inputType: "select", name: "delivery", label: "Livraison", options: [
+        { value: "same", label: "Identique à la facturation" },
+        { value: "other", label: "Une autre adresse" }
+      ] },
+      { type: "fieldset", legend: "Autre adresse", visibleWhen: { field: "delivery", equals: "other" }, fields: [
+        { type: "field", inputType: "text", name: "deliveryStreet", label: "Rue", autocomplete: "street-address" }
+      ] },
+      { type: "separator", label: "Confirmation" },
+      { type: "field", inputType: "password", name: "password", label: "Mot de passe", required: true, minLength: 8, autocomplete: "new-password" },
+      { type: "field", inputType: "password", name: "confirm", label: "Confirmation", required: true, sameAs: "password", autocomplete: "new-password" },
+      { type: "separator", label: "Copie" },
+      { type: "field", inputType: "text", name: "billing", label: "Facturation", autocomplete: "street-address" },
+      { type: "field", inputType: "checkbox", name: "sameAddress", label: "Livraison", checkboxLabel: "Utiliser la même adresse", copy: { from: "billing", to: "shipping" } },
+      { type: "field", inputType: "text", name: "shipping", label: "Livraison", autocomplete: "street-address" },
+      { type: "separator", label: "Ordre" },
+      { type: "repeater", name: "lines", label: "Lignes", minItems: 2, addLabel: "Ajouter une ligne", removeLabel: "Supprimer cette ligne", form: { fields: [
+        { type: "field", inputType: "text", name: "label", label: "Libellé" }
+      ] } },
+      { type: "separator", label: "Autocomplétion" },
+      { type: "field", inputType: "text", name: "givenName", label: "Prénom", autocomplete: "given-name" },
+      { type: "field", inputType: "email", name: "email", label: "E-mail", autocomplete: "email" },
+      { type: "field", inputType: "tel", name: "phone", label: "Téléphone", format: "phone", autocomplete: "tel" },
+      { type: "field", inputType: "button", name: "fill", label: "Remplir", hideLabel: true, value: "Remplir l’exemple" }
     ]
   }
 };

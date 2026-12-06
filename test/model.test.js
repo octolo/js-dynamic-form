@@ -54,6 +54,24 @@ test("builder saves selectapi display settings and clears them for other types",
   assert.equal(cleanField(node).selectedDisplay, undefined);
 });
 
+test("builder saves the clearable option without changing absent controls", async () => {
+  const { cleanField, saveField } = await import("../packages/builder/dist/model.js");
+  const node = { type: "field", inputType: "text", clearable: false };
+  const data = new FormData();
+  data.set("inputType", "text");
+  data.set("label", "Nom");
+  data.set("name", "name");
+  saveField(node, data);
+  assert.equal(cleanField(node).clearable, false);
+  data.set("clearableConfigured", "1");
+  data.set("clearable", "on");
+  saveField(node, data);
+  assert.equal(cleanField(node).clearable, true);
+  data.delete("clearable");
+  saveField(node, data);
+  assert.equal(cleanField(node).clearable, undefined);
+});
+
 test("saveField serializes autocomplete, formats, date range and tag limits", async () => {
   const { cleanField, saveField } = await import("../packages/builder/dist/model.js");
   const city = { type: "field", inputType: "text" };
@@ -82,6 +100,22 @@ test("saveField serializes autocomplete, formats, date range and tag limits", as
   assert.equal(amount.currency, "EUR");
   assert.equal(cleanField(amount).format, "currency");
 
+  const price = { type: "field", inputType: "number" };
+  const priceData = new FormData();
+  priceData.set("inputType", "number");
+  priceData.set("label", "Prix");
+  priceData.set("name", "price");
+  priceData.set("format", "currency");
+  priceData.set("currency", "EUR");
+  priceData.set("min", "0");
+  saveField(price, priceData);
+  assert.equal(price.format, "currency");
+  assert.equal(price.currency, "EUR");
+  assert.equal(cleanField(price).format, "currency");
+  priceData.set("format", "phone");
+  saveField(price, priceData);
+  assert.equal(price.format, undefined);
+
   const phone = { type: "field", inputType: "tel" };
   const phoneData = new FormData();
   phoneData.set("inputType", "tel");
@@ -100,8 +134,23 @@ test("saveField serializes autocomplete, formats, date range and tag limits", as
   stayData.set("name", "stay");
   stayData.set("rangeStart", "2024-05-01");
   stayData.set("rangeEnd", "2024-05-03");
+  stayData.set("period", "on");
+  stayData.set("periodStart", "2024-01-01");
   saveField(stay, stayData);
   assert.deepEqual(stay.value, { start: "2024-05-01", end: "2024-05-03" });
+  assert.equal(stay.period, undefined);
+  assert.equal(cleanField({ type: "field", inputType: "date-range", name: "stay", period: true }).period, undefined);
+
+  const role = { type: "field", inputType: "text" };
+  const roleData = new FormData();
+  roleData.set("inputType", "text");
+  roleData.set("label", "Fonction");
+  roleData.set("name", "role");
+  roleData.set("period", "on");
+  roleData.set("periodStart", "2024-01-01");
+  saveField(role, roleData);
+  assert.deepEqual(role.period, { start: "2024-01-01" });
+  assert.deepEqual(cleanField(role).period, { start: "2024-01-01" });
 
   const shift = { type: "field", inputType: "time-range" };
   const shiftData = new FormData();

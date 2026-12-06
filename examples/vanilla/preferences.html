@@ -105,9 +105,10 @@
         placeholder: "nom@exemple.fr",
         required: true,
         valueKey: "email",
+        period: { start: "2024-01-01" },
         help: repeatable
-          ? "Ajoutez d’autres adresses. La première reste alignée sur le champ simple."
-          : "Une seule adresse, avec les services à côté.",
+          ? "Ajoutez d’autres adresses. La fin de période peut rester vide."
+          : "Une seule adresse, avec les services et une période.",
         ...(repeatable ? {
           repeatable: true,
           minItems: 1,

@@ -53,12 +53,24 @@ test("public api renders and validates a form", () => {
     "destroyForm",
     "escapeHtml",
     "formHTML",
+    "isValidRadius",
     "readForm",
     "renderForm",
     "resetFormConfiguration",
     "setFormErrors",
-    "validateForm"
+    "validateForm",
+    "writeForm"
   ]);
+});
+
+test("formHTML validates and applies a CSS length radius without losing styles", () => {
+  for (const radius of ["0", "0.125rem", "4px", "50%"]) {
+    const html = formHTML({ style: { color: "red" } }, { radius });
+    assert.ok(html.includes(`style="color: red; --jdf-custom-radius: ${radius}"`));
+  }
+  for (const radius of ["-1px", "4", "1px 2px", "calc(2px)", "red", "1px; color: red"]) {
+    assert.throws(() => formHTML({}, { radius }), /Invalid CSS radius/);
+  }
 });
 
 test("createSemanticPalette adapts semantic colors to the theme", () => {
@@ -82,11 +94,67 @@ test("formHTML renders the config", () => {
   const html = formHTML(config);
 
   assert.match(html, /^<form name="Contact" class="jdf-form" data-jdf-color-scheme="auto">/);
-  assert.match(html, /<div data-field="email"><label>Email &lt;work&gt;<small>Used to reply<\/small><input type="email" name="email" placeholder="a@b.c" required><\/label><\/div>/);
+  assert.match(html, /<div data-field="email">.*jdf-combined-label[^>]*>Email &lt;work&gt;<\/label><small>Used to reply<\/small>.*<input type="email" name="email" placeholder="a@b.c" required/);
   assert.match(html, /<div class="jdf-separator" data-separator role="separator"><\/div>/);
-  assert.match(html, /<fieldset><legend>Address<\/legend><div data-field="city"><label>City<input type="text" name="city"><\/label><\/div><\/fieldset>/);
+  assert.match(html, /<fieldset><legend>Address<\/legend><div data-field="city">.*jdf-combined-label[^>]*>City<\/label>.*<input type="text" name="city"/);
   assert.match(html, /<fieldset class="jdf-checkbox-group" data-field="ok"><legend>Agree<\/legend><label class="jdf-checkbox-option"><input type="checkbox" name="ok"><span class="jdf-checkbox-copy"><span>Agree<\/span><\/span><\/label><\/fieldset>/);
-  assert.match(html, /<fieldset data-repeater="contacts" data-min-items="0" data-max-items=""><legend>Contacts<\/legend><div data-repeater-items><\/div><template><div data-repeater-item><div class="jdf-repeater-body" data-row-fields><p>Contact<\/p><div data-field="name"><label>Name<input type="text" name="name"><\/label><\/div><\/div><button type="button" data-repeater-remove aria-label="Remove" title="Remove">×<\/button><\/div><\/template><button type="button" data-repeater-add>Add<\/button><\/fieldset>/);
+  assert.match(html, /<fieldset data-repeater="contacts" data-min-items="0" data-max-items=""><legend>Contacts<\/legend>/);
+  assert.match(html, /class="jdf-repeater-body" data-row-fields><p>Contact<\/p><div data-field="name">.*jdf-combined-label[^>]*>Name<\/label>.*<input type="text" name="name"/);
+  assert.match(html, /data-repeater-up aria-label="Monter"/);
+  assert.match(html, /data-repeater-down aria-label="Descendre"/);
+  assert.match(html, /data-repeater-remove aria-label="Remove" title="Remove">×<\/button>/);
+});
+
+test("formHTML records conditional rules, comparison, copy, autocomplete and replacement labels", () => {
+  const html = formHTML({
+    labels: {
+      search: "Search",
+      searchCountry: "Search a country",
+      countryPlaceholder: "Country, FR or +33",
+      searchAddress: "Search an address",
+      moveUp: "Up",
+      moveDown: "Down"
+    },
+    fields: [
+      { type: "field", inputType: "checkbox", name: "other", label: "Autre" },
+      { type: "field", inputType: "text", name: "detail", label: "Précisez", visibleWhen: { field: "other", equals: true }, required: true },
+      { type: "field", inputType: "email", name: "email", label: "E-mail", autocomplete: "email" },
+      { type: "field", inputType: "password", name: "password", label: "Mot de passe" },
+      { type: "field", inputType: "password", name: "confirm", label: "Confirmation", sameAs: "password" },
+      { type: "field", inputType: "text", name: "billing", label: "Facturation" },
+      { type: "field", inputType: "checkbox", name: "same", label: "Identique", copy: { from: "billing", to: "shipping" } },
+      { type: "field", inputType: "tel", name: "phone", label: "Téléphone", format: "phone" },
+      {
+        type: "field",
+        inputType: "selectapi",
+        name: "city",
+        label: "Ville",
+        search: true,
+        url: "https://example.test/cities"
+      },
+      {
+        type: "field",
+        inputType: "address",
+        name: "address",
+        label: "Adresse",
+        url: "https://example.test/address"
+      }
+    ]
+  });
+  assert.match(html, /data-visible-when="\{&quot;field&quot;:&quot;other&quot;,&quot;equals&quot;:true\}"/);
+  assert.match(html, /autocomplete="email"/);
+  assert.match(html, /data-same-as="password"/);
+  assert.match(html, /data-copy-from="billing"/);
+  assert.match(html, /data-copy-to="shipping"/);
+  assert.match(html, /aria-label="Search a country"/);
+  assert.match(html, /placeholder="Country, FR or \+33"/);
+  assert.match(html, /placeholder="Search"/);
+  assert.match(html, /aria-label="Search an address"|placeholder="Search an address"/);
+});
+
+test("fieldset renders its presentation attributes", () => {
+  const html = formHTML({ fields: [{ type: "fieldset", legend: "Adresse", class: "address", style: "padding: 1rem" }] });
+  assert.match(html, /<fieldset class="address" style="padding: 1rem"><legend>Adresse<\/legend><\/fieldset>/);
 });
 
 test("formHTML records auto, light or dark and ignores an unknown scheme", () => {
@@ -129,7 +197,7 @@ test("help text sits under the label except on a bare action", () => {
       services: [{ type: "checkbox", name: "preferred", title: "Preferred" }]
     }]
   });
-  assert.match(withServices, /<span class="jdf-combined-label">Email<\/span><small>Used to reply<\/small><span class="jdf-combined-row/);
+  assert.match(withServices, /<label class="jdf-combined-label"[^>]*>Email<\/label><small>Used to reply<\/small><span class="jdf-combined-row/);
 });
 
 test("formHTML omits help text when hideHelp is set", () => {
@@ -175,7 +243,7 @@ test("formHTML renders advanced field options", () => {
 
   assert.match(html, /name="code" pattern="\[A-Z\]\+"/);
   assert.match(html, /name="age" min="0" max="120" step="1"/);
-  assert.match(html, /<select name="country"><option value="fr">France<\/option><\/select>/);
+  assert.match(html, /<select name="country"[^>]*><option value="fr">France<\/option><\/select>/);
 });
 
 test("formHTML renders time and datetime intervals", () => {
@@ -215,7 +283,7 @@ test("formHTML renders an address with one canonical control", () => {
   assert.match(html, /type="hidden" name="shipping"[^>]*data-address-value/);
   assert.match(html, /data-address-search/);
   assert.match(html, /href="https:\/\/www.openstreetmap.org\/copyright"/);
-  assert.match(html, /class="jdf-address-attribution"[^>]*title="OpenStreetMap contributors"[^>]*><span aria-hidden="true">©<\/span><\/a>/);
+  assert.match(html, /<span class="jdf-field-label">.*Adresse.*<a class="jdf-attribution-trigger"[^>]*aria-label="OpenStreetMap contributors"[^>]*><span aria-hidden="true">&copy;<\/span><\/a>.*role="tooltip">OpenStreetMap contributors<\/span>/);
   assert.match(html, /data-address-part="city"/);
   assert.doesNotMatch(html, /data-address-part="city"[^>]* name=/);
 });
@@ -233,9 +301,23 @@ test("formHTML keeps only http attribution links clickable", () => {
     }]
   });
 
-  assert.match(html, /<span class="jdf-address-attribution"/);
-  assert.doesNotMatch(html, /<a[^>]*jdf-address-attribution/);
+  assert.match(html, /<button type="button" class="jdf-tooltip-trigger jdf-attribution-trigger"[^>]*><span aria-hidden="true">&copy;<\/span><\/button>/);
+  assert.doesNotMatch(html, /<a[^>]*jdf-attribution-trigger/);
   assert.doesNotMatch(html, /href="javascript:/);
+});
+
+test("address attribution remains visible when the label is hidden or repeatable", () => {
+  const field = {
+    type: "field", inputType: "address", name: "address", label: "Adresse",
+    url: "https://example.test/search", attributionLabel: 'Source <&"',
+    attributionUrl: "https://example.test/copyright"
+  };
+  const hidden = formHTML({ fields: [{ ...field, hideLabel: true }] });
+  assert.match(hidden, /data-address[^>]*><span class="jdf-labelled"><a class="jdf-attribution-trigger"/);
+  assert.match(hidden, /Source &lt;&amp;&quot;/);
+  const repeat = formHTML({ fields: [{ ...field, repeatable: true, minItems: 2 }] });
+  assert.match(repeat, /<legend>.*Adresse.*jdf-attribution-trigger.*<\/legend>/);
+  assert.equal((repeat.match(/class="jdf-attribution-trigger"/g) ?? []).length, 1);
 });
 
 test("formHTML renders fields in a row", () => {
@@ -275,7 +357,7 @@ test("formHTML stacks a block beside a field in a row", () => {
 
   assert.match(html, /<div class="jdf-row" data-row><div class="jdf-row-fields" data-row-fields><div class="jdf-block group" data-block><div data-field="file">/);
   assert.match(html, /data-field="kind"/);
-  assert.match(html, /<select name="tags" multiple size="1">/);
+  assert.match(html, /<select name="tags" multiple size="1"[^>]*>/);
 });
 
 test("formHTML applies class and style on each element", () => {
@@ -313,7 +395,7 @@ test("formHTML can hide a field label", () => {
     fields: [{ type: "field", inputType: "text", name: "fromName", label: "Nom", hideLabel: true }]
   });
 
-  assert.match(html, /<div data-field="fromName"><label><input type="text" name="fromName" aria-label="Nom"><\/label><\/div>/);
+  assert.match(html, /<div data-field="fromName">.*<input type="text" name="fromName" aria-label="Nom">/);
 });
 
 test("formHTML renders a revealable password control", () => {
@@ -409,6 +491,58 @@ test("formHTML renders icon services around one repeatable control", () => {
   assert.doesNotMatch(html, /<star>/);
 });
 
+test("period adds an optional-end date interval to a field", () => {
+  const html = formHTML({
+    fields: [{
+      type: "field",
+      inputType: "text",
+      name: "role",
+      label: "Fonction",
+      required: true,
+      value: "Directrice",
+      period: { start: "2024-01-01", min: "2020-01-01", max: "2030-01-01" }
+    }]
+  });
+  assert.match(html, /data-value-key="value"/);
+  assert.match(html, /data-period data-optional-end/);
+  assert.match(html, /type="text" required data-period-value/);
+  assert.match(html, /data-range-start[^>]*value="2024-01-01"/);
+  assert.match(html, /data-range-end aria-label="Fin"/);
+  assert.doesNotMatch(html, /data-interval-value/);
+  assert.doesNotMatch(html, /data-range-end[^>]*required/);
+
+  const optionalEnd = formHTML({
+    fields: [{
+      type: "field",
+      inputType: "text",
+      name: "role",
+      label: "Fonction",
+      required: true,
+      period: { required: false }
+    }]
+  });
+  assert.match(optionalEnd, /name="role"[^>]*required/);
+  assert.match(optionalEnd, /type="text" data-period-value/);
+  assert.doesNotMatch(optionalEnd, /type="text" required data-period-value/);
+
+  assert.throws(() => formHTML({
+    fields: [{ type: "field", inputType: "date-range", name: "stay", period: true }]
+  }), /interval field/);
+  assert.throws(() => formHTML({
+    fields: [{ type: "field", inputType: "text", name: "role", period: true, valueKey: "start" }]
+  }), /reserved by period/);
+  assert.throws(() => formHTML({
+    fields: [{
+      type: "field",
+      inputType: "email",
+      name: "emails",
+      repeatable: true,
+      period: true,
+      services: [{ type: "checkbox", name: "end", title: "Fin" }]
+    }]
+  }), /reserved by period/);
+});
+
 test("field services reject invalid configurations", () => {
   assert.throws(() => formHTML({
     fields: [{
@@ -437,6 +571,25 @@ test("field services reject invalid configurations", () => {
       services: [{ type: "checkbox", name: "choice", title: "Choice", exclusive: true }]
     }]
   }), /requires a repeatable field/);
+});
+
+test("position options reject invalid values", () => {
+  for (const [option, value] of [["removePosition", "top"], ["orderPosition", "bottom"], ["unitPosition", "center"]]) {
+    assert.throws(() => formHTML({ fields: [{ type: "field", inputType: "text", name: "item", [option]: value }] }), new RegExp(option));
+  }
+  assert.throws(() => formHTML({ fields: [{ type: "repeater", name: "items", removePosition: "top" }] }), /removePosition/);
+  assert.throws(() => formHTML({ fields: [{
+    type: "field", inputType: "text", name: "item",
+    services: [{ type: "checkbox", name: "choice", title: "Choice", position: "top" }]
+  }] }), /service position/);
+  assert.throws(() => formHTML({ fields: [{
+    type: "field", inputType: "text", name: "item", orderVerticalPosition: "middle"
+  }] }), /orderVerticalPosition/);
+  assert.throws(() => formHTML({ fields: [{
+    type: "field", inputType: "text", name: "item",
+    services: [{ type: "checkbox", name: "choice", title: "Choice", verticalPosition: "middle" }]
+  }] }), /service verticalPosition/);
+  assert.throws(() => formHTML({ fields: [{ type: "repeater", name: "items", removeVerticalPosition: "middle" }] }), /removeVerticalPosition/);
 });
 
 test("a disabled repeatable field cannot add items", () => {
@@ -520,7 +673,7 @@ test("a repeatable checkbox button uses the button markup", () => {
   assert.match(html, /class="jdf-repeatable-field-item" data-repeatable-field-item data-field="published" data-appearance="button" data-widget="checkbox-button"/);
   assert.match(html, /<span class="jdf-checkbox-copy"><span data-checkbox-label>Live<\/span><\/span>/);
   assert.match(html, /data-repeatable-field-remove aria-label="Remove" title="Remove">×<\/button>/);
-  assert.doesNotMatch(html, /jdf-repeatable-control-frame/);
+  assert.doesNotMatch(html, /jdf-combined-row jdf-control-frame/);
 });
 
 test("repeatable native checkbox and radio drop the white control frame", () => {
@@ -556,11 +709,11 @@ test("repeatable native checkbox and radio drop the white control frame", () => 
   assert.match(html, /data-field="terms"[^>]*>[\s\S]*data-repeatable-field-remove[^>]*>×<\/button>/);
   assert.match(html, /data-field="enabled"[^>]*>[\s\S]*data-repeatable-field-remove[^>]*>×<\/button>/);
   assert.match(html, /data-field="size"[^>]*>[\s\S]*<div class="jdf-radio-options">/);
-  assert.match(html, /data-field="size"[^>]*>[\s\S]*class="jdf-repeatable-corner-remove"[^>]*>Supprimer<\/button>/);
-  assert.doesNotMatch(html, /jdf-repeatable-control-frame/);
+  assert.match(html, /data-field="size"[^>]*>[\s\S]*data-repeatable-field-remove aria-label="Supprimer"[^>]*>×<\/button>/);
+  assert.doesNotMatch(html, /jdf-combined-row jdf-control-frame/);
 });
 
-test("a repeatable radio button uses a corner label instead of the control frame", () => {
+test("a repeatable radio button uses service actions without a control frame", () => {
   const html = formHTML({
     fields: [{
       type: "field",
@@ -575,8 +728,8 @@ test("a repeatable radio button uses a corner label instead of the control frame
   });
   assert.match(html, /data-widget="radio-button"/);
   assert.match(html, /<div class="jdf-radio-options"><label class="jdf-radio-option">/);
-  assert.match(html, /class="jdf-repeatable-corner-remove" data-repeatable-field-remove aria-label="Supprimer" title="Supprimer">Supprimer<\/button>/);
-  assert.doesNotMatch(html, /jdf-repeatable-control-frame/);
+  assert.match(html, /class="jdf-service-action" data-repeatable-field-remove aria-label="Supprimer" title="Supprimer">×<\/button>/);
+  assert.doesNotMatch(html, /jdf-combined-row jdf-control-frame/);
 });
 
 test("formHTML renders radio buttons", () => {
@@ -631,7 +784,7 @@ test("formHTML renders radio, checkbox, file and native attributes", () => {
   assert.match(html, /type="radio" name="size" required value="l" checked><span>Large<\/span>/);
   assert.match(html, /<fieldset class="jdf-checkbox-group" data-field="terms"><legend>Confirmation<\/legend><small>Required to continue<\/small>/);
   assert.match(html, /type="checkbox" name="terms" checked><span class="jdf-checkbox-copy"><span>Accept terms<\/span><\/span>/);
-  assert.match(html, /type="file" name="files" accept="image\/\*" multiple>/);
+  assert.match(html, /type="file" name="files" accept="image\/\*" multiple[^>]*>/);
   assert.match(html, /type="date" name="start" min="2026-01-01" max="2026-12-31"/);
   assert.match(html, /type="image" name="send" src="\/send.png" alt="Send"/);
 });
@@ -663,6 +816,67 @@ test("templates use local type, local input and global fallbacks", () => {
   assert.match(html, /data-global-area/);
   assert.doesNotMatch(html, /data-global-text/);
   resetFormConfiguration();
+});
+
+test("field templates can place service slots around the raw control", () => {
+  const field = {
+    type: "field", inputType: "text", name: "title", label: "Title",
+    services: [{ type: "checkbox", name: "preferred", title: "Preferred" }]
+  };
+  const html = formHTML({ fields: [field] }, {
+    templates: {
+      field: ({ rawControl, renderServiceSlots }) => {
+        const { left, right } = renderServiceSlots();
+        return `<div data-custom-field>${left}${rawControl}${right}</div>`;
+      }
+    }
+  });
+  assert.match(html, /data-custom-field[\s\S]*jdf-combined-services-left[\s\S]*<input type="text" name="title"[^>]*>[\s\S]*jdf-combined-services-right[\s\S]*data-field-service="preferred"/);
+  assert.equal((html.match(/data-field-service="preferred"/g) ?? []).length, 1);
+  assert.doesNotMatch(html, /jdf-combined-row/);
+
+  assert.throws(() => formHTML({ fields: [field] }, {
+    templates: {
+      text: ({ attributes, renderServiceSlots }) => {
+        renderServiceSlots();
+        renderServiceSlots();
+        return `<input${attributes}>`;
+      }
+    }
+  }), /service slots.*once/i);
+
+  let slotsAvailable;
+  formHTML({ fields: [{ ...field, inputType: "select", multiple: true, options: [] }] }, {
+    templates: {
+      field: ({ control, renderServiceSlots }) => {
+        slotsAvailable = Boolean(renderServiceSlots);
+        return control;
+      }
+    }
+  });
+  assert.equal(slotsAvailable, false);
+});
+
+test("repeatable trigger field templates can own their service slots", () => {
+  const html = formHTML({
+    fields: [{
+      type: "field", inputType: "trigger", name: "body", label: "Body", repeatable: true,
+      services: [{ type: "checkbox", name: "preferred", title: "Preferred" }]
+    }]
+  }, {
+    templates: {
+      fieldTypes: {
+        trigger: ({ rawControl, renderServiceSlots }) => {
+          const { left, right } = renderServiceSlots();
+          return `<div data-custom-trigger>${left}${rawControl}${right}</div>`;
+        }
+      }
+    }
+  });
+  const firstItem = html.split("<template>")[0];
+  assert.match(firstItem, /data-custom-trigger[\s\S]*jdf-combined-services-left[\s\S]*jdf-combined-services-right[\s\S]*data-field-service="preferred"[\s\S]*data-repeatable-field-remove/);
+  assert.equal((firstItem.match(/data-field-service="preferred"/g) ?? []).length, 1);
+  assert.equal((firstItem.match(/data-repeatable-field-remove/g) ?? []).length, 1);
 });
 
 test("formHTML keeps custom validation messages on the control", () => {
@@ -748,6 +962,38 @@ test("advanced appearances keep their value contracts", () => {
   assert.match(html, /data-dropzone/);
   assert.match(html, /accept="\.pdf"/);
   assert.match(html, /data-widget="select-dual-list"/);
+  const withServices = formHTML({
+    fields: [{
+      type: "field",
+      inputType: "select",
+      name: "cities",
+      label: "Cities",
+      multiple: true,
+      appearance: "dual-list",
+      options: [{ value: "paris", label: "Paris" }],
+      services: [
+        { type: "checkbox", name: "preferred", title: "Preferred", position: "left" },
+        { type: "checkbox", name: "verified", title: "Verified" }
+      ]
+    }]
+  });
+  assert.match(withServices, /jdf-combined-services-left[\s\S]*data-field-service="preferred"[\s\S]*jdf-dual[\s\S]*jdf-combined-services-right[\s\S]*data-field-service="verified"/);
+  const multi = formHTML({
+    fields: [{
+      type: "field",
+      inputType: "select",
+      name: "cities",
+      label: "Cities",
+      multiple: true,
+      options: [{ value: "paris", label: "Paris" }],
+      services: [
+        { type: "checkbox", name: "preferred", title: "Preferred", position: "left" },
+        { type: "checkbox", name: "verified", title: "Verified" }
+      ]
+    }]
+  });
+  assert.match(multi, /<select[^>]* multiple/);
+  assert.match(multi, /jdf-combined-services-left[\s\S]*data-field-service="preferred"[\s\S]*<select[\s\S]*jdf-combined-services-right[\s\S]*data-field-service="verified"/);
   assert.match(html, /data-available-list/);
   assert.match(html, /data-selected-list/);
 });
@@ -920,9 +1166,9 @@ test("formHTML renders a tooltip beside each label", () => {
   });
 
   assert.match(html, tooltipMarkup("Code &lt;a&gt;", "Majuscules uniquement", "--jdf-tooltip-color: #0969da; --jdf-tooltip-text: #ffffff; --jdf-tooltip-delay: 250ms"));
-  assert.match(html, /<label>Plain<input type="text" name="plain"><\/label>/);
+  assert.match(html, /class="jdf-combined-label"[^>]*>Plain<\/label>/);
   assert.match(html, tooltipMarkup("Light", "Clair", "--jdf-tooltip-color: #ffffff; --jdf-tooltip-text: #000000"));
-  assert.match(html, /<label>Quiet<input type="text" name="quiet"><\/label>/);
+  assert.match(html, /class="jdf-combined-label"[^>]*>Quiet<\/label>/);
   assert.doesNotMatch(html, /Muted/);
   assert.match(html, /name="hidden" aria-label="Hidden"/);
   assert.doesNotMatch(html, /Secret/);
@@ -954,7 +1200,7 @@ test("formHTML renders a trigger field as a preview", () => {
   });
   assert.match(html, /class="jdf-trigger" data-field="body" data-trigger-field data-preview-lines="2"/);
   assert.match(html, /data-more-label="Lire la suite" data-less-label="Réduire"/);
-  assert.match(html, /<div class="jdf-trigger-heading"><span class="jdf-field-label">Corps<\/span><\/div><small>Aide<\/small>/);
+  assert.match(html, /<div class="jdf-trigger-heading">.*<span class="jdf-field-label">Corps<\/span>.*<\/div><small>Aide<\/small>/);
   assert.match(html, /data-trigger-preview>Bonjour monde<\/span>/);
   assert.match(html, /data-trigger-more hidden aria-expanded="false">Lire la suite<\/button>/);
   assert.match(html, /data-trigger-value tabindex="-1" autocomplete="off" aria-label="Corps" name="body"/);
@@ -962,7 +1208,7 @@ test("formHTML renders a trigger field as a preview", () => {
   assert.doesNotMatch(html, /<strong>/);
 });
 
-test("a repeatable trigger field keeps its card, corner remove and service icons", () => {
+test("a repeatable trigger field keeps its card and uses service actions", () => {
   const html = formHTML({
     fields: [{
       type: "field",
@@ -979,10 +1225,9 @@ test("a repeatable trigger field keeps its card, corner remove and service icons
       ]
     }]
   });
-  assert.match(html, /class="jdf-trigger-heading"><span class="jdf-trigger-services jdf-trigger-services-left">/);
-  assert.match(html, /class="jdf-field-label">Notes<\/span><span class="jdf-trigger-services jdf-trigger-services-right">/);
+  assert.match(html, /jdf-combined-services-left[\s\S]*data-field-service="preferred"[\s\S]*class="jdf-trigger-heading"/);
+  assert.match(html, /class="jdf-field-label">Notes<\/span>[\s\S]*jdf-combined-services-right[\s\S]*data-field-service="verified"/);
   assert.match(html, /data-trigger-preview>Bonjour<\/span>/);
-  assert.match(html, /class="jdf-repeatable-corner-remove" data-repeatable-field-remove aria-label="Supprimer" title="Supprimer">Supprimer<\/button>/);
-  assert.doesNotMatch(html, /jdf-repeatable-control-frame/);
-  assert.doesNotMatch(html, /jdf-combined-row/);
+  assert.match(html, /class="jdf-service-action" data-repeatable-field-remove aria-label="Supprimer" title="Supprimer">×<\/button>/);
+  assert.match(html, /jdf-combined-row jdf-repeatable-control-frame/);
 });

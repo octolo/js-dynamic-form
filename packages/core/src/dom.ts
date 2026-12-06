@@ -1,5 +1,23 @@
 export type FormControl = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 
+type DisableableControl = FormControl | HTMLButtonElement;
+
+const disabledBeforeHiding = new WeakMap<DisableableControl, boolean>();
+
+export function disabledWithoutVisibility(control: DisableableControl): boolean {
+  return disabledBeforeHiding.get(control) ?? control.disabled;
+}
+
+export function setVisibilityDisabled(control: DisableableControl, hidden: boolean): void {
+  if (hidden) {
+    if (!disabledBeforeHiding.has(control)) disabledBeforeHiding.set(control, control.disabled);
+    control.disabled = true;
+  } else if (disabledBeforeHiding.has(control)) {
+    control.disabled = disabledBeforeHiding.get(control) === true;
+    disabledBeforeHiding.delete(control);
+  }
+}
+
 export function isFormControl(value: unknown): value is FormControl {
   return value instanceof HTMLInputElement
     || value instanceof HTMLTextAreaElement

@@ -1,6 +1,6 @@
-import type { AutocompleteField, DateRangeValue, FieldOption, FormattedTextField, FormWidget, OtpField, TemplateContext, WidgetContext } from "./types.ts";
+import type { AutocompleteField, DateRangeValue, FieldOption, FieldPeriod, FieldView, FormattedTextField, FormWidget, OtpField, TemplateContext, WidgetContext } from "./types.ts";
 import { escapeHtml } from "./text.ts";
-import { canonicalFormat, displayFormat, formatCaret, textFormat } from "./format.ts";
+import { canonicalFormat, displayFormat, formatCaret, formatUnit, textFormat } from "./format.ts";
 
 function fieldText(value: unknown): string {
   return value == null ? "" : String(value);
@@ -20,6 +20,7 @@ function otpField(field: TemplateContext["field"]): OtpField | undefined {
 function formattedField(field: TemplateContext["field"]): FormattedTextField | undefined {
   if (!field || !("format" in field) || !field.format) return undefined;
   if (field.inputType === "text" || field.inputType === "tel") return field;
+  if (field.inputType === "number" && (field.format === "currency" || field.format === "percent")) return field;
   return undefined;
 }
 
@@ -40,6 +41,8 @@ const INTERVAL_COPY: Record<IntervalKind, { order: string; missing: string }> = 
   }
 };
 
+const START_MISSING = "La date de début est requise.";
+
 function dateRangeValue(value: unknown): DateRangeValue {
   if (!value || typeof value !== "object" || Array.isArray(value)) return { start: null, end: null };
   const record = value as { start?: unknown; end?: unknown };
@@ -47,6 +50,21 @@ function dateRangeValue(value: unknown): DateRangeValue {
     start: typeof record.start === "string" && record.start ? record.start : null,
     end: typeof record.end === "string" && record.end ? record.end : null
   };
+}
+
+export function activePeriod(field: { period?: unknown } | null | undefined): FieldPeriod | undefined {
+  if (!field) return undefined;
+  const period = field.period;
+  if (period == null || period === false) return undefined;
+  if (period === true) return {};
+  if (typeof period === "object" && !Array.isArray(period)) return period as FieldPeriod;
+  return undefined;
+}
+
+function periodStartRequired(field: FieldView, period: FieldPeriod): boolean {
+  if (period.required === true) return true;
+  if (period.required === false) return false;
+  return Boolean(field.required);
 }
 
 function intervalKind(field: TemplateContext["field"]): IntervalKind | undefined {
@@ -62,19 +80,61 @@ function intervalBound(field: TemplateContext["field"], key: "min" | "max"): str
   return value == null ? "" : String(value);
 }
 
+interface IntervalBox {
+  kind: IntervalKind;
+  value: DateRangeValue;
+  min: string;
+  max: string;
+  disabled: boolean;
+  readonly?: boolean;
+  hiddenAttributes: string;
+  period?: boolean;
+}
+
+function renderIntervalBox(box: IntervalBox): string {
+  const dateRange = box.kind === "date";
+  const classes = `${dateRange ? "jdf-date-range jdf-interval" : "jdf-interval"}${box.period ? " jdf-period" : ""}`;
+  const host = `${dateRange ? " data-date-range" : ""} data-interval="${box.kind}"${box.period ? " data-period data-optional-end" : ""}`;
+  const hiddenClass = dateRange ? "jdf-date-range-value jdf-interval-value" : "jdf-interval-value";
+  const hiddenAttr = box.period
+    ? " data-period-value"
+    : dateRange ? " data-date-range-value data-interval-value" : " data-interval-value";
+  const min = escapeHtml(box.min);
+  const max = escapeHtml(box.max);
+  const disabled = box.disabled ? " disabled" : "";
+  const readonly = box.readonly ? " readonly" : "";
+  const value = escapeHtml(JSON.stringify(box.value));
+  return `<span class="${classes}"${host} data-min="${min}" data-max="${max}"><input class="${hiddenClass}" type="text"${box.hiddenAttributes}${hiddenAttr} value="${value}" tabindex="-1"><input type="${box.kind}" data-widget-ui data-range-start aria-label="Début" value="${escapeHtml(box.value.start ?? "")}" min="${min}" max="${max}"${disabled}${readonly}><input type="${box.kind}" data-widget-ui data-range-end aria-label="Fin" value="${escapeHtml(box.value.end ?? "")}" min="${min}" max="${max}"${disabled}${readonly}></span>`;
+}
+
 function renderInterval(context: TemplateContext): string {
   const field = context.field;
   const kind = intervalKind(field) ?? "date";
-  const value = dateRangeValue(field?.value);
-  const disabled = field?.disabled ? " disabled" : "";
-  const min = escapeHtml(intervalBound(field, "min"));
-  const max = escapeHtml(intervalBound(field, "max"));
-  const dateRange = kind === "date";
-  const classes = dateRange ? "jdf-date-range jdf-interval" : "jdf-interval";
-  const host = dateRange ? ` data-date-range data-interval="${kind}"` : ` data-interval="${kind}"`;
-  const hiddenClass = dateRange ? "jdf-date-range-value jdf-interval-value" : "jdf-interval-value";
-  const hiddenAttr = dateRange ? " data-date-range-value data-interval-value" : " data-interval-value";
-  return `<span class="${classes}"${host} data-min="${min}" data-max="${max}"><input class="${hiddenClass}" type="text"${context.attributes ?? ""}${hiddenAttr} value="${escapeHtml(JSON.stringify(value))}" tabindex="-1"><input type="${kind}" data-widget-ui data-range-start aria-label="Début" value="${escapeHtml(value.start ?? "")}" min="${min}" max="${max}"${disabled}><input type="${kind}" data-widget-ui data-range-end aria-label="Fin" value="${escapeHtml(value.end ?? "")}" min="${min}" max="${max}"${disabled}></span>`;
+  return renderIntervalBox({
+    kind,
+    value: dateRangeValue(field?.value),
+    min: intervalBound(field, "min"),
+    max: intervalBound(field, "max"),
+    disabled: Boolean(field?.disabled),
+    hiddenAttributes: context.attributes ?? ""
+  });
+}
+
+export function renderFieldPeriod(field: FieldView): string {
+  const period = activePeriod(field);
+  if (!period) return "";
+  const required = periodStartRequired(field, period) ? " required" : "";
+  const disabled = field.disabled ? " disabled" : "";
+  return renderIntervalBox({
+    kind: "date",
+    value: dateRangeValue(period),
+    min: period.min ?? "",
+    max: period.max ?? "",
+    disabled: Boolean(field.disabled),
+    readonly: Boolean(field.readonly),
+    hiddenAttributes: `${required}${disabled}`,
+    period: true
+  });
 }
 
 function bindReset(form: HTMLFormElement, sync: () => void, prepare?: () => void): () => void {
@@ -101,7 +161,7 @@ function intervalCopy(kind: string | undefined): { order: string; missing: strin
 }
 
 function commitInterval(root: HTMLElement, notify: boolean, announce: () => void): void {
-  const hidden = root.querySelector("[data-interval-value]");
+  const hidden = root.querySelector("[data-interval-value], [data-period-value]");
   const start = root.querySelector("[data-range-start]");
   const end = root.querySelector("[data-range-end]");
   if (!(hidden instanceof HTMLInputElement) || !(start instanceof HTMLInputElement) || !(end instanceof HTMLInputElement)) return;
@@ -113,22 +173,25 @@ function commitInterval(root: HTMLElement, notify: boolean, announce: () => void
   end.min = value.start && (!min || value.start > min) ? value.start : min;
   end.max = max;
   hidden.value = JSON.stringify(value);
-  const missing = hidden.required && (!value.start || !value.end);
+  const optionalEnd = root.hasAttribute("data-optional-end");
+  const missing = hidden.required && (optionalEnd ? !value.start : (!value.start || !value.end));
+  const endWithoutStart = optionalEnd && !value.start && Boolean(value.end);
   const order = Boolean(value.start && value.end && value.start > value.end);
   const copy = intervalCopy(root.dataset.interval);
-  hidden.setCustomValidity(order ? copy.order : missing ? copy.missing : "");
+  const message = order
+    ? copy.order
+    : endWithoutStart || (optionalEnd && missing) ? START_MISSING : missing ? copy.missing : "";
+  hidden.setCustomValidity(message);
   if (notify) announce();
 }
 
-function mountInterval(context: WidgetContext): () => void {
-  const root = context.host.querySelector("[data-interval]");
-  if (!(root instanceof HTMLElement)) return () => undefined;
+function attachInterval(root: HTMLElement, form: HTMLFormElement, announce: () => void): () => void {
   let syncing = false;
   const update = (notify: boolean) => {
     if (syncing) return;
     syncing = true;
     try {
-      commitInterval(root, notify, () => context.notifyChange());
+      commitInterval(root, notify, announce);
     } finally {
       syncing = false;
     }
@@ -136,10 +199,10 @@ function mountInterval(context: WidgetContext): () => void {
   update(false);
   const onEdit = (event: Event) => {
     const target = event.target;
-    if (!(target instanceof Element) || target.hasAttribute("data-interval-value")) return;
+    if (!(target instanceof Element) || target.hasAttribute("data-interval-value") || target.hasAttribute("data-period-value")) return;
     update(true);
   };
-  const releaseReset = bindReset(context.form, () => update(false));
+  const releaseReset = bindReset(form, () => update(false));
   root.addEventListener("input", onEdit);
   root.addEventListener("change", onEdit);
   return () => {
@@ -147,6 +210,39 @@ function mountInterval(context: WidgetContext): () => void {
     root.removeEventListener("input", onEdit);
     root.removeEventListener("change", onEdit);
   };
+}
+
+function mountInterval(context: WidgetContext): () => void {
+  const root = context.host.querySelector("[data-interval]:not([data-period])");
+  if (!(root instanceof HTMLElement)) return () => undefined;
+  return attachInterval(root, context.form, () => context.notifyChange());
+}
+
+const periodCleanups = new WeakMap<HTMLElement, () => void>();
+
+function periodHosts(root: ParentNode): HTMLElement[] {
+  const hosts: HTMLElement[] = [];
+  if (root instanceof HTMLElement && root.matches("[data-period]")) hosts.push(root);
+  for (const host of root.querySelectorAll("[data-period]")) {
+    if (host instanceof HTMLElement) hosts.push(host);
+  }
+  return hosts;
+}
+
+export function mountPeriods(form: HTMLFormElement, root: ParentNode = form): void {
+  for (const host of periodHosts(root)) {
+    if (periodCleanups.has(host)) continue;
+    periodCleanups.set(host, attachInterval(host, form, () => {
+      host.querySelector("[data-period-value]")?.dispatchEvent(new Event("input", { bubbles: true }));
+    }));
+  }
+}
+
+export function releasePeriods(root: ParentNode): void {
+  for (const host of periodHosts(root)) {
+    periodCleanups.get(host)?.();
+    periodCleanups.delete(host);
+  }
 }
 
 function otpLength(field: TemplateContext["field"]): number {
@@ -371,7 +467,11 @@ function renderFormat(context: TemplateContext): string {
   const field = formattedField(context.field);
   const format = textFormat(field?.format);
   const currency = field?.currency || "EUR";
-  return `<input type="${escapeHtml(context.field?.inputType || "text")}" data-format="${format ?? ""}" data-currency="${escapeHtml(currency)}"${context.attributes ?? ""}>`;
+  const input = `<input type="${escapeHtml(context.field?.inputType || "text")}" data-format="${format ?? ""}" data-currency="${escapeHtml(currency)}"${context.attributes ?? ""}>`;
+  const unit = format ? formatUnit(format, currency) : undefined;
+  if (!unit) return input;
+  const side = field?.unitPosition === "left" ? "start" : field?.unitPosition === "right" ? "end" : unit.side;
+  return `<span class="jdf-unit jdf-unit-${side}">${input}<span class="jdf-unit-mark">${escapeHtml(unit.symbol)}</span></span>`;
 }
 
 function mountFormat(context: WidgetContext): () => void {
@@ -379,26 +479,28 @@ function mountFormat(context: WidgetContext): () => void {
   if (!(input instanceof HTMLInputElement)) return () => undefined;
   const format = textFormat(input.dataset.format);
   if (!format) return () => undefined;
+  const nativeNumber = input.type === "number";
   const paint = (caret: number | null) => {
     const canonical = canonicalFormat(format, input.value);
-    const next = displayFormat(format, canonical, input.dataset.currency || "EUR");
-    const previous = input.value;
     input.dataset.canonical = canonical;
-    if (next !== previous) {
-      input.value = next;
-      if (caret != null) {
-        const position = formatCaret(format, previous, next, caret);
-        input.setSelectionRange(position, position);
-      }
-    }
+    if (nativeNumber) return;
+    const next = displayFormat(format, canonical);
+    const previous = input.value;
+    if (next === previous) return;
+    input.value = next;
+    if (caret == null) return;
+    const position = formatCaret(format, previous, next, caret);
+    input.setSelectionRange(position, position);
   };
   paint(null);
   const onInput = () => paint(input.selectionStart);
   const releaseReset = bindReset(context.form, () => paint(null));
   input.addEventListener("input", onInput);
+  input.addEventListener("change", onInput);
   return () => {
     releaseReset();
     input.removeEventListener("input", onInput);
+    input.removeEventListener("change", onInput);
   };
 }
 
@@ -409,6 +511,16 @@ export const formatWidget: FormWidget = { render: renderFormat, mount: mountForm
 
 export function readDateRangeValue(element: Element): DateRangeValue | undefined {
   const input = element.querySelector(":scope [data-interval-value]");
+  if (!(input instanceof HTMLInputElement)) return undefined;
+  try {
+    return dateRangeValue(JSON.parse(input.value));
+  } catch {
+    return { start: null, end: null };
+  }
+}
+
+export function readPeriodValue(element: Element): DateRangeValue | undefined {
+  const input = element.querySelector(":scope [data-period-value]");
   if (!(input instanceof HTMLInputElement)) return undefined;
   try {
     return dateRangeValue(JSON.parse(input.value));

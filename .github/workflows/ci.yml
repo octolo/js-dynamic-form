@@ -1,69 +1,112 @@
-name: CI
+name: Tests
 
 on:
   push:
+    branches: [main]
   pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  lint:
+    name: Lint and typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Check committed browser bundles
+        run: node --test test/browser-freshness.test.js
+      - name: Lint
+        run: npm run lint
+      - name: Build packages
+        run: node scripts/build-browser.js
+      - name: Typecheck
+        run: npm run typecheck
+
   tests:
-    name: Tests Node ${{ matrix.node-version }}
+    name: Unit tests (Node.js ${{ matrix.node-version }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        node-version: ["22", "24"]
-
+        node-version: [18, 20, 22, 24]
     steps:
       - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Set up Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        uses: actions/checkout@v6
+      - name: Set up build Node.js
+        uses: actions/setup-node@v6
         with:
-          node-version: ${{ matrix.node-version }}
+          node-version: "24"
           cache: npm
-
-      - name: Set up Chrome
-        uses: browser-actions/setup-chrome@c785b87e244131f27c9f19c1a33e2ead956ab7ce # v1
-
-      - name: Locate Chrome
-        run: echo "CHROME_PATH=$(command -v google-chrome || command -v google-chrome-stable)" >> "$GITHUB_ENV"
-
       - name: Install dependencies
         run: npm ci
+      - name: Build packages
+        run: node scripts/build-browser.js
+      - name: Set up test Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node-version }}
+      - name: Run Node-compatible unit tests
+        run: node --test test/form.test.js test/model.test.js test/path.test.js test/versions.test.js
 
-      - name: Run tests
-        run: npm test
-
-  quality:
-    name: Quality checks
+  browser:
+    name: Browser tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        uses: actions/checkout@v6
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v6
         with:
-          node-version: 24
+          node-version: "24"
           cache: npm
-
       - name: Install dependencies
         run: npm ci
+      - name: Install browsers
+        run: npx playwright install --with-deps chromium firefox webkit
+      - name: Locate Chromium for existing tests
+        run: |
+          echo "CHROME_PATH=$(find "$HOME/.cache/ms-playwright" -path '*/chrome-linux64/chrome' -type f | head -n 1)" >> "$GITHUB_ENV"
+          test -n "$(find "$HOME/.cache/ms-playwright" -path '*/chrome-linux64/chrome' -type f | head -n 1)"
+      - run: npm test
+      - name: Run cross-browser and accessibility tests
+        run: npm run test:browser
+      - name: Upload browser test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-results
+          path: test-results/
+          if-no-files-found: ignore
 
+  package:
+    name: Check npm packages
+    needs: [lint, tests, browser]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
       - name: Build packages and examples
         run: npm run build
-
-      - name: Type check
-        run: npm run typecheck
-
-      - name: Lint
-        run: npm run lint
-
+      - name: Check npm package contents
+        run: npm run pack:check
       - name: Audit dependencies
         run: npm audit --audit-level=high
 

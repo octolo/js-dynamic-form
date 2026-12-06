@@ -29,11 +29,13 @@ var JSDynamicForm = (() => {
     destroyForm: () => destroyForm,
     escapeHtml: () => escapeHtml,
     formHTML: () => formHTML,
+    isValidRadius: () => isValidRadius,
     readForm: () => readForm,
     renderForm: () => renderForm,
     resetFormConfiguration: () => resetFormConfiguration,
     setFormErrors: () => setFormErrors,
-    validateForm: () => validateForm
+    validateForm: () => validateForm,
+    writeForm: () => writeForm2
   });
 
   // src/colors.ts
@@ -103,6 +105,39 @@ var JSDynamicForm = (() => {
     return current;
   }
 
+  // src/labels.ts
+  var LABEL_KEYS = [
+    "search",
+    "searchCountry",
+    "countryPlaceholder",
+    "searchAddress",
+    "moveUp",
+    "moveDown",
+    "clear"
+  ];
+  var defaultLabels = {
+    search: "Rechercher",
+    searchCountry: "Rechercher un pays",
+    countryPlaceholder: "Pays, FR ou +33",
+    searchAddress: "Rechercher une adresse",
+    moveUp: "Monter",
+    moveDown: "Descendre",
+    clear: "Effacer"
+  };
+  function assignLabels(target, source) {
+    for (const key of LABEL_KEYS) {
+      const value = readOwn(source, key);
+      if (typeof value === "string") target[key] = value;
+    }
+  }
+  function resolveLabels(config = {}, options = {}, inherited = {}) {
+    const labels = { ...defaultLabels };
+    assignLabels(labels, inherited);
+    assignLabels(labels, config.labels);
+    assignLabels(labels, options.labels);
+    return labels;
+  }
+
   // src/messages.ts
   var MESSAGE_KEYS = [
     "summary",
@@ -116,7 +151,8 @@ var JSDynamicForm = (() => {
     "rangeUnderflow",
     "rangeOverflow",
     "stepMismatch",
-    "badInput"
+    "badInput",
+    "sameAsMismatch"
   ];
   function assignMessages(target, source) {
     for (const key of MESSAGE_KEYS) {
@@ -132,8 +168,9 @@ var JSDynamicForm = (() => {
   // src/config.ts
   var globalTemplates = {};
   var globalMessages = {};
+  var globalLabels = {};
   var globalWidgets = {};
-  function configureForm({ templates = {}, messages = {}, widgets = {} } = {}) {
+  function configureForm({ templates = {}, messages = {}, labels = {}, widgets = {} } = {}) {
     globalTemplates = {
       ...globalTemplates,
       ...templates,
@@ -144,10 +181,12 @@ var JSDynamicForm = (() => {
     };
     globalWidgets = { ...globalWidgets, ...widgets };
     assignMessages(globalMessages, messages);
+    assignLabels(globalLabels, labels);
   }
   function resetFormConfiguration() {
     globalTemplates = {};
     globalMessages = {};
+    globalLabels = {};
     globalWidgets = {};
   }
 
@@ -248,7 +287,7 @@ var JSDynamicForm = (() => {
     }));
   }
   function activateTriggerField(target) {
-    if (target.closest("[data-trigger-more], .jdf-tooltip-trigger, .jdf-tooltip, .jdf-field-service")) return false;
+    if (target.closest("[data-trigger-more], .jdf-tooltip-trigger, .jdf-tooltip, .jdf-field-service, [data-repeatable-field-remove], [data-repeatable-field-up], [data-repeatable-field-down]")) return false;
     const frame = target.closest(".jdf-trigger-frame");
     if (!(frame instanceof HTMLElement)) return false;
     const opener = frame.querySelector("[data-trigger-open]");
@@ -267,6 +306,40 @@ var JSDynamicForm = (() => {
   function releaseTriggerFields(form) {
     observers.get(form)?.disconnect();
     observers.delete(form);
+  }
+
+  // src/dom.ts
+  var disabledBeforeHiding = /* @__PURE__ */ new WeakMap();
+  function disabledWithoutVisibility(control) {
+    return disabledBeforeHiding.get(control) ?? control.disabled;
+  }
+  function setVisibilityDisabled(control, hidden) {
+    if (hidden) {
+      if (!disabledBeforeHiding.has(control)) disabledBeforeHiding.set(control, control.disabled);
+      control.disabled = true;
+    } else if (disabledBeforeHiding.has(control)) {
+      control.disabled = disabledBeforeHiding.get(control) === true;
+      disabledBeforeHiding.delete(control);
+    }
+  }
+  function isFormControl(value) {
+    return value instanceof HTMLInputElement || value instanceof HTMLTextAreaElement || value instanceof HTMLSelectElement;
+  }
+  function mustElement(root, selector) {
+    const found = root.querySelector(selector);
+    if (!(found instanceof HTMLElement)) throw new TypeError(`Missing element ${selector}`);
+    return found;
+  }
+  function mustButton(root, selector) {
+    const found = root.querySelector(selector);
+    if (!(found instanceof HTMLButtonElement)) throw new TypeError(`Missing button ${selector}`);
+    return found;
+  }
+  function controlsOf(root) {
+    return [...root.querySelectorAll("input, textarea, select")].filter(isFormControl);
+  }
+  function childElements(root) {
+    return [...root.children].filter((element) => element instanceof HTMLElement);
   }
 
   // src/html.ts
@@ -293,6 +366,743 @@ var JSDynamicForm = (() => {
     const text = String(value ?? "").trim();
     if (!text || /^[\s\u0000]*(javascript|vbscript):/i.test(text)) return "";
     return text;
+  }
+  function safeHttpUrl(value) {
+    const text = value.trim();
+    if (!text) return "";
+    try {
+      const base = globalThis.location?.href;
+      const url = base ? new URL(text, base) : new URL(text);
+      return url.protocol === "http:" || url.protocol === "https:" ? url.href : "";
+    } catch {
+      return "";
+    }
+  }
+
+  // src/format.ts
+  var FORMATS = /* @__PURE__ */ new Set(["phone", "currency", "percent", "iban"]);
+  function textFormat(value) {
+    return value && FORMATS.has(value) ? value : void 0;
+  }
+  function decimalCanonical(text) {
+    const negative = /^\s*-/.test(text);
+    const cleaned = text.replace(/[^\d,.-]/g, "");
+    const decimalIndex = Math.max(cleaned.lastIndexOf(","), cleaned.lastIndexOf("."));
+    const whole = (decimalIndex >= 0 ? cleaned.slice(0, decimalIndex) : cleaned).replace(/\D/g, "");
+    const fraction = decimalIndex >= 0 ? cleaned.slice(decimalIndex + 1).replace(/\D/g, "").slice(0, 2) : "";
+    if (!whole && !fraction) return "";
+    const number = `${whole || "0"}${fraction ? `.${fraction}` : ""}`;
+    return negative && number !== "0" ? `-${number}` : number;
+  }
+  function canonicalFormat(format, text) {
+    if (format === "phone") {
+      const trimmed = text.trim();
+      const prefix = trimmed.startsWith("+") ? "+" : "";
+      return prefix + trimmed.replace(/\D/g, "");
+    }
+    if (format === "currency" || format === "percent") return decimalCanonical(text);
+    return text.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+  }
+  function formatUnit(format, currency = "EUR") {
+    if (format !== "currency" && format !== "percent") return void 0;
+    const kind = format === "percent" ? "percentSign" : "currency";
+    const options = format === "percent" ? { style: "percent", maximumFractionDigits: 0 } : { style: "currency", currency };
+    let parts;
+    try {
+      parts = new Intl.NumberFormat("fr-FR", options).formatToParts(format === "percent" ? 0.12 : 1);
+    } catch {
+      parts = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).formatToParts(1);
+    }
+    const symbolIndex = parts.findIndex((part) => part.type === kind);
+    const numberIndex = parts.findIndex((part) => part.type === "integer");
+    const fallback = format === "percent" ? "%" : "\u20AC";
+    return {
+      symbol: parts[symbolIndex]?.value || fallback,
+      side: symbolIndex >= 0 && numberIndex >= 0 && symbolIndex < numberIndex ? "start" : "end"
+    };
+  }
+  function displayFormat(format, canonical) {
+    if (!canonical) return "";
+    if (format === "phone") {
+      const prefix = canonical.startsWith("+") ? "+" : "";
+      const digits = canonical.replace(/\D/g, "");
+      return prefix + digits.replace(/(\d{2})(?=\d)/g, "$1 ").trim();
+    }
+    if (format === "iban") return canonical.replace(/(.{4})(?=.)/g, "$1 ").trim();
+    const amount = Number(canonical);
+    if (!Number.isFinite(amount)) return canonical;
+    if (format === "percent") return new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(amount);
+    return new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount);
+  }
+  function formatCaret(format, previous, next, caret) {
+    if (format === "currency" || format === "percent") return next.length;
+    const digitsBefore2 = canonicalFormat(format, previous.slice(0, caret)).length;
+    let seen = 0;
+    for (let index = 0; index < next.length; index += 1) {
+      if (canonicalFormat(format, next[index] ?? "").length) seen += 1;
+      if (seen >= digitsBefore2) return index + 1;
+    }
+    return next.length;
+  }
+
+  // src/extra-fields.ts
+  function fieldText(value) {
+    return value == null ? "" : String(value);
+  }
+  function autocompleteField(field) {
+    if (!field || !("appearance" in field) || field.appearance !== "autocomplete") return void 0;
+    if (field.inputType === "text" || field.inputType === "search") return field;
+    return void 0;
+  }
+  function otpField(field) {
+    if (!field || !("appearance" in field) || field.appearance !== "otp" || field.inputType !== "text") return void 0;
+    return field;
+  }
+  function formattedField(field) {
+    if (!field || !("format" in field) || !field.format) return void 0;
+    if (field.inputType === "text" || field.inputType === "tel") return field;
+    if (field.inputType === "number" && (field.format === "currency" || field.format === "percent")) return field;
+    return void 0;
+  }
+  var INTERVAL_COPY = {
+    date: {
+      order: "La date de fin doit suivre la date de d\xE9but.",
+      missing: "Les deux dates sont requises."
+    },
+    time: {
+      order: "L'heure de fin doit suivre l'heure de d\xE9but.",
+      missing: "Les deux heures sont requises."
+    },
+    "datetime-local": {
+      order: "La fin doit suivre le d\xE9but.",
+      missing: "Les deux dates et heures sont requises."
+    }
+  };
+  var START_MISSING = "La date de d\xE9but est requise.";
+  function dateRangeValue(value) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return { start: null, end: null };
+    const record = value;
+    return {
+      start: typeof record.start === "string" && record.start ? record.start : null,
+      end: typeof record.end === "string" && record.end ? record.end : null
+    };
+  }
+  function activePeriod(field) {
+    if (!field) return void 0;
+    const period = field.period;
+    if (period == null || period === false) return void 0;
+    if (period === true) return {};
+    if (typeof period === "object" && !Array.isArray(period)) return period;
+    return void 0;
+  }
+  function periodStartRequired(field, period) {
+    if (period.required === true) return true;
+    if (period.required === false) return false;
+    return Boolean(field.required);
+  }
+  function intervalKind(field) {
+    if (field?.inputType === "date-range") return "date";
+    if (field?.inputType === "time-range") return "time";
+    if (field?.inputType === "datetime-range") return "datetime-local";
+    return void 0;
+  }
+  function intervalBound(field, key) {
+    if (field?.inputType !== "date-range" && field?.inputType !== "time-range" && field?.inputType !== "datetime-range") return "";
+    const value = field[key];
+    return value == null ? "" : String(value);
+  }
+  function renderIntervalBox(box) {
+    const dateRange = box.kind === "date";
+    const classes = `${dateRange ? "jdf-date-range jdf-interval" : "jdf-interval"}${box.period ? " jdf-period" : ""}`;
+    const host = `${dateRange ? " data-date-range" : ""} data-interval="${box.kind}"${box.period ? " data-period data-optional-end" : ""}`;
+    const hiddenClass = dateRange ? "jdf-date-range-value jdf-interval-value" : "jdf-interval-value";
+    const hiddenAttr = box.period ? " data-period-value" : dateRange ? " data-date-range-value data-interval-value" : " data-interval-value";
+    const min = escapeHtml(box.min);
+    const max = escapeHtml(box.max);
+    const disabled = box.disabled ? " disabled" : "";
+    const readonly = box.readonly ? " readonly" : "";
+    const value = escapeHtml(JSON.stringify(box.value));
+    return `<span class="${classes}"${host} data-min="${min}" data-max="${max}"><input class="${hiddenClass}" type="text"${box.hiddenAttributes}${hiddenAttr} value="${value}" tabindex="-1"><input type="${box.kind}" data-widget-ui data-range-start aria-label="D\xE9but" value="${escapeHtml(box.value.start ?? "")}" min="${min}" max="${max}"${disabled}${readonly}><input type="${box.kind}" data-widget-ui data-range-end aria-label="Fin" value="${escapeHtml(box.value.end ?? "")}" min="${min}" max="${max}"${disabled}${readonly}></span>`;
+  }
+  function renderInterval(context) {
+    const field = context.field;
+    const kind = intervalKind(field) ?? "date";
+    return renderIntervalBox({
+      kind,
+      value: dateRangeValue(field?.value),
+      min: intervalBound(field, "min"),
+      max: intervalBound(field, "max"),
+      disabled: Boolean(field?.disabled),
+      hiddenAttributes: context.attributes ?? ""
+    });
+  }
+  function renderFieldPeriod(field) {
+    const period = activePeriod(field);
+    if (!period) return "";
+    const required = periodStartRequired(field, period) ? " required" : "";
+    const disabled = field.disabled ? " disabled" : "";
+    return renderIntervalBox({
+      kind: "date",
+      value: dateRangeValue(period),
+      min: period.min ?? "",
+      max: period.max ?? "",
+      disabled: Boolean(field.disabled),
+      readonly: Boolean(field.readonly),
+      hiddenAttributes: `${required}${disabled}`,
+      period: true
+    });
+  }
+  function bindReset(form, sync, prepare) {
+    let timer = 0;
+    let active = true;
+    const onReset = () => {
+      prepare?.();
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (active) sync();
+      }, 0);
+    };
+    form.addEventListener("reset", onReset);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      form.removeEventListener("reset", onReset);
+    };
+  }
+  function intervalCopy(kind) {
+    if (kind === "time" || kind === "datetime-local" || kind === "date") return INTERVAL_COPY[kind];
+    return INTERVAL_COPY.date;
+  }
+  function commitInterval(root, notify2, announce) {
+    const hidden = root.querySelector("[data-interval-value], [data-period-value]");
+    const start = root.querySelector("[data-range-start]");
+    const end = root.querySelector("[data-range-end]");
+    if (!(hidden instanceof HTMLInputElement) || !(start instanceof HTMLInputElement) || !(end instanceof HTMLInputElement)) return;
+    const value = { start: start.value || null, end: end.value || null };
+    const min = root.dataset.min || "";
+    const max = root.dataset.max || "";
+    start.min = min;
+    start.max = value.end && (!max || value.end < max) ? value.end : max;
+    end.min = value.start && (!min || value.start > min) ? value.start : min;
+    end.max = max;
+    hidden.value = JSON.stringify(value);
+    const optionalEnd = root.hasAttribute("data-optional-end");
+    const missing = hidden.required && (optionalEnd ? !value.start : !value.start || !value.end);
+    const endWithoutStart = optionalEnd && !value.start && Boolean(value.end);
+    const order = Boolean(value.start && value.end && value.start > value.end);
+    const copy = intervalCopy(root.dataset.interval);
+    const message = order ? copy.order : endWithoutStart || optionalEnd && missing ? START_MISSING : missing ? copy.missing : "";
+    hidden.setCustomValidity(message);
+    if (notify2) announce();
+  }
+  function attachInterval(root, form, announce) {
+    let syncing = false;
+    const update = (notify2) => {
+      if (syncing) return;
+      syncing = true;
+      try {
+        commitInterval(root, notify2, announce);
+      } finally {
+        syncing = false;
+      }
+    };
+    update(false);
+    const onEdit = (event) => {
+      const target = event.target;
+      if (!(target instanceof Element) || target.hasAttribute("data-interval-value") || target.hasAttribute("data-period-value")) return;
+      update(true);
+    };
+    const releaseReset = bindReset(form, () => update(false));
+    root.addEventListener("input", onEdit);
+    root.addEventListener("change", onEdit);
+    return () => {
+      releaseReset();
+      root.removeEventListener("input", onEdit);
+      root.removeEventListener("change", onEdit);
+    };
+  }
+  function mountInterval(context) {
+    const root = context.host.querySelector("[data-interval]:not([data-period])");
+    if (!(root instanceof HTMLElement)) return () => void 0;
+    return attachInterval(root, context.form, () => context.notifyChange());
+  }
+  var periodCleanups = /* @__PURE__ */ new WeakMap();
+  function periodHosts(root) {
+    const hosts = [];
+    if (root instanceof HTMLElement && root.matches("[data-period]")) hosts.push(root);
+    for (const host of root.querySelectorAll("[data-period]")) {
+      if (host instanceof HTMLElement) hosts.push(host);
+    }
+    return hosts;
+  }
+  function mountPeriods(form, root = form) {
+    for (const host of periodHosts(root)) {
+      if (periodCleanups.has(host)) continue;
+      periodCleanups.set(host, attachInterval(host, form, () => {
+        host.querySelector("[data-period-value]")?.dispatchEvent(new Event("input", { bubbles: true }));
+      }));
+    }
+  }
+  function releasePeriods(root) {
+    for (const host of periodHosts(root)) {
+      periodCleanups.get(host)?.();
+      periodCleanups.delete(host);
+    }
+  }
+  function otpLength(field) {
+    const text = otpField(field);
+    const value = typeof text?.length === "number" ? text.length : 6;
+    return Math.min(8, Math.max(4, Math.trunc(value)));
+  }
+  function renderOtp(context) {
+    const field = context.field;
+    const length = otpLength(field);
+    const mode = otpField(field)?.mode === "text" ? "text" : "numeric";
+    const value = fieldText(field?.value).slice(0, length);
+    const inputMode = mode === "numeric" ? "numeric" : "text";
+    const boxes = Array.from({ length }, (_, index) => `<input class="jdf-otp-box" data-widget-ui data-otp-box inputmode="${inputMode}" maxlength="1" autocomplete="one-time-code" aria-label="Caract\xE8re ${index + 1}" value="${escapeHtml(value[index] ?? "")}">`).join("");
+    return `<span class="jdf-otp" data-otp data-otp-length="${length}" data-otp-mode="${mode}">${boxes}<input class="jdf-otp-native"${context.attributes ?? ""} maxlength="${length}" inputmode="${inputMode}" autocomplete="one-time-code"></span>`;
+  }
+  function otpBoxes(root) {
+    return [...root.querySelectorAll("[data-otp-box]")].filter((item) => item instanceof HTMLInputElement);
+  }
+  function otpNative(root) {
+    const native = root.querySelector(".jdf-otp-native");
+    return native instanceof HTMLInputElement ? native : null;
+  }
+  function syncOtp(root, notify2) {
+    const native = otpNative(root);
+    if (!native) return;
+    native.value = otpBoxes(root).map((box) => box.value).join("");
+    notify2();
+  }
+  function paintOtp(root) {
+    const native = otpNative(root);
+    if (!native) return;
+    otpBoxes(root).forEach((box, index) => {
+      box.value = native.value[index] ?? "";
+    });
+  }
+  function mountOtp(context) {
+    const root = context.host.querySelector("[data-otp]");
+    if (!(root instanceof HTMLElement)) return () => void 0;
+    const numeric = root.dataset.otpMode !== "text";
+    const onInput = (event) => {
+      const box = event.target;
+      if (!(box instanceof HTMLInputElement) || !box.hasAttribute("data-otp-box")) return;
+      const raw = numeric ? box.value.replace(/\D/g, "") : box.value;
+      box.value = raw.slice(-1);
+      const boxes = otpBoxes(root);
+      const index = boxes.indexOf(box);
+      if (box.value && boxes[index + 1]) boxes[index + 1]?.focus();
+      syncOtp(root, () => context.notifyChange());
+    };
+    const onKeydown = (event) => {
+      const box = event.target;
+      if (!(box instanceof HTMLInputElement) || !box.hasAttribute("data-otp-box")) return;
+      const boxes = otpBoxes(root);
+      const index = boxes.indexOf(box);
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        const next = boxes[index + (event.key === "ArrowRight" ? 1 : -1)];
+        if (!next) return;
+        event.preventDefault();
+        next.focus();
+        return;
+      }
+      if (event.key !== "Backspace" || box.value) return;
+      const previous = boxes[index - 1];
+      if (!previous) return;
+      previous.value = "";
+      previous.focus();
+      syncOtp(root, () => context.notifyChange());
+    };
+    const onPaste = (event) => {
+      const box = event.target;
+      if (!(box instanceof HTMLInputElement) || !box.hasAttribute("data-otp-box")) return;
+      event.preventDefault();
+      const text = event.clipboardData?.getData("text") ?? "";
+      const chars = (numeric ? text.replace(/\D/g, "") : text).slice(0, Number(root.dataset.otpLength) || 6);
+      const boxes = otpBoxes(root);
+      const start = Math.max(0, boxes.indexOf(box));
+      boxes.forEach((item, index) => {
+        if (index >= start) item.value = chars[index - start] ?? "";
+      });
+      (boxes[Math.min(boxes.length - 1, start + chars.length)] ?? box).focus();
+      syncOtp(root, () => context.notifyChange());
+    };
+    const releaseReset = bindReset(context.form, () => paintOtp(root));
+    root.addEventListener("input", onInput);
+    root.addEventListener("keydown", onKeydown);
+    root.addEventListener("paste", onPaste);
+    return () => {
+      releaseReset();
+      root.removeEventListener("input", onInput);
+      root.removeEventListener("keydown", onKeydown);
+      root.removeEventListener("paste", onPaste);
+    };
+  }
+  function optionList(field) {
+    return autocompleteField(field)?.options ?? [];
+  }
+  function renderAutocomplete(context) {
+    const field = context.field;
+    const free = autocompleteField(field)?.freeValue ? "true" : "false";
+    const listId = `jdf-ac-${escapeHtml(field?.name || "field")}-${Math.random().toString(36).slice(2, 8)}`;
+    return `<span class="jdf-autocomplete" data-autocomplete data-free-value="${free}" data-options="${escapeHtml(JSON.stringify(optionList(field)))}"><input type="${escapeHtml(field?.inputType || "text")}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${listId}" autocomplete="off" data-empty-null="true"${context.attributes ?? ""}><span class="jdf-autocomplete-options" id="${listId}" role="listbox" hidden></span></span>`;
+  }
+  function autocompleteOptions(root) {
+    try {
+      const parsed = JSON.parse(root.dataset.options || "[]");
+      return Array.isArray(parsed) ? parsed.filter((item) => !!item && typeof item === "object" && "value" in item) : [];
+    } catch {
+      return [];
+    }
+  }
+  function paintAutocomplete(root, input, active) {
+    const list = root.querySelector(".jdf-autocomplete-options");
+    if (!(list instanceof HTMLElement)) return;
+    const query = input.value.trim().toLowerCase();
+    const matches2 = autocompleteOptions(root).filter((option) => {
+      const label = fieldText(option.label ?? option.value).toLowerCase();
+      return !query || label.includes(query) || fieldText(option.value).toLowerCase().includes(query);
+    }).slice(0, 8);
+    list.replaceChildren();
+    matches2.forEach((option, index) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.setAttribute("role", "option");
+      button.dataset.value = fieldText(option.value);
+      if (index === active) button.setAttribute("aria-selected", "true");
+      button.textContent = fieldText(option.label ?? option.value);
+      list.append(button);
+    });
+    const open = matches2.length > 0;
+    list.hidden = !open;
+    input.setAttribute("aria-expanded", open ? "true" : "false");
+    root.dataset.activeIndex = String(open ? active : -1);
+  }
+  function closeAutocomplete(root, input) {
+    const list = root.querySelector(".jdf-autocomplete-options");
+    if (list instanceof HTMLElement) {
+      list.replaceChildren();
+      list.hidden = true;
+    }
+    input.setAttribute("aria-expanded", "false");
+    root.dataset.activeIndex = "-1";
+  }
+  function mountAutocomplete(context) {
+    const root = context.host.querySelector("[data-autocomplete]");
+    const input = root?.querySelector("input");
+    if (!(root instanceof HTMLElement) || !(input instanceof HTMLInputElement)) return () => void 0;
+    let blurTimer = 0;
+    let blurGeneration = 0;
+    let active = true;
+    const choose = (value) => {
+      input.value = value;
+      paintAutocomplete(root, input, -1);
+      context.notifyChange();
+    };
+    const onInput = () => paintAutocomplete(root, input, 0);
+    const onKeydown = (event) => {
+      const list = root.querySelector(".jdf-autocomplete-options");
+      const buttons = list instanceof HTMLElement ? [...list.querySelectorAll("button")] : [];
+      const activeIndex = Number(root.dataset.activeIndex ?? -1);
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        const next = event.key === "ArrowDown" ? activeIndex + 1 : activeIndex - 1;
+        paintAutocomplete(root, input, buttons.length ? (next + buttons.length) % buttons.length : 0);
+      } else if (event.key === "Enter" && buttons.length) {
+        const chosen = buttons[Math.max(activeIndex, 0)];
+        if (!(chosen instanceof HTMLButtonElement)) return;
+        event.preventDefault();
+        choose(chosen.dataset.value || "");
+      } else if (event.key === "Escape") paintAutocomplete(root, input, -1);
+    };
+    const onClick = (event) => {
+      const button = event.target instanceof Element ? event.target.closest("button") : null;
+      if (button instanceof HTMLButtonElement && root.contains(button)) choose(button.dataset.value || "");
+    };
+    const onBlur = () => {
+      window.clearTimeout(blurTimer);
+      const generation = blurGeneration;
+      blurTimer = window.setTimeout(() => {
+        if (!active || generation !== blurGeneration) return;
+        const known = autocompleteOptions(root).some((option) => fieldText(option.value) === input.value);
+        if (root.dataset.freeValue !== "true" && input.value && !known) {
+          input.value = "";
+          context.notifyChange();
+        }
+        closeAutocomplete(root, input);
+      }, 120);
+    };
+    const releaseReset = bindReset(context.form, () => closeAutocomplete(root, input), () => {
+      blurGeneration += 1;
+      window.clearTimeout(blurTimer);
+    });
+    input.addEventListener("input", onInput);
+    input.addEventListener("keydown", onKeydown);
+    input.addEventListener("blur", onBlur);
+    root.addEventListener("click", onClick);
+    return () => {
+      active = false;
+      blurGeneration += 1;
+      window.clearTimeout(blurTimer);
+      releaseReset();
+      input.removeEventListener("input", onInput);
+      input.removeEventListener("keydown", onKeydown);
+      input.removeEventListener("blur", onBlur);
+      root.removeEventListener("click", onClick);
+    };
+  }
+  function renderFormat(context) {
+    const field = formattedField(context.field);
+    const format = textFormat(field?.format);
+    const currency = field?.currency || "EUR";
+    const input = `<input type="${escapeHtml(context.field?.inputType || "text")}" data-format="${format ?? ""}" data-currency="${escapeHtml(currency)}"${context.attributes ?? ""}>`;
+    const unit = format ? formatUnit(format, currency) : void 0;
+    if (!unit) return input;
+    const side = field?.unitPosition === "left" ? "start" : field?.unitPosition === "right" ? "end" : unit.side;
+    return `<span class="jdf-unit jdf-unit-${side}">${input}<span class="jdf-unit-mark">${escapeHtml(unit.symbol)}</span></span>`;
+  }
+  function mountFormat(context) {
+    const input = context.control instanceof HTMLInputElement ? context.control : context.host.querySelector("[data-format]");
+    if (!(input instanceof HTMLInputElement)) return () => void 0;
+    const format = textFormat(input.dataset.format);
+    if (!format) return () => void 0;
+    const nativeNumber = input.type === "number";
+    const paint = (caret) => {
+      const canonical = canonicalFormat(format, input.value);
+      input.dataset.canonical = canonical;
+      if (nativeNumber) return;
+      const next = displayFormat(format, canonical);
+      const previous = input.value;
+      if (next === previous) return;
+      input.value = next;
+      if (caret == null) return;
+      const position = formatCaret(format, previous, next, caret);
+      input.setSelectionRange(position, position);
+    };
+    paint(null);
+    const onInput = () => paint(input.selectionStart);
+    const releaseReset = bindReset(context.form, () => paint(null));
+    input.addEventListener("input", onInput);
+    input.addEventListener("change", onInput);
+    return () => {
+      releaseReset();
+      input.removeEventListener("input", onInput);
+      input.removeEventListener("change", onInput);
+    };
+  }
+  var dateRangeWidget = { render: renderInterval, mount: mountInterval };
+  var otpWidget = { render: renderOtp, mount: mountOtp };
+  var autocompleteWidget = { render: renderAutocomplete, mount: mountAutocomplete };
+  var formatWidget = { render: renderFormat, mount: mountFormat };
+  function readDateRangeValue(element) {
+    const input = element.querySelector(":scope [data-interval-value]");
+    if (!(input instanceof HTMLInputElement)) return void 0;
+    try {
+      return dateRangeValue(JSON.parse(input.value));
+    } catch {
+      return { start: null, end: null };
+    }
+  }
+  function readPeriodValue(element) {
+    const input = element.querySelector(":scope [data-period-value]");
+    if (!(input instanceof HTMLInputElement)) return void 0;
+    try {
+      return dateRangeValue(JSON.parse(input.value));
+    } catch {
+      return { start: null, end: null };
+    }
+  }
+  function readFormattedValue(input) {
+    return input.hasAttribute("data-format") ? input.dataset.canonical ?? "" : void 0;
+  }
+
+  // src/values.ts
+  function withPrefix(prefix, name) {
+    if (!prefix) return name ?? "undefined";
+    return `${prefix}.${name}`;
+  }
+  function assignFieldNames(host, name) {
+    const valueKey = host instanceof HTMLElement ? host.dataset.valueKey : void 0;
+    for (const input of controlsOf(host)) {
+      if (input.hasAttribute("data-period-value")) {
+        assignControlName(input, `${name}.period`);
+        continue;
+      }
+      const service = input.dataset.fieldService;
+      if (service) assignControlName(input, `${name}.${service}`);
+      else assignControlName(input, valueKey ? `${name}.${valueKey}` : name);
+    }
+  }
+  function nameFields(root, prefix = "") {
+    for (const element of childElements(root)) {
+      if (element.hasAttribute("data-repeatable-field")) {
+        const items = mustElement(element, ":scope > [data-repeatable-field-items]").children;
+        [...items].forEach((item, index) => {
+          const name = withPrefix(prefix, `${element.dataset.repeatableField}[${index}]`);
+          assignFieldNames(item, name);
+        });
+        continue;
+      }
+      if (element.dataset.field) {
+        assignFieldNames(element, withPrefix(prefix, element.dataset.field));
+        continue;
+      }
+      if (element.dataset.repeater) {
+        const items = mustElement(element, ":scope > [data-repeater-items]").children;
+        [...items].forEach((item, index) => {
+          nameFields(item, withPrefix(prefix, `${element.dataset.repeater}[${index}]`));
+        });
+        continue;
+      }
+      if (element.tagName === "FIELDSET" || element.hasAttribute("data-row") || element.hasAttribute("data-row-fields") || element.hasAttribute("data-block")) {
+        nameFields(element, prefix);
+      }
+    }
+  }
+  function assignControlName(control, name) {
+    if (control.hasAttribute("data-select-api-search") || control.hasAttribute("data-widget-ui")) return;
+    control.name = name;
+  }
+  function readAddressElement(element) {
+    if (!(element instanceof HTMLElement) || element.dataset.widget !== "address") return void 0;
+    const input = element.querySelector("[data-address-value]");
+    if (!(input instanceof HTMLInputElement) || !input.value) return null;
+    try {
+      const value = JSON.parse(input.value);
+      if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+      const entries = Object.entries(value);
+      return entries.some(([, entry]) => String(entry ?? "").trim() !== "") ? value : null;
+    } catch {
+      return null;
+    }
+  }
+  function readPrimaryFieldElement(element) {
+    const address = readAddressElement(element);
+    if (address !== void 0) return address;
+    if (element instanceof Element) {
+      const range = readDateRangeValue(element);
+      if (range) {
+        const value = emptyValues();
+        value.start = range.start;
+        value.end = range.end;
+        return value;
+      }
+    }
+    const inputs = controlsOf(element).filter(
+      (control) => !control.hasAttribute("data-select-api-search") && !control.hasAttribute("data-widget-ui") && !control.hasAttribute("data-field-service") && !control.hasAttribute("data-period-value")
+    );
+    const input = inputs[0];
+    if (!input) throw new TypeError("Missing field control");
+    if (input instanceof HTMLInputElement && input.type === "radio") {
+      const selected = inputs.find((control) => control instanceof HTMLInputElement && control.checked);
+      return selected?.value ?? null;
+    }
+    if (input instanceof HTMLInputElement && input.type === "checkbox") {
+      if (input.indeterminate) return null;
+      return input.checked;
+    }
+    if (input instanceof HTMLSelectElement && input.multiple) {
+      return [...input.selectedOptions].map((option) => option.value);
+    }
+    if (input instanceof HTMLInputElement && input.type === "file") {
+      const files = input.files;
+      if (!files) throw new TypeError("Missing files");
+      return input.multiple ? [...files] : files[0] ?? null;
+    }
+    if (input instanceof HTMLInputElement) {
+      const formatted = readFormattedValue(input);
+      if (formatted !== void 0) return formatted;
+      if (input.hasAttribute("data-empty-null") && input.value.trim() === "") return null;
+    }
+    return input.value;
+  }
+  function hasValue(value) {
+    if (value == null) return false;
+    if (typeof value === "string") return value !== "";
+    if (Array.isArray(value)) return value.some(hasValue);
+    if (value instanceof File) return true;
+    if (typeof value === "object") return Object.values(value).some(hasValue);
+    return true;
+  }
+  function syncClearActions(root) {
+    for (const button of root.querySelectorAll("[data-field-clear]")) {
+      if (!(button instanceof HTMLButtonElement)) continue;
+      const field = button.closest("[data-repeatable-field-item], [data-field]");
+      if (!(field instanceof HTMLElement)) throw new TypeError("Missing clearable field");
+      const search = field.querySelector("[data-address-search]");
+      button.hidden = !(search instanceof HTMLInputElement && search.value !== "") && !hasValue(readPrimaryFieldElement(field));
+    }
+  }
+  function emptyValues() {
+    return /* @__PURE__ */ Object.create(null);
+  }
+  function fieldSelector(name) {
+    const escaped = typeof CSS !== "undefined" && typeof CSS.escape === "function" ? CSS.escape(name) : name.replace(/(["\\])/g, "\\$1");
+    return `[data-field="${escaped}"]`;
+  }
+  function findNamedField(origin, fieldName) {
+    const selector = fieldSelector(fieldName);
+    const itemSelector = "[data-repeater-item], [data-repeatable-field-item]";
+    let current = origin.parentElement;
+    while (current) {
+      const matches2 = [...current.querySelectorAll(selector)].filter(
+        (candidate) => candidate instanceof HTMLElement && candidate !== origin && !origin.contains(candidate) && !candidate.contains(origin)
+      );
+      if (matches2.length) {
+        const scope = origin.closest(itemSelector);
+        return matches2.find((candidate) => candidate.closest(itemSelector) === scope) ?? matches2.find((candidate) => candidate.closest(itemSelector) === null) ?? matches2[0] ?? null;
+      }
+      if (current.tagName === "FORM") break;
+      current = current.parentElement;
+    }
+    return null;
+  }
+  function readFieldElement(element) {
+    const value = readPrimaryFieldElement(element);
+    const services = controlsOf(element).filter(
+      (control) => control instanceof HTMLInputElement && control.hasAttribute("data-field-service")
+    );
+    const period = element instanceof Element ? readPeriodValue(element) : void 0;
+    if (!services.length && !period) return value;
+    const valueKey = element instanceof HTMLElement ? element.dataset.valueKey || "value" : "value";
+    const combined = emptyValues();
+    combined[valueKey] = value;
+    for (const service of services) combined[service.dataset.fieldService ?? "undefined"] = service.checked;
+    if (period) {
+      combined.start = period.start;
+      combined.end = period.end;
+    }
+    return combined;
+  }
+  function concealed(element) {
+    return Boolean(element.hidden) || element.hasAttribute("data-jdf-hidden");
+  }
+  function readContainer(container) {
+    const values = emptyValues();
+    for (const element of childElements(container)) {
+      if (concealed(element)) continue;
+      if (element.hasAttribute("data-repeatable-field")) {
+        const items = mustElement(element, ":scope > [data-repeatable-field-items]").children;
+        values[element.dataset.repeatableField ?? "undefined"] = [...items].map((item) => readFieldElement(item));
+        continue;
+      }
+      if (element.dataset.field) {
+        values[element.dataset.field] = readFieldElement(element);
+        continue;
+      }
+      if (element.dataset.repeater) {
+        const items = mustElement(element, ":scope > [data-repeater-items]").children;
+        values[element.dataset.repeater] = [...items].map((item) => readContainer(item));
+        continue;
+      }
+      if (element.tagName === "FIELDSET" || element.hasAttribute("data-row") || element.hasAttribute("data-row-fields") || element.hasAttribute("data-block")) {
+        Object.assign(values, readContainer(element));
+      }
+    }
+    return values;
   }
 
   // src/select-api.ts
@@ -375,7 +1185,7 @@ var JSDynamicForm = (() => {
     const value = contrast ? `--jdf-tag-color: ${color}; --jdf-tag-contrast: ${contrast}` : `--jdf-tag-color: ${color}`;
     return attribute("style", value);
   }
-  function selectApiControl({ field, attributes }) {
+  function selectApiControl({ field, attributes, labels }) {
     if (!field) return "";
     const placeholder = escapeHtml(field.placeholder || "");
     const label = escapeHtml(field.label || field.name || "Liste");
@@ -387,7 +1197,8 @@ var JSDynamicForm = (() => {
       const body2 = details ? `<span class="jdf-select-api-anchor">${controls2}</span>${details}` : controls2;
       return `<span class="jdf-select-api"${tagColorStyle(field)} data-select-api${selectApiDataset(field)}><select class="jdf-select-api-native"${attributes} tabindex="-1" aria-hidden="true">${localTagOptions(field)}</select>${body2}</span>`;
     }
-    const search = field.search ? `<input type="search" class="jdf-select-api-panel-search" data-select-api-search placeholder="Rechercher" autocomplete="off" aria-label="Rechercher">` : "";
+    const searchLabel = escapeHtml(labels?.search || "Rechercher");
+    const search = field.search ? `<input type="search" class="jdf-select-api-panel-search" data-select-api-search placeholder="${searchLabel}" autocomplete="off" aria-label="${searchLabel}">` : "";
     const selectionLabel = field.selectedDisplay === "stacked" || field.selectedDisplay === "below" ? ` data-select-api-label="${label}"` : "";
     const controls = `<button class="jdf-select-api-button" type="button" data-select-api-toggle${selectionLabel} aria-label="${label}" aria-expanded="false"${disabled}><span data-select-api-value>${placeholder}</span><span class="jdf-select-api-caret" aria-hidden="true"></span></button><span class="jdf-select-api-panel" data-select-api-panel hidden>${search}<span class="jdf-select-api-options" data-select-api-options role="listbox"></span></span>`;
     const body = details ? `<span class="jdf-select-api-anchor">${controls}</span>${details}` : controls;
@@ -453,8 +1264,9 @@ var JSDynamicForm = (() => {
     selectionDetails.set(widget, details);
     const item = widget.closest("[data-repeatable-field-item]");
     const frame = widget.closest(".jdf-repeatable-control-frame");
-    if (item instanceof HTMLElement && frame instanceof HTMLElement && frame.parentElement === item && details.parentElement !== item) {
-      frame.after(details);
+    const container = frame?.parentElement;
+    if (item instanceof HTMLElement && container instanceof HTMLElement && container.parentElement === item && details.parentElement !== item) {
+      container.after(details);
     }
     if (!details.id) details.id = `jdf-select-api-details-${++detailsSerial}`;
     const surface = widget.querySelector(isTagsWidget(widget) ? "[data-select-api-search]" : "[data-select-api-toggle]");
@@ -489,9 +1301,9 @@ var JSDynamicForm = (() => {
     if (!select) return;
     for (const option of select.options) {
       if (!option.value) continue;
-      const matches = (option.textContent ?? "").toLocaleLowerCase().includes(query);
+      const matches2 = (option.textContent ?? "").toLocaleLowerCase().includes(query);
       const keep = isTagsWidget(widget) ? option.selected : option.value === select.value;
-      option.hidden = query !== "" && !keep && !matches;
+      option.hidden = query !== "" && !keep && !matches2;
     }
     renderSelectApiOptions(widget);
   }
@@ -533,7 +1345,7 @@ var JSDynamicForm = (() => {
       remove.dataset.selectApiRemove = option.value;
       remove.setAttribute("aria-label", `${removeLabel} ${option.textContent ?? ""}`.trim());
       remove.textContent = "\xD7";
-      remove.disabled = select.disabled;
+      remove.disabled = disabledWithoutVisibility(select);
       tag.append(text, remove);
       list.append(tag);
     }
@@ -541,13 +1353,15 @@ var JSDynamicForm = (() => {
     if (search instanceof HTMLInputElement) {
       const placeholder = widget.dataset.placeholder || "";
       search.placeholder = [...select.selectedOptions].some((option) => option.value) ? "" : placeholder;
-      search.disabled = select.disabled;
+      search.disabled = disabledWithoutVisibility(select);
     }
     renderSelectionDetails(widget, [...select.selectedOptions]);
   }
   function syncSelectApi(widget) {
     const select = querySelect(widget);
     if (!select) return;
+    const field = widget.closest("[data-repeatable-field-item], [data-field]");
+    if (field) syncClearActions(field);
     if (isTagsWidget(widget)) {
       renderTags(widget, select);
       renderSelectApiOptions(widget);
@@ -804,602 +1618,6 @@ var JSDynamicForm = (() => {
     }
   }
 
-  // src/dom.ts
-  function isFormControl(value) {
-    return value instanceof HTMLInputElement || value instanceof HTMLTextAreaElement || value instanceof HTMLSelectElement;
-  }
-  function mustElement(root, selector) {
-    const found = root.querySelector(selector);
-    if (!(found instanceof HTMLElement)) throw new TypeError(`Missing element ${selector}`);
-    return found;
-  }
-  function mustButton(root, selector) {
-    const found = root.querySelector(selector);
-    if (!(found instanceof HTMLButtonElement)) throw new TypeError(`Missing button ${selector}`);
-    return found;
-  }
-  function controlsOf(root) {
-    return [...root.querySelectorAll("input, textarea, select")].filter(isFormControl);
-  }
-  function childElements(root) {
-    return [...root.children].filter((element) => element instanceof HTMLElement);
-  }
-
-  // src/format.ts
-  var FORMATS = /* @__PURE__ */ new Set(["phone", "currency", "percent", "iban"]);
-  function textFormat(value) {
-    return value && FORMATS.has(value) ? value : void 0;
-  }
-  function decimalCanonical(text) {
-    const negative = /^\s*-/.test(text);
-    const cleaned = text.replace(/[^\d,.-]/g, "");
-    const decimalIndex = Math.max(cleaned.lastIndexOf(","), cleaned.lastIndexOf("."));
-    const whole = (decimalIndex >= 0 ? cleaned.slice(0, decimalIndex) : cleaned).replace(/\D/g, "");
-    const fraction = decimalIndex >= 0 ? cleaned.slice(decimalIndex + 1).replace(/\D/g, "").slice(0, 2) : "";
-    if (!whole && !fraction) return "";
-    const number = `${whole || "0"}${fraction ? `.${fraction}` : ""}`;
-    return negative && number !== "0" ? `-${number}` : number;
-  }
-  function canonicalFormat(format, text) {
-    if (format === "phone") {
-      const trimmed = text.trim();
-      const prefix = trimmed.startsWith("+") ? "+" : "";
-      return prefix + trimmed.replace(/\D/g, "");
-    }
-    if (format === "currency" || format === "percent") return decimalCanonical(text);
-    return text.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
-  }
-  function displayFormat(format, canonical, currency = "EUR") {
-    if (!canonical) return "";
-    if (format === "phone") {
-      const prefix = canonical.startsWith("+") ? "+" : "";
-      const digits = canonical.replace(/\D/g, "");
-      return prefix + digits.replace(/(\d{2})(?=\d)/g, "$1 ").trim();
-    }
-    if (format === "iban") return canonical.replace(/(.{4})(?=.)/g, "$1 ").trim();
-    const amount = Number(canonical);
-    if (!Number.isFinite(amount)) return canonical;
-    if (format === "percent") return `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(amount)} %`;
-    try {
-      return new Intl.NumberFormat("fr-FR", { style: "currency", currency, maximumFractionDigits: 2 }).format(amount);
-    } catch {
-      return new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 2 }).format(amount);
-    }
-  }
-  function formatCaret(format, previous, next, caret) {
-    if (format === "currency" || format === "percent") return next.length;
-    const digitsBefore2 = canonicalFormat(format, previous.slice(0, caret)).length;
-    let seen = 0;
-    for (let index = 0; index < next.length; index += 1) {
-      if (canonicalFormat(format, next[index] ?? "").length) seen += 1;
-      if (seen >= digitsBefore2) return index + 1;
-    }
-    return next.length;
-  }
-
-  // src/extra-fields.ts
-  function fieldText(value) {
-    return value == null ? "" : String(value);
-  }
-  function autocompleteField(field) {
-    if (!field || !("appearance" in field) || field.appearance !== "autocomplete") return void 0;
-    if (field.inputType === "text" || field.inputType === "search") return field;
-    return void 0;
-  }
-  function otpField(field) {
-    if (!field || !("appearance" in field) || field.appearance !== "otp" || field.inputType !== "text") return void 0;
-    return field;
-  }
-  function formattedField(field) {
-    if (!field || !("format" in field) || !field.format) return void 0;
-    if (field.inputType === "text" || field.inputType === "tel") return field;
-    return void 0;
-  }
-  var INTERVAL_COPY = {
-    date: {
-      order: "La date de fin doit suivre la date de d\xE9but.",
-      missing: "Les deux dates sont requises."
-    },
-    time: {
-      order: "L'heure de fin doit suivre l'heure de d\xE9but.",
-      missing: "Les deux heures sont requises."
-    },
-    "datetime-local": {
-      order: "La fin doit suivre le d\xE9but.",
-      missing: "Les deux dates et heures sont requises."
-    }
-  };
-  function dateRangeValue(value) {
-    if (!value || typeof value !== "object" || Array.isArray(value)) return { start: null, end: null };
-    const record = value;
-    return {
-      start: typeof record.start === "string" && record.start ? record.start : null,
-      end: typeof record.end === "string" && record.end ? record.end : null
-    };
-  }
-  function intervalKind(field) {
-    if (field?.inputType === "date-range") return "date";
-    if (field?.inputType === "time-range") return "time";
-    if (field?.inputType === "datetime-range") return "datetime-local";
-    return void 0;
-  }
-  function intervalBound(field, key) {
-    if (field?.inputType !== "date-range" && field?.inputType !== "time-range" && field?.inputType !== "datetime-range") return "";
-    const value = field[key];
-    return value == null ? "" : String(value);
-  }
-  function renderInterval(context) {
-    const field = context.field;
-    const kind = intervalKind(field) ?? "date";
-    const value = dateRangeValue(field?.value);
-    const disabled = field?.disabled ? " disabled" : "";
-    const min = escapeHtml(intervalBound(field, "min"));
-    const max = escapeHtml(intervalBound(field, "max"));
-    const dateRange = kind === "date";
-    const classes = dateRange ? "jdf-date-range jdf-interval" : "jdf-interval";
-    const host = dateRange ? ` data-date-range data-interval="${kind}"` : ` data-interval="${kind}"`;
-    const hiddenClass = dateRange ? "jdf-date-range-value jdf-interval-value" : "jdf-interval-value";
-    const hiddenAttr = dateRange ? " data-date-range-value data-interval-value" : " data-interval-value";
-    return `<span class="${classes}"${host} data-min="${min}" data-max="${max}"><input class="${hiddenClass}" type="text"${context.attributes ?? ""}${hiddenAttr} value="${escapeHtml(JSON.stringify(value))}" tabindex="-1"><input type="${kind}" data-widget-ui data-range-start aria-label="D\xE9but" value="${escapeHtml(value.start ?? "")}" min="${min}" max="${max}"${disabled}><input type="${kind}" data-widget-ui data-range-end aria-label="Fin" value="${escapeHtml(value.end ?? "")}" min="${min}" max="${max}"${disabled}></span>`;
-  }
-  function bindReset(form, sync, prepare) {
-    let timer = 0;
-    let active = true;
-    const onReset = () => {
-      prepare?.();
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        if (active) sync();
-      }, 0);
-    };
-    form.addEventListener("reset", onReset);
-    return () => {
-      active = false;
-      window.clearTimeout(timer);
-      form.removeEventListener("reset", onReset);
-    };
-  }
-  function intervalCopy(kind) {
-    if (kind === "time" || kind === "datetime-local" || kind === "date") return INTERVAL_COPY[kind];
-    return INTERVAL_COPY.date;
-  }
-  function commitInterval(root, notify, announce) {
-    const hidden = root.querySelector("[data-interval-value]");
-    const start = root.querySelector("[data-range-start]");
-    const end = root.querySelector("[data-range-end]");
-    if (!(hidden instanceof HTMLInputElement) || !(start instanceof HTMLInputElement) || !(end instanceof HTMLInputElement)) return;
-    const value = { start: start.value || null, end: end.value || null };
-    const min = root.dataset.min || "";
-    const max = root.dataset.max || "";
-    start.min = min;
-    start.max = value.end && (!max || value.end < max) ? value.end : max;
-    end.min = value.start && (!min || value.start > min) ? value.start : min;
-    end.max = max;
-    hidden.value = JSON.stringify(value);
-    const missing = hidden.required && (!value.start || !value.end);
-    const order = Boolean(value.start && value.end && value.start > value.end);
-    const copy = intervalCopy(root.dataset.interval);
-    hidden.setCustomValidity(order ? copy.order : missing ? copy.missing : "");
-    if (notify) announce();
-  }
-  function mountInterval(context) {
-    const root = context.host.querySelector("[data-interval]");
-    if (!(root instanceof HTMLElement)) return () => void 0;
-    let syncing = false;
-    const update = (notify) => {
-      if (syncing) return;
-      syncing = true;
-      try {
-        commitInterval(root, notify, () => context.notifyChange());
-      } finally {
-        syncing = false;
-      }
-    };
-    update(false);
-    const onEdit = (event) => {
-      const target = event.target;
-      if (!(target instanceof Element) || target.hasAttribute("data-interval-value")) return;
-      update(true);
-    };
-    const releaseReset = bindReset(context.form, () => update(false));
-    root.addEventListener("input", onEdit);
-    root.addEventListener("change", onEdit);
-    return () => {
-      releaseReset();
-      root.removeEventListener("input", onEdit);
-      root.removeEventListener("change", onEdit);
-    };
-  }
-  function otpLength(field) {
-    const text = otpField(field);
-    const value = typeof text?.length === "number" ? text.length : 6;
-    return Math.min(8, Math.max(4, Math.trunc(value)));
-  }
-  function renderOtp(context) {
-    const field = context.field;
-    const length = otpLength(field);
-    const mode = otpField(field)?.mode === "text" ? "text" : "numeric";
-    const value = fieldText(field?.value).slice(0, length);
-    const inputMode = mode === "numeric" ? "numeric" : "text";
-    const boxes = Array.from({ length }, (_, index) => `<input class="jdf-otp-box" data-widget-ui data-otp-box inputmode="${inputMode}" maxlength="1" autocomplete="one-time-code" aria-label="Caract\xE8re ${index + 1}" value="${escapeHtml(value[index] ?? "")}">`).join("");
-    return `<span class="jdf-otp" data-otp data-otp-length="${length}" data-otp-mode="${mode}">${boxes}<input class="jdf-otp-native"${context.attributes ?? ""} maxlength="${length}" inputmode="${inputMode}" autocomplete="one-time-code"></span>`;
-  }
-  function otpBoxes(root) {
-    return [...root.querySelectorAll("[data-otp-box]")].filter((item) => item instanceof HTMLInputElement);
-  }
-  function otpNative(root) {
-    const native = root.querySelector(".jdf-otp-native");
-    return native instanceof HTMLInputElement ? native : null;
-  }
-  function syncOtp(root, notify) {
-    const native = otpNative(root);
-    if (!native) return;
-    native.value = otpBoxes(root).map((box) => box.value).join("");
-    notify();
-  }
-  function paintOtp(root) {
-    const native = otpNative(root);
-    if (!native) return;
-    otpBoxes(root).forEach((box, index) => {
-      box.value = native.value[index] ?? "";
-    });
-  }
-  function mountOtp(context) {
-    const root = context.host.querySelector("[data-otp]");
-    if (!(root instanceof HTMLElement)) return () => void 0;
-    const numeric = root.dataset.otpMode !== "text";
-    const onInput = (event) => {
-      const box = event.target;
-      if (!(box instanceof HTMLInputElement) || !box.hasAttribute("data-otp-box")) return;
-      const raw = numeric ? box.value.replace(/\D/g, "") : box.value;
-      box.value = raw.slice(-1);
-      const boxes = otpBoxes(root);
-      const index = boxes.indexOf(box);
-      if (box.value && boxes[index + 1]) boxes[index + 1]?.focus();
-      syncOtp(root, () => context.notifyChange());
-    };
-    const onKeydown = (event) => {
-      const box = event.target;
-      if (!(box instanceof HTMLInputElement) || !box.hasAttribute("data-otp-box")) return;
-      const boxes = otpBoxes(root);
-      const index = boxes.indexOf(box);
-      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-        const next = boxes[index + (event.key === "ArrowRight" ? 1 : -1)];
-        if (!next) return;
-        event.preventDefault();
-        next.focus();
-        return;
-      }
-      if (event.key !== "Backspace" || box.value) return;
-      const previous = boxes[index - 1];
-      if (!previous) return;
-      previous.value = "";
-      previous.focus();
-      syncOtp(root, () => context.notifyChange());
-    };
-    const onPaste = (event) => {
-      const box = event.target;
-      if (!(box instanceof HTMLInputElement) || !box.hasAttribute("data-otp-box")) return;
-      event.preventDefault();
-      const text = event.clipboardData?.getData("text") ?? "";
-      const chars = (numeric ? text.replace(/\D/g, "") : text).slice(0, Number(root.dataset.otpLength) || 6);
-      const boxes = otpBoxes(root);
-      const start = Math.max(0, boxes.indexOf(box));
-      boxes.forEach((item, index) => {
-        if (index >= start) item.value = chars[index - start] ?? "";
-      });
-      (boxes[Math.min(boxes.length - 1, start + chars.length)] ?? box).focus();
-      syncOtp(root, () => context.notifyChange());
-    };
-    const releaseReset = bindReset(context.form, () => paintOtp(root));
-    root.addEventListener("input", onInput);
-    root.addEventListener("keydown", onKeydown);
-    root.addEventListener("paste", onPaste);
-    return () => {
-      releaseReset();
-      root.removeEventListener("input", onInput);
-      root.removeEventListener("keydown", onKeydown);
-      root.removeEventListener("paste", onPaste);
-    };
-  }
-  function optionList(field) {
-    return autocompleteField(field)?.options ?? [];
-  }
-  function renderAutocomplete(context) {
-    const field = context.field;
-    const free = autocompleteField(field)?.freeValue ? "true" : "false";
-    const listId = `jdf-ac-${escapeHtml(field?.name || "field")}-${Math.random().toString(36).slice(2, 8)}`;
-    return `<span class="jdf-autocomplete" data-autocomplete data-free-value="${free}" data-options="${escapeHtml(JSON.stringify(optionList(field)))}"><input type="${escapeHtml(field?.inputType || "text")}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${listId}" autocomplete="off" data-empty-null="true"${context.attributes ?? ""}><span class="jdf-autocomplete-options" id="${listId}" role="listbox" hidden></span></span>`;
-  }
-  function autocompleteOptions(root) {
-    try {
-      const parsed = JSON.parse(root.dataset.options || "[]");
-      return Array.isArray(parsed) ? parsed.filter((item) => !!item && typeof item === "object" && "value" in item) : [];
-    } catch {
-      return [];
-    }
-  }
-  function paintAutocomplete(root, input, active) {
-    const list = root.querySelector(".jdf-autocomplete-options");
-    if (!(list instanceof HTMLElement)) return;
-    const query = input.value.trim().toLowerCase();
-    const matches = autocompleteOptions(root).filter((option) => {
-      const label = fieldText(option.label ?? option.value).toLowerCase();
-      return !query || label.includes(query) || fieldText(option.value).toLowerCase().includes(query);
-    }).slice(0, 8);
-    list.replaceChildren();
-    matches.forEach((option, index) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.setAttribute("role", "option");
-      button.dataset.value = fieldText(option.value);
-      if (index === active) button.setAttribute("aria-selected", "true");
-      button.textContent = fieldText(option.label ?? option.value);
-      list.append(button);
-    });
-    const open = matches.length > 0;
-    list.hidden = !open;
-    input.setAttribute("aria-expanded", open ? "true" : "false");
-    root.dataset.activeIndex = String(open ? active : -1);
-  }
-  function closeAutocomplete(root, input) {
-    const list = root.querySelector(".jdf-autocomplete-options");
-    if (list instanceof HTMLElement) {
-      list.replaceChildren();
-      list.hidden = true;
-    }
-    input.setAttribute("aria-expanded", "false");
-    root.dataset.activeIndex = "-1";
-  }
-  function mountAutocomplete(context) {
-    const root = context.host.querySelector("[data-autocomplete]");
-    const input = root?.querySelector("input");
-    if (!(root instanceof HTMLElement) || !(input instanceof HTMLInputElement)) return () => void 0;
-    let blurTimer = 0;
-    let blurGeneration = 0;
-    let active = true;
-    const choose = (value) => {
-      input.value = value;
-      paintAutocomplete(root, input, -1);
-      context.notifyChange();
-    };
-    const onInput = () => paintAutocomplete(root, input, 0);
-    const onKeydown = (event) => {
-      const list = root.querySelector(".jdf-autocomplete-options");
-      const buttons = list instanceof HTMLElement ? [...list.querySelectorAll("button")] : [];
-      const activeIndex = Number(root.dataset.activeIndex ?? -1);
-      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-        event.preventDefault();
-        const next = event.key === "ArrowDown" ? activeIndex + 1 : activeIndex - 1;
-        paintAutocomplete(root, input, buttons.length ? (next + buttons.length) % buttons.length : 0);
-      } else if (event.key === "Enter" && buttons.length) {
-        const chosen = buttons[Math.max(activeIndex, 0)];
-        if (!(chosen instanceof HTMLButtonElement)) return;
-        event.preventDefault();
-        choose(chosen.dataset.value || "");
-      } else if (event.key === "Escape") paintAutocomplete(root, input, -1);
-    };
-    const onClick = (event) => {
-      const button = event.target instanceof Element ? event.target.closest("button") : null;
-      if (button instanceof HTMLButtonElement && root.contains(button)) choose(button.dataset.value || "");
-    };
-    const onBlur = () => {
-      window.clearTimeout(blurTimer);
-      const generation = blurGeneration;
-      blurTimer = window.setTimeout(() => {
-        if (!active || generation !== blurGeneration) return;
-        const known = autocompleteOptions(root).some((option) => fieldText(option.value) === input.value);
-        if (root.dataset.freeValue !== "true" && input.value && !known) {
-          input.value = "";
-          context.notifyChange();
-        }
-        closeAutocomplete(root, input);
-      }, 120);
-    };
-    const releaseReset = bindReset(context.form, () => closeAutocomplete(root, input), () => {
-      blurGeneration += 1;
-      window.clearTimeout(blurTimer);
-    });
-    input.addEventListener("input", onInput);
-    input.addEventListener("keydown", onKeydown);
-    input.addEventListener("blur", onBlur);
-    root.addEventListener("click", onClick);
-    return () => {
-      active = false;
-      blurGeneration += 1;
-      window.clearTimeout(blurTimer);
-      releaseReset();
-      input.removeEventListener("input", onInput);
-      input.removeEventListener("keydown", onKeydown);
-      input.removeEventListener("blur", onBlur);
-      root.removeEventListener("click", onClick);
-    };
-  }
-  function renderFormat(context) {
-    const field = formattedField(context.field);
-    const format = textFormat(field?.format);
-    const currency = field?.currency || "EUR";
-    return `<input type="${escapeHtml(context.field?.inputType || "text")}" data-format="${format ?? ""}" data-currency="${escapeHtml(currency)}"${context.attributes ?? ""}>`;
-  }
-  function mountFormat(context) {
-    const input = context.control instanceof HTMLInputElement ? context.control : context.host.querySelector("[data-format]");
-    if (!(input instanceof HTMLInputElement)) return () => void 0;
-    const format = textFormat(input.dataset.format);
-    if (!format) return () => void 0;
-    const paint = (caret) => {
-      const canonical = canonicalFormat(format, input.value);
-      const next = displayFormat(format, canonical, input.dataset.currency || "EUR");
-      const previous = input.value;
-      input.dataset.canonical = canonical;
-      if (next !== previous) {
-        input.value = next;
-        if (caret != null) {
-          const position = formatCaret(format, previous, next, caret);
-          input.setSelectionRange(position, position);
-        }
-      }
-    };
-    paint(null);
-    const onInput = () => paint(input.selectionStart);
-    const releaseReset = bindReset(context.form, () => paint(null));
-    input.addEventListener("input", onInput);
-    return () => {
-      releaseReset();
-      input.removeEventListener("input", onInput);
-    };
-  }
-  var dateRangeWidget = { render: renderInterval, mount: mountInterval };
-  var otpWidget = { render: renderOtp, mount: mountOtp };
-  var autocompleteWidget = { render: renderAutocomplete, mount: mountAutocomplete };
-  var formatWidget = { render: renderFormat, mount: mountFormat };
-  function readDateRangeValue(element) {
-    const input = element.querySelector(":scope [data-interval-value]");
-    if (!(input instanceof HTMLInputElement)) return void 0;
-    try {
-      return dateRangeValue(JSON.parse(input.value));
-    } catch {
-      return { start: null, end: null };
-    }
-  }
-  function readFormattedValue(input) {
-    return input.hasAttribute("data-format") ? input.dataset.canonical ?? "" : void 0;
-  }
-
-  // src/values.ts
-  function withPrefix(prefix, name) {
-    if (!prefix) return name ?? "undefined";
-    return `${prefix}.${name}`;
-  }
-  function assignFieldNames(host, name) {
-    const valueKey = host instanceof HTMLElement ? host.dataset.valueKey : void 0;
-    for (const input of controlsOf(host)) {
-      const service = input.dataset.fieldService;
-      if (service) assignControlName(input, `${name}.${service}`);
-      else assignControlName(input, valueKey ? `${name}.${valueKey}` : name);
-    }
-  }
-  function nameFields(root, prefix = "") {
-    for (const element of childElements(root)) {
-      if (element.hasAttribute("data-repeatable-field")) {
-        const items = mustElement(element, ":scope > [data-repeatable-field-items]").children;
-        [...items].forEach((item, index) => {
-          const name = withPrefix(prefix, `${element.dataset.repeatableField}[${index}]`);
-          assignFieldNames(item, name);
-        });
-        continue;
-      }
-      if (element.dataset.field) {
-        assignFieldNames(element, withPrefix(prefix, element.dataset.field));
-        continue;
-      }
-      if (element.dataset.repeater) {
-        const items = mustElement(element, ":scope > [data-repeater-items]").children;
-        [...items].forEach((item, index) => {
-          nameFields(item, withPrefix(prefix, `${element.dataset.repeater}[${index}]`));
-        });
-        continue;
-      }
-      if (element.tagName === "FIELDSET" || element.hasAttribute("data-row") || element.hasAttribute("data-row-fields") || element.hasAttribute("data-block")) {
-        nameFields(element, prefix);
-      }
-    }
-  }
-  function assignControlName(control, name) {
-    if (control.hasAttribute("data-select-api-search") || control.hasAttribute("data-widget-ui")) return;
-    control.name = name;
-  }
-  function readAddressElement(element) {
-    if (!(element instanceof HTMLElement) || element.dataset.widget !== "address") return void 0;
-    const input = element.querySelector("[data-address-value]");
-    if (!(input instanceof HTMLInputElement) || !input.value) return null;
-    try {
-      const value = JSON.parse(input.value);
-      if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-      const entries = Object.entries(value);
-      return entries.some(([, entry]) => String(entry ?? "").trim() !== "") ? value : null;
-    } catch {
-      return null;
-    }
-  }
-  function readPrimaryFieldElement(element) {
-    const address = readAddressElement(element);
-    if (address !== void 0) return address;
-    if (element instanceof Element) {
-      const range = readDateRangeValue(element);
-      if (range) {
-        const value = emptyValues();
-        value.start = range.start;
-        value.end = range.end;
-        return value;
-      }
-    }
-    const inputs = controlsOf(element).filter(
-      (control) => !control.hasAttribute("data-select-api-search") && !control.hasAttribute("data-widget-ui") && !control.hasAttribute("data-field-service")
-    );
-    const input = inputs[0];
-    if (!input) throw new TypeError("Missing field control");
-    if (input instanceof HTMLInputElement && input.type === "radio") {
-      const selected = inputs.find((control) => control instanceof HTMLInputElement && control.checked);
-      return selected?.value ?? null;
-    }
-    if (input instanceof HTMLInputElement && input.type === "checkbox") {
-      if (input.indeterminate) return null;
-      return input.checked;
-    }
-    if (input instanceof HTMLSelectElement && input.multiple) {
-      return [...input.selectedOptions].map((option) => option.value);
-    }
-    if (input instanceof HTMLInputElement && input.type === "file") {
-      const files = input.files;
-      if (!files) throw new TypeError("Missing files");
-      return input.multiple ? [...files] : files[0] ?? null;
-    }
-    if (input instanceof HTMLInputElement) {
-      const formatted = readFormattedValue(input);
-      if (formatted !== void 0) return formatted;
-      if (input.hasAttribute("data-empty-null") && input.value.trim() === "") return null;
-    }
-    return input.value;
-  }
-  function emptyValues() {
-    return /* @__PURE__ */ Object.create(null);
-  }
-  function readFieldElement(element) {
-    const value = readPrimaryFieldElement(element);
-    const services = controlsOf(element).filter(
-      (control) => control instanceof HTMLInputElement && control.hasAttribute("data-field-service")
-    );
-    if (!services.length) return value;
-    const valueKey = element instanceof HTMLElement ? element.dataset.valueKey || "value" : "value";
-    const combined = emptyValues();
-    combined[valueKey] = value;
-    for (const service of services) combined[service.dataset.fieldService ?? "undefined"] = service.checked;
-    return combined;
-  }
-  function readContainer(container) {
-    const values = emptyValues();
-    for (const element of childElements(container)) {
-      if (element.hasAttribute("data-repeatable-field")) {
-        const items = mustElement(element, ":scope > [data-repeatable-field-items]").children;
-        values[element.dataset.repeatableField ?? "undefined"] = [...items].map((item) => readFieldElement(item));
-        continue;
-      }
-      if (element.dataset.field) {
-        values[element.dataset.field] = readFieldElement(element);
-        continue;
-      }
-      if (element.dataset.repeater) {
-        const items = mustElement(element, ":scope > [data-repeater-items]").children;
-        values[element.dataset.repeater] = [...items].map((item) => readContainer(item));
-        continue;
-      }
-      if (element.tagName === "FIELDSET" || element.hasAttribute("data-row") || element.hasAttribute("data-row-fields") || element.hasAttribute("data-block")) {
-        Object.assign(values, readContainer(element));
-      }
-    }
-    return values;
-  }
-
   // src/address-providers.ts
   var defaultAddressParts = [
     { key: "addressLine1", label: "Adresse", group: "Essentiels" },
@@ -1425,17 +1643,6 @@ var JSDynamicForm = (() => {
   ];
   function numberOption(value, fallback, minimum = 0) {
     return Number.isFinite(value) ? Math.max(minimum, Number(value)) : fallback;
-  }
-  function safeHttpUrl(value) {
-    const text = value.trim();
-    if (!text) return "";
-    try {
-      const base = globalThis.location?.href;
-      const url = base ? new URL(text, base) : new URL(text);
-      return url.protocol === "http:" || url.protocol === "https:" ? url.href : "";
-    } catch {
-      return "";
-    }
   }
   function resolveAddressApi(field) {
     if (!field.url) throw new TypeError("An address API URL is required");
@@ -1569,9 +1776,9 @@ var JSDynamicForm = (() => {
     ui.search.value = typeof value.text === "string" ? value.text : defaultText(value, ui.parts);
     ui.input.value = jsonValue(value);
   }
-  function commitAddress(ui, value, notify) {
+  function commitAddress(ui, value, notify2) {
     paintAddressValue(ui, value);
-    if (notify) ui.notifyChange();
+    if (notify2) ui.notifyChange();
   }
   function paintAddressActive(ui) {
     const buttons = [...ui.options.querySelectorAll("[data-address-option]")].filter((element) => element instanceof HTMLButtonElement);
@@ -1637,7 +1844,7 @@ var JSDynamicForm = (() => {
       ui.options.replaceChildren();
     }
   }
-  function syncAddressParts(ui, notify) {
+  function syncAddressParts(ui, notify2) {
     const value = parseHidden(ui.input);
     for (const part of ui.partInputs) {
       const key = part.dataset.addressPart || "";
@@ -1647,13 +1854,14 @@ var JSDynamicForm = (() => {
     value.text = defaultText(value, ui.parts);
     ui.input.value = jsonValue(value);
     ui.search.value = value.text;
-    if (notify) ui.notifyChange();
+    if (notify2) ui.notifyChange();
   }
   function bindAddressEvents(ui) {
     const onSearch = () => {
       if (ui.timer !== void 0) clearTimeout(ui.timer);
       const query = ui.search.value.trim();
       if (query.length < ui.api.minLength) {
+        ui.requestToken += 1;
         ui.controller?.abort();
         closeResults(ui);
         return;
@@ -1733,6 +1941,115 @@ var JSDynamicForm = (() => {
     return bindAddressEvents(resolveAddressUi(context, field));
   }
 
+  // src/tooltips.ts
+  var tooltipSerial = 0;
+  var tooltipDismissBound = false;
+  function tooltipControl(text) {
+    const content = text?.trim() ?? "";
+    if (!content) return "";
+    tooltipSerial += 1;
+    const id = `jdf-tooltip-${tooltipSerial}`;
+    return `<button type="button" class="jdf-tooltip-trigger" aria-label="Information" aria-expanded="false" aria-describedby="${id}"><span class="jdf-tooltip-icon" aria-hidden="true"></span></button><span class="jdf-tooltip" id="${id}" role="tooltip">${escapeHtml(content)}</span>`;
+  }
+  function tooltipDelay(source) {
+    if (!source || !("tooltipDelay" in source)) return void 0;
+    const value = source.tooltipDelay;
+    const number = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+    if (!Number.isFinite(number) || number < 0) return void 0;
+    return Math.round(number);
+  }
+  function tooltipTextColor2(color) {
+    return /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(color) ? contrastColor(color) : "";
+  }
+  function syncTooltipText(form) {
+    if (typeof getComputedStyle !== "function") return;
+    const paint = (element) => {
+      const color = getComputedStyle(element).getPropertyValue("--jdf-tooltip-color").trim();
+      const text = tooltipTextColor2(color);
+      if (text) element.style.setProperty("--jdf-tooltip-text", text);
+    };
+    paint(form);
+    for (const node of form.querySelectorAll(".jdf-labelled")) {
+      if (!(node instanceof HTMLElement) || !node.style.getPropertyValue("--jdf-tooltip-color").trim()) continue;
+      paint(node);
+    }
+  }
+  function tooltipVars(color, delay) {
+    const parts = [];
+    const chosen = safeColor(color);
+    if (chosen) {
+      parts.push(`--jdf-tooltip-color: ${chosen}`);
+      const text = tooltipTextColor2(chosen);
+      if (text) parts.push(`--jdf-tooltip-text: ${text}`);
+    }
+    if (delay !== void 0) parts.push(`--jdf-tooltip-delay: ${delay}ms`);
+    if (!parts.length) return "";
+    return ` style="${escapeHtml(parts.join("; "))}"`;
+  }
+  function withTooltip(escapedLabel, text, color, delay) {
+    const tip = tooltipControl(text);
+    if (!tip) return escapedLabel;
+    return `<span class="jdf-labelled"${tooltipVars(color, delay)}>${escapedLabel}${tip}</span>`;
+  }
+  function readTooltip(source) {
+    if (source && "hideTooltip" in source && source.hideTooltip === true) return {};
+    const tooltip = source && "tooltip" in source && typeof source.tooltip === "string" ? source.tooltip : "";
+    const tooltipColor = source && "tooltipColor" in source && typeof source.tooltipColor === "string" ? source.tooltipColor : "";
+    const delay = tooltipDelay(source);
+    return {
+      ...tooltip ? { tooltip } : {},
+      ...tooltipColor ? { tooltipColor } : {},
+      ...delay !== void 0 ? { tooltipDelay: delay } : {}
+    };
+  }
+  function labelledText(text, source) {
+    const tip = readTooltip(source);
+    return withTooltip(escapeHtml(text ?? ""), tip.tooltip, tip.tooltipColor, tip.tooltipDelay);
+  }
+  function shownLabel(source, escapedLabel) {
+    const tip = readTooltip(source);
+    const label = withTooltip(escapedLabel, tip.tooltip, tip.tooltipColor, tip.tooltipDelay);
+    const attribution = addressAttribution(source);
+    return attribution ? `<span class="jdf-labelled">${label}${attribution}</span>` : label;
+  }
+  function addressAttribution(source) {
+    if (!source || !("inputType" in source) || source.inputType !== "address" || !("attributionLabel" in source) || typeof source.attributionLabel !== "string") return "";
+    const text = source.attributionLabel.trim();
+    if (!text) return "";
+    const url = "attributionUrl" in source && typeof source.attributionUrl === "string" ? safeHttpUrl(source.attributionUrl) : "";
+    const label = escapeHtml(text);
+    const id = `jdf-tooltip-${++tooltipSerial}`;
+    const icon = `<span aria-hidden="true">&copy;</span>`;
+    const trigger = url ? `<a class="jdf-attribution-trigger" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" aria-label="${label}" aria-describedby="${id}">${icon}</a>` : `<button type="button" class="jdf-tooltip-trigger jdf-attribution-trigger" aria-label="${label}" aria-expanded="false" aria-describedby="${id}">${icon}</button>`;
+    return `<span class="jdf-labelled">${trigger}<span class="jdf-tooltip" id="${id}" role="tooltip">${label}</span></span>`;
+  }
+  function closeTooltips(root) {
+    for (const trigger of root.querySelectorAll(".jdf-tooltip-trigger[aria-expanded='true']")) {
+      trigger.setAttribute("aria-expanded", "false");
+    }
+  }
+  function syncTooltipDismiss() {
+    const open = document.querySelector(".jdf-form .jdf-tooltip-trigger[aria-expanded='true']");
+    if (open && !tooltipDismissBound) {
+      document.addEventListener("pointerdown", onTooltipDismiss);
+      tooltipDismissBound = true;
+    } else if (!open && tooltipDismissBound) {
+      document.removeEventListener("pointerdown", onTooltipDismiss);
+      tooltipDismissBound = false;
+    }
+  }
+  function onTooltipDismiss(event) {
+    const target = event.target;
+    if (!(target instanceof Node)) return;
+    let changed = false;
+    for (const trigger of document.querySelectorAll(".jdf-form .jdf-tooltip-trigger[aria-expanded='true']")) {
+      if (trigger.contains(target)) continue;
+      trigger.setAttribute("aria-expanded", "false");
+      changed = true;
+    }
+    if (changed) syncTooltipDismiss();
+  }
+
   // src/address.ts
   function addressField(context) {
     if (context.field?.inputType === "address") return context.field;
@@ -1788,21 +2105,19 @@ var JSDynamicForm = (() => {
     const disabled = field.disabled === true;
     const readonly = field.readonly === true;
     const expanded = field.details === "expanded";
-    const searchLabel = field.searchLabel || "Rechercher une adresse";
-    const detailsLabel = field.detailsLabel || "D\xE9tails de l\u2019adresse";
-    const api = resolveAddressApi(field);
+    const searchLabel = field.searchLabel || context.labels?.searchAddress || "Rechercher une adresse";
+    resolveAddressApi(field);
     const groups = [...partGroups(parts)].map(
       ([group, entries], index) => groupMarkup(group, entries, value, disabled, readonly, index > 0)
     ).join("");
-    const attributionLabel = escapeHtml(api.attributionLabel);
-    const attribution = api.attributionLabel ? api.attributionUrl ? `<a class="jdf-address-attribution" href="${escapeHtml(api.attributionUrl)}" target="_blank" rel="noopener noreferrer" title="${attributionLabel}" aria-label="${attributionLabel}"><span aria-hidden="true">\xA9</span></a>` : `<span class="jdf-address-attribution" title="${attributionLabel}" role="img" aria-label="${attributionLabel}">\xA9</span>` : "";
-    const searchClass = `jdf-address-search${attribution ? " jdf-address-search-attributed" : ""}`;
+    const attribution = field.hideLabel ? addressAttribution(field) : "";
     const hiddenValue = escapeHtml(jsonValue2(value));
     const searchValue2 = escapeHtml(typeof value.text === "string" ? value.text : "");
     const inputFlags = `${disabled ? " disabled" : ""}${readonly ? " readonly" : ""}`;
-    const toggleDisabled = disabled ? " disabled" : "";
+    const slots = context.renderServiceSlots?.();
+    if (!slots) throw new TypeError("Missing address service slots");
     const config = escapeHtml(JSON.stringify(field));
-    return `<span class="jdf-address" data-address data-address-config="${config}" data-address-required="${field.required ? "true" : "false"}"><input type="hidden"${context.attributes ?? ""} data-address-value value="${hiddenValue}"><span class="${searchClass}">${attribution}<input type="search" data-widget-ui data-address-search role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" placeholder="${escapeHtml(searchLabel)}" aria-label="${escapeHtml(searchLabel)}" value="${searchValue2}"${inputFlags}><button type="button" data-address-toggle aria-expanded="${expanded ? "true" : "false"}" aria-label="${escapeHtml(detailsLabel)}"${toggleDisabled}><span class="jdf-address-caret" aria-hidden="true"></span></button></span><span class="jdf-address-results" data-address-results hidden><span class="jdf-address-status" data-address-status aria-live="polite"></span><span class="jdf-address-options" data-address-options role="listbox"></span></span><span class="jdf-address-details" data-address-details${expanded ? "" : " hidden"}>${groups}</span></span>`;
+    return `<span class="jdf-address" data-address data-address-config="${config}" data-address-required="${field.required ? "true" : "false"}">${attribution}<input type="hidden"${context.attributes ?? ""} data-address-value value="${hiddenValue}"><span class="jdf-address-search jdf-control-frame">${slots.left}<input type="search" data-widget-ui data-address-search role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" placeholder="${escapeHtml(searchLabel)}" aria-label="${escapeHtml(searchLabel)}" value="${searchValue2}"${inputFlags}>${slots.right}</span><span class="jdf-address-results" data-address-results hidden><span class="jdf-address-status" data-address-status aria-live="polite"></span><span class="jdf-address-options" data-address-options role="listbox"></span></span><span class="jdf-address-details" data-address-details${expanded ? "" : " hidden"}>${groups}</span></span>`;
   }
   function mountAddress(context) {
     return bindAddressSession(context, addressField(context));
@@ -2106,10 +2421,10 @@ ZW|263|Zimbabwe|0
   function matchCountry(digits, preferred) {
     for (let length = Math.min(3, digits.length); length >= 1; length -= 1) {
       const prefix = digits.slice(0, length);
-      const matches = phoneCountries.filter((country) => country.dial === prefix);
-      if (!matches.length) continue;
-      if (preferred && matches.some((country) => country.iso === preferred.iso)) return preferred;
-      return matches.find((country) => MAIN.has(country.iso)) ?? matches[0];
+      const matches2 = phoneCountries.filter((country) => country.dial === prefix);
+      if (!matches2.length) continue;
+      if (preferred && matches2.some((country) => country.iso === preferred.iso)) return preferred;
+      return matches2.find((country) => MAIN.has(country.iso)) ?? matches2[0];
     }
     return void 0;
   }
@@ -2171,7 +2486,10 @@ ZW|263|Zimbabwe|0
   function renderPhone(context) {
     const country = configuredCountry(context.field);
     const listId = `jdf-phone-${Math.random().toString(36).slice(2, 8)}`;
-    return `<span class="jdf-phone" data-phone data-default-country="${country.iso}"><input class="jdf-phone-number" type="tel" inputmode="tel" autocomplete="tel-national" data-format="phone"${context.attributes ?? ""}><button type="button" class="jdf-phone-toggle" data-phone-toggle aria-haspopup="listbox" aria-expanded="false" aria-controls="${listId}"><img class="jdf-phone-flag" data-phone-flag alt="" width="20" height="15" decoding="async" referrerpolicy="no-referrer"><span data-phone-iso></span><span data-phone-dial></span></button><span class="jdf-phone-menu" data-phone-menu hidden><input type="search" class="jdf-phone-search" data-widget-ui data-phone-search autocomplete="off" aria-label="Rechercher un pays" aria-autocomplete="list" aria-controls="${listId}" aria-expanded="false" placeholder="Pays, FR ou +33"><span class="jdf-phone-list" id="${listId}" role="listbox" data-phone-list></span></span></span>`;
+    const countryLabel = escapeHtml(context.labels?.searchCountry || "Rechercher un pays");
+    const countryPlaceholder = escapeHtml(context.labels?.countryPlaceholder || "Pays, FR ou +33");
+    const autocomplete = context.attributes?.includes("autocomplete=") ? "" : ` autocomplete="tel-national"`;
+    return `<span class="jdf-phone" data-phone data-default-country="${country.iso}"><input class="jdf-phone-number" type="tel" inputmode="tel"${autocomplete} data-format="phone"${context.attributes ?? ""}><button type="button" class="jdf-phone-toggle" data-phone-toggle aria-haspopup="listbox" aria-expanded="false" aria-controls="${listId}"><img class="jdf-phone-flag" data-phone-flag alt="" width="20" height="15" decoding="async" referrerpolicy="no-referrer"><span data-phone-iso></span><span data-phone-dial></span></button><span class="jdf-phone-menu" data-phone-menu hidden><input type="search" class="jdf-phone-search" data-widget-ui data-phone-search autocomplete="off" aria-label="${countryLabel}" aria-autocomplete="list" aria-controls="${listId}" aria-expanded="false" placeholder="${countryPlaceholder}"><span class="jdf-phone-list" id="${listId}" role="listbox" data-phone-list></span></span></span>`;
   }
   function flagImage(iso) {
     const image = document.createElement("img");
@@ -2221,7 +2539,7 @@ ZW|263|Zimbabwe|0
       iso.textContent = selected.iso;
       dial.textContent = `+${selected.dial}`;
       button.setAttribute("aria-label", `${selected.name}, +${selected.dial}`);
-      button.disabled = input.disabled || input.readOnly;
+      button.disabled = disabledWithoutVisibility(input) || input.readOnly;
       search.disabled = button.disabled;
     };
     const paint = (caret) => {
@@ -2249,10 +2567,10 @@ ZW|263|Zimbabwe|0
       list.replaceChildren();
     };
     const renderList = (query, activeIndex) => {
-      const matches = phoneCountries.filter((country) => countryMatches(country, query));
-      const current = matches.length ? (activeIndex + matches.length) % matches.length : -1;
+      const matches2 = phoneCountries.filter((country) => countryMatches(country, query));
+      const current = matches2.length ? (activeIndex + matches2.length) % matches2.length : -1;
       list.replaceChildren();
-      matches.forEach((country, index) => {
+      matches2.forEach((country, index) => {
         const option = document.createElement("button");
         option.type = "button";
         option.className = "jdf-phone-option";
@@ -2403,6 +2721,7 @@ ZW|263|Zimbabwe|0
     if ((field.inputType === "text" || field.inputType === "search") && field.appearance === "autocomplete") return "text-autocomplete";
     if (field.inputType === "text" && field.appearance === "otp") return "text-otp";
     if ((field.inputType === "text" || field.inputType === "tel") && field.format === "phone") return "phone";
+    if (field.inputType === "number" && (field.format === "currency" || field.format === "percent")) return "text-format";
     if ((field.inputType === "text" || field.inputType === "tel") && field.format) return "text-format";
     if (field.inputType === "file" && field.appearance === "dropzone") return "file-dropzone";
     if (field.inputType === "select" && field.appearance === "dual-list") return "select-dual-list";
@@ -2489,11 +2808,11 @@ ZW|263|Zimbabwe|0
     const initial = context.host.dataset.initialState || "null";
     let state = initial === "true" || initial === "false" ? initial : "null";
     let fromKeyboard = false;
-    const apply = (next, notify) => {
+    const apply = (next, notify2) => {
       state = next;
       applyCheckboxState(input, state);
       paintCheckboxLabel(context.host, state);
-      if (notify) context.notifyChange();
+      if (notify2) context.notifyChange();
     };
     apply(state, false);
     const restore = () => {
@@ -2677,7 +2996,10 @@ ZW|263|Zimbabwe|0
     const selectedLabel = field.selectedLabel || "S\xE9lectionn\xE9s";
     const toRight = field.addAllLabel || "Tout vers la droite";
     const toLeft = field.removeAllLabel || "Tout vers la gauche";
-    return `<span class="jdf-dual" data-dual-list><select class="jdf-dual-native"${context.attributes ?? ""} tabindex="-1" aria-hidden="true">${options}</select><span class="jdf-dual-available"><span class="jdf-dual-heading"><span>${escapeHtml(availableLabel)}</span><button type="button" data-dual-add-all aria-label="${escapeHtml(toRight)}" title="${escapeHtml(toRight)}">\u203A</button></span><span class="jdf-dual-control">${searchBox("list-search", field.availableSearchLabel || "Recherche", field.searchable)}<select multiple data-widget-ui data-available-list size="8" aria-label="${escapeHtml(availableLabel)}"></select></span></span><span class="jdf-dual-selected"><span class="jdf-dual-heading"><button type="button" data-dual-remove-all aria-label="${escapeHtml(toLeft)}" title="${escapeHtml(toLeft)}">\u2039</button><span>${escapeHtml(selectedLabel)}</span></span><span class="jdf-dual-control">${searchBox("selected-search", field.selectedSearchLabel || "Recherche", field.searchable)}<select multiple data-widget-ui data-selected-list size="8" aria-label="${escapeHtml(selectedLabel)}"></select></span></span><p data-dual-status aria-live="polite"></p></span>`;
+    const slots = context.renderServiceSlots?.();
+    const surface = slots ? " jdf-list-surface" : "";
+    const caret = `<span class="jdf-dual-caret" aria-hidden="true"></span>`;
+    return `<span class="jdf-dual${surface}" data-dual-list>${slots?.left ?? ""}<select class="jdf-dual-native"${context.attributes ?? ""} tabindex="-1" aria-hidden="true">${options}</select><span class="jdf-dual-available"><span class="jdf-dual-heading"><span>${escapeHtml(availableLabel)}</span><button type="button" data-dual-add-all aria-label="${escapeHtml(toRight)}" title="${escapeHtml(toRight)}">${caret}</button></span><span class="jdf-dual-control">${searchBox("list-search", field.availableSearchLabel || "Recherche", field.searchable)}<select multiple data-widget-ui data-available-list size="8" aria-label="${escapeHtml(availableLabel)}"></select></span></span><span class="jdf-dual-selected"><span class="jdf-dual-heading"><button type="button" data-dual-remove-all aria-label="${escapeHtml(toLeft)}" title="${escapeHtml(toLeft)}">${caret}</button><span>${escapeHtml(selectedLabel)}</span></span><span class="jdf-dual-control">${searchBox("selected-search", field.selectedSearchLabel || "Recherche", field.searchable)}<select multiple data-widget-ui data-selected-list size="8" aria-label="${escapeHtml(selectedLabel)}"></select></span></span>${slots?.right ?? ""}<p data-dual-status aria-live="polite"></p></span>`;
   }
   function listValues(list) {
     return [...list.selectedOptions].map((option) => option.value);
@@ -2694,7 +3016,7 @@ ZW|263|Zimbabwe|0
     const availableSearch = root.querySelector("[data-list-search]");
     const selectedSearch = root.querySelector("[data-selected-search]");
     const status = root.querySelector("[data-dual-status]");
-    const buttons = [...root.querySelectorAll("button")].filter((button) => button instanceof HTMLButtonElement);
+    const buttons = [...root.querySelectorAll("[data-dual-add-all], [data-dual-remove-all]")].filter((button) => button instanceof HTMLButtonElement);
     const paint = (message = "") => {
       const availableQuery = availableSearch instanceof HTMLInputElement ? availableSearch.value.trim().toLocaleLowerCase() : "";
       const selectedQuery = selectedSearch instanceof HTMLInputElement ? selectedSearch.value.trim().toLocaleLowerCase() : "";
@@ -2718,7 +3040,7 @@ ZW|263|Zimbabwe|0
       if (availableCountElement) availableCountElement.textContent = String(availableCount);
       if (selectedCountElement) selectedCountElement.textContent = String(selectedCount);
       if (status instanceof HTMLElement) status.textContent = message;
-      const disabled = select.disabled;
+      const disabled = disabledWithoutVisibility(select);
       available.disabled = disabled;
       selected.disabled = disabled;
       for (const button of buttons) button.disabled = disabled;
@@ -2764,6 +3086,8 @@ ZW|263|Zimbabwe|0
         paint();
       }, 0);
     };
+    const onNative = () => paint();
+    select.addEventListener("input", onNative);
     root.addEventListener("click", onClick);
     available.addEventListener("dblclick", onDoubleClick);
     selected.addEventListener("dblclick", onDoubleClick);
@@ -2774,6 +3098,7 @@ ZW|263|Zimbabwe|0
     context.form.addEventListener("reset", onReset);
     paint();
     return () => {
+      select.removeEventListener("input", onNative);
       root.removeEventListener("click", onClick);
       available.removeEventListener("dblclick", onDoubleClick);
       selected.removeEventListener("dblclick", onDoubleClick);
@@ -2815,7 +3140,8 @@ ZW|263|Zimbabwe|0
     rangeUnderflow: "La valeur est inf\xE9rieure au minimum.",
     rangeOverflow: "La valeur est sup\xE9rieure au maximum.",
     stepMismatch: "La valeur n\u2019est pas un pas autoris\xE9.",
-    badInput: "La valeur n\u2019est pas valide."
+    badInput: "La valeur n\u2019est pas valide.",
+    sameAsMismatch: "La valeur doit \xEAtre identique."
   };
   var SKIP_INPUT_TYPES = /* @__PURE__ */ new Set(["button", "submit", "reset", "image", "hidden"]);
   var formStates = /* @__PURE__ */ new WeakMap();
@@ -2865,6 +3191,19 @@ ZW|263|Zimbabwe|0
       }
     }
     return { form: asMessages(errors?.form), fields };
+  }
+  function validMessages(value) {
+    return typeof value === "string" || Array.isArray(value) && value.every((item) => typeof item === "string");
+  }
+  function isFormErrors(value) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+    if (Object.keys(value).some((key) => key !== "form" && key !== "fields")) return false;
+    const form = readOwn(value, "form");
+    const fields = readOwn(value, "fields");
+    if (form !== void 0 && !validMessages(form)) return false;
+    if (fields === void 0) return true;
+    if (!fields || typeof fields !== "object" || Array.isArray(fields)) return false;
+    return Object.values(fields).every(validMessages);
   }
   function configuredMessage(state, key) {
     const local = readOwn(state.messages, key);
@@ -2984,7 +3323,8 @@ ZW|263|Zimbabwe|0
     return true;
   }
   function collectDateRangeError(fields, input) {
-    if (!(input instanceof HTMLInputElement) || !input.hasAttribute("data-interval-value")) return false;
+    if (!(input instanceof HTMLInputElement)) return false;
+    if (!input.hasAttribute("data-interval-value") && !input.hasAttribute("data-period-value")) return false;
     if (!input.disabled && input.validationMessage) addFieldMessage(fields, input.name, input.validationMessage);
     return true;
   }
@@ -2994,10 +3334,35 @@ ZW|263|Zimbabwe|0
     addFieldMessage(fields, input.name, input.validationMessage);
     return true;
   }
+  function sameFormValue(left, right) {
+    if (left === right) return true;
+    if (left == null || right == null) return false;
+    if (typeof left === "object" || typeof right === "object") return JSON.stringify(left) === JSON.stringify(right);
+    return String(left) === String(right);
+  }
+  function primaryControl(host) {
+    return controlsOf(host).find(
+      (control) => !control.hasAttribute("data-widget-ui") && !control.hasAttribute("data-select-api-search") && !control.hasAttribute("data-field-service") && !control.hasAttribute("data-period-value")
+    ) ?? null;
+  }
+  function collectSameAs(form, state, fields) {
+    for (const host of form.querySelectorAll("[data-same-as]")) {
+      if (!(host instanceof HTMLElement) || host.closest("[data-jdf-hidden]")) continue;
+      const otherName = host.dataset.sameAs;
+      if (!otherName) continue;
+      const other = findNamedField(host, otherName);
+      if (!(other instanceof HTMLElement) || other.closest("[data-jdf-hidden]")) continue;
+      if (sameFormValue(readFieldElement(host), readFieldElement(other))) continue;
+      const input = primaryControl(host);
+      if (!input || input.disabled) continue;
+      addFieldMessage(fields, input.name, messageFor(state, input, "sameAsMismatch"));
+    }
+  }
   function collectBuiltIn(form, state) {
     const fields = /* @__PURE__ */ new Map();
     const seen = /* @__PURE__ */ new Set();
     for (const input of controlsOf(form)) {
+      if (input.closest("[data-jdf-hidden]")) continue;
       if (input.hasAttribute("data-widget-ui")) continue;
       if (collectAddressError(state, fields, input)) continue;
       if (collectDateRangeError(fields, input)) continue;
@@ -3006,6 +3371,7 @@ ZW|263|Zimbabwe|0
       if (input instanceof HTMLInputElement && input.type === "radio") collectRadioError(form, state, fields, input, seen);
       else collectControlError(state, fields, input);
     }
+    collectSameAs(form, state, fields);
     return { form: [], fields };
   }
   function mergeErrorLists(builtIn, external) {
@@ -3073,7 +3439,7 @@ ${fieldPart}`;
     if (!element) return "";
     const copy = element.cloneNode(true);
     if (!(copy instanceof Element)) return "";
-    for (const node of copy.querySelectorAll(".jdf-tooltip, .jdf-tooltip-trigger")) node.remove();
+    for (const node of copy.querySelectorAll(".jdf-tooltip, .jdf-tooltip-trigger, .jdf-attribution-trigger")) node.remove();
     return copy.textContent?.replace(/\s+/g, " ").trim() ?? "";
   }
   function labelFrom(element) {
@@ -3086,7 +3452,7 @@ ${fieldPart}`;
     if (labelled) return visibleLabelText(labelled);
     const text = [...label?.childNodes ?? []].find((node) => node instanceof Text && node.textContent.trim() !== "");
     if (text?.textContent.trim()) return text.textContent.trim();
-    const caption = element.querySelector(":scope > .jdf-trigger-frame .jdf-field-label, :scope > .jdf-field-label");
+    const caption = element.querySelector(":scope > .jdf-trigger-frame .jdf-field-label, :scope > .jdf-field-label, :scope > .jdf-combined > .jdf-combined-label");
     return visibleLabelText(caption);
   }
   function fieldLabel(input) {
@@ -3108,46 +3474,58 @@ ${fieldPart}`;
     });
   }
   function paintFieldError(form, name, messages) {
-    const controls = controlsNamed(form, name).filter((element) => !SKIP_INPUT_TYPES.has(element.type));
+    const controls = controlsNamed(form, name).filter(
+      (element) => !SKIP_INPUT_TYPES.has(element.type) || element.hasAttribute("data-address-value")
+    );
     const input = controls[0];
     const host = input?.closest("[data-repeatable-field-item], [data-field]");
     const slot = host?.querySelector(":scope > [data-field-error]");
     if (!(host instanceof HTMLElement) || !(slot instanceof HTMLElement)) return null;
     host.classList.add("jdf-invalid");
+    if (slot.hidden) slot.id = `${form.id}-error-${slug(name)}`;
     slot.hidden = false;
-    slot.id = `${form.id}-error-${slug(name)}`;
     for (const message of messages) {
       const line = document.createElement("p");
       line.textContent = message;
       slot.append(line);
     }
     assignControlIds(form, controls);
+    let surface = null;
     for (const control of controls) {
-      control.setAttribute("aria-invalid", "true");
-      control.setAttribute("aria-describedby", slot.id);
+      markInvalid(control, slot.id);
       mirrorSelectApiValidity(control, slot.id);
       mirrorCompositeValidity(control, slot.id);
+      if (control.hasAttribute("data-address-value")) {
+        const search = control.closest("[data-address]")?.querySelector("[data-address-search]");
+        if (search instanceof HTMLInputElement) {
+          if (!search.id) search.id = `${form.id}-field-${slug(name)}-address`;
+          markInvalid(search, slot.id);
+          surface = search;
+        }
+      }
       showErrorMark(control);
     }
-    return input ?? null;
+    return surface ?? input ?? null;
   }
   var UNMARKED_INPUT_TYPES = /* @__PURE__ */ new Set(["checkbox", "radio", "hidden", "range", "color", "button", "submit", "reset", "image"]);
+  function markInvalid(control, descriptionId) {
+    control.setAttribute("aria-invalid", "true");
+    const descriptions = (control.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean);
+    if (!descriptions.includes(descriptionId)) control.setAttribute("aria-describedby", [...descriptions, descriptionId].join(" "));
+  }
   function mirrorSelectApiValidity(control, descriptionId) {
     const host = control.closest("[data-select-api]");
     if (!(host instanceof HTMLElement)) return;
     const surface = host.dataset.appearance === "tags" ? host.querySelector("[data-select-api-search]") : host.querySelector("[data-select-api-toggle]");
     if (!(surface instanceof HTMLElement) || surface === control) return;
-    surface.setAttribute("aria-invalid", "true");
-    const descriptions = (surface.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean);
-    if (!descriptions.includes(descriptionId)) surface.setAttribute("aria-describedby", [...descriptions, descriptionId].join(" "));
+    markInvalid(surface, descriptionId);
   }
   function mirrorCompositeValidity(control, descriptionId) {
     const host = control.closest("[data-interval], [data-otp]");
     if (!(host instanceof HTMLElement)) return;
     for (const surface of host.querySelectorAll("[data-range-start], [data-range-end], [data-otp-box]")) {
       if (!(surface instanceof HTMLElement) || surface === control) continue;
-      surface.setAttribute("aria-invalid", "true");
-      surface.setAttribute("aria-describedby", descriptionId);
+      markInvalid(surface, descriptionId);
     }
   }
   function showErrorMark(control) {
@@ -3236,8 +3614,9 @@ ${fieldPart}`;
     }
     paintBanner(form, { general, fields });
   }
-  function focusErrors(form) {
-    const input = form.querySelector(".jdf-invalid input, .jdf-invalid select, .jdf-invalid textarea");
+  function focusErrors(form, name) {
+    const marked = name ? controlsNamed(form, name)[0] : form.querySelector(".jdf-invalid [aria-invalid='true']");
+    const input = marked instanceof HTMLElement ? marked : form.querySelector(".jdf-invalid input, .jdf-invalid select, .jdf-invalid textarea");
     if (input instanceof HTMLElement) {
       const host = input.closest("[data-select-api]");
       const selectApi = host instanceof HTMLElement && host.dataset.appearance === "tags" ? host.querySelector("[data-select-api-search]") : host?.querySelector("[data-select-api-toggle]");
@@ -3269,11 +3648,23 @@ ${fieldPart}`;
     if (focus && hasAnyError(errors)) focusErrors(form);
     return !hasAnyError(errors);
   }
-  function setFormErrors(form, errors = {}) {
+  function setFormErrors(form, source = {}, adapter) {
+    const errors = adapter ? adapter(source) : source;
+    if (!isFormErrors(errors)) throw new TypeError("Invalid form errors");
     const state = errorState(form);
     state.external = normalizeErrors(errors);
     state.signature = "";
     applyValidation(form);
+  }
+  function clearEditedFieldError(form, target) {
+    let control = isFormControl(target) ? target : null;
+    if (control?.hasAttribute("data-widget-ui") || control?.hasAttribute("data-select-api-search")) {
+      if (!control.matches("[data-address-search], [data-address-part]")) return false;
+      const host = control.closest("[data-repeatable-field-item], [data-field]");
+      control = host instanceof HTMLElement ? primaryControl(host) : null;
+    }
+    if (!control?.name) return false;
+    return errorState(form).external.fields.delete(control.name);
   }
   function clearFormErrors(form) {
     const state = errorState(form);
@@ -3288,6 +3679,16 @@ ${fieldPart}`;
     state.signature = "";
     return applyValidation(form, { focus });
   }
+  function validateSubmission(form) {
+    const state = errorState(form);
+    state.showBuiltIn = true;
+    state.signature = "";
+    applyValidation(form);
+    const builtIn = collectBuiltIn(form, state);
+    const valid = !hasAnyError(builtIn);
+    if (!valid) focusErrors(form, builtIn.fields.keys().next().value);
+    return valid;
+  }
   function refreshErrors(form) {
     const state = formStates.get(form);
     if (!state) return;
@@ -3295,6 +3696,60 @@ ${fieldPart}`;
     if (!state.showBuiltIn && external.form.length === 0 && external.fields.size === 0) return;
     state.signature = "";
     applyValidation(form);
+  }
+
+  // src/visibility.ts
+  function ruleOf(node) {
+    const raw = node.getAttribute("data-visible-when");
+    if (!raw) return null;
+    try {
+      const value = JSON.parse(raw);
+      if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+      const field = value.field;
+      if (typeof field !== "string" || !field) return null;
+      return value;
+    } catch {
+      return null;
+    }
+  }
+  function filled(value) {
+    if (typeof value === "boolean") return value;
+    if (value == null) return false;
+    if (typeof value === "string") return value.trim() !== "";
+    if (Array.isArray(value)) return value.length > 0;
+    if (value instanceof File) return true;
+    if (typeof value === "object") return Object.values(value).some((entry) => filled(entry));
+    return true;
+  }
+  function sameScalar(actual, expected) {
+    if (typeof expected === "boolean" || expected === null) return actual === expected;
+    if (actual == null) return expected === "";
+    return String(actual) === String(expected);
+  }
+  function matches(actual, rule) {
+    const hasEquals = Object.hasOwn(rule, "equals");
+    const list = Array.isArray(rule.in) ? rule.in : void 0;
+    if (!hasEquals && !list) return filled(actual);
+    if (hasEquals && sameScalar(actual, rule.equals)) return true;
+    return list?.some((item) => sameScalar(actual, item)) ?? false;
+  }
+  function watched(node, fieldName) {
+    const field = findNamedField(node, fieldName);
+    return field ? readFieldElement(field) : void 0;
+  }
+  function applyVisibility(form) {
+    for (const node of form.querySelectorAll("[data-visible-when]")) {
+      if (!(node instanceof HTMLElement)) continue;
+      const rule = ruleOf(node);
+      const show = rule ? matches(watched(node, rule.field), rule) : true;
+      node.hidden = !show;
+      if (show) node.removeAttribute("data-jdf-hidden");
+      else node.setAttribute("data-jdf-hidden", "");
+    }
+    for (const control of form.querySelectorAll("input[name], select[name], textarea[name], button[name]")) {
+      if (!(control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement || control instanceof HTMLButtonElement)) continue;
+      setVisibilityDisabled(control, Boolean(control.closest("[data-jdf-hidden]")));
+    }
   }
 
   // src/widget-hosts.ts
@@ -3323,7 +3778,9 @@ ${fieldPart}`;
       const name = host.dataset.widget ?? "";
       const widget = state.widgets[name];
       if (!widget) throw new TypeError(`Missing widget ${name}`);
-      const control = controlsOf(host).find((candidate) => !candidate.hasAttribute("data-widget-ui")) ?? null;
+      const control = controlsOf(host).find(
+        (candidate) => !candidate.hasAttribute("data-widget-ui") && !candidate.hasAttribute("data-select-api-search") && !candidate.hasAttribute("data-field-service") && !candidate.hasAttribute("data-period-value")
+      ) ?? null;
       const rawField = host.dataset.widgetField;
       const fieldIndex = rawField == null ? Number.NaN : Number(rawField);
       const field = Number.isInteger(fieldIndex) && fieldIndex >= 0 ? state.widgetFields[fieldIndex] : void 0;
@@ -3348,14 +3805,26 @@ ${fieldPart}`;
     const number = Number.parseInt(String(value), 10);
     return Number.isFinite(number) && number >= 0 ? number : fallback;
   }
+  function ownButton(item, selector, itemSelector) {
+    for (const button of item.querySelectorAll(selector)) {
+      if (button instanceof HTMLButtonElement && button.closest(itemSelector) === item) return button;
+    }
+    return null;
+  }
+  function setButtonDisabled(button, disabled) {
+    if (button) button.disabled = disabled;
+  }
   function updateRepeater(element) {
-    const items = mustElement(element, ":scope > [data-repeater-items]").children;
+    const items = [...mustElement(element, ":scope > [data-repeater-items]").children];
     const minItems = positiveInteger(element.dataset.minItems, 0);
     const maxItems = element.dataset.maxItems === "" ? Number.POSITIVE_INFINITY : positiveInteger(element.dataset.maxItems, Number.POSITIVE_INFINITY);
     mustButton(element, ":scope > [data-repeater-add]").disabled = items.length >= maxItems;
-    for (const removeButton of element.querySelectorAll(":scope > [data-repeater-items] > [data-repeater-item] > [data-repeater-remove]")) {
-      if (removeButton instanceof HTMLButtonElement) removeButton.disabled = items.length <= minItems;
-    }
+    items.forEach((item, index) => {
+      if (!(item instanceof HTMLElement)) return;
+      setButtonDisabled(ownButton(item, "[data-repeater-up]", "[data-repeater-item]"), index === 0);
+      setButtonDisabled(ownButton(item, "[data-repeater-down]", "[data-repeater-item]"), index === items.length - 1);
+      setButtonDisabled(ownButton(item, "[data-repeater-remove]", "[data-repeater-item]"), items.length <= minItems);
+    });
   }
   function exclusiveServiceControls(repeatable, name) {
     const items = mustElement(repeatable, ":scope > [data-repeatable-field-items]").children;
@@ -3365,7 +3834,7 @@ ${fieldPart}`;
       )
     );
   }
-  function normalizeExclusiveService(repeatable, name, changed, notify = false) {
+  function normalizeExclusiveService(repeatable, name, changed, notify2 = false) {
     const controls = exclusiveServiceControls(repeatable, name);
     if (!controls.length) return;
     let selected = changed?.checked ? changed : controls.find((control) => control.checked);
@@ -3376,23 +3845,52 @@ ${fieldPart}`;
       const checked = control === selected;
       if (control.checked === checked) continue;
       control.checked = checked;
-      if (notify) control.dispatchEvent(new Event("change", { bubbles: true }));
+      if (notify2) control.dispatchEvent(new Event("change", { bubbles: true }));
     }
   }
-  function normalizeExclusiveServices(repeatable, notify = false) {
+  function normalizeExclusiveServices(repeatable, notify2 = false) {
     const names = new Set(
       [...repeatable.querySelectorAll("input[data-field-service][data-service-exclusive]")].filter((input) => input.closest("[data-repeatable-field]") === repeatable).map((input) => input instanceof HTMLInputElement ? input.dataset.fieldService ?? "" : "").filter(Boolean)
     );
-    for (const name of names) normalizeExclusiveService(repeatable, name, void 0, notify);
+    for (const name of names) normalizeExclusiveService(repeatable, name, void 0, notify2);
   }
   function updateRepeatableField(element) {
-    const items = mustElement(element, ":scope > [data-repeatable-field-items]").children;
+    const items = [...mustElement(element, ":scope > [data-repeatable-field-items]").children];
     const minItems = positiveInteger(element.dataset.minItems, 1);
     const maxItems = element.dataset.maxItems === "" ? Number.POSITIVE_INFINITY : positiveInteger(element.dataset.maxItems, Number.POSITIVE_INFINITY);
     mustButton(element, ":scope > [data-repeatable-field-add]").disabled = element.hasAttribute("data-disabled") || items.length >= maxItems;
-    for (const removeButton of element.querySelectorAll("[data-repeatable-field-remove]")) {
-      if (removeButton instanceof HTMLButtonElement) removeButton.disabled = items.length <= minItems;
+    items.forEach((item, index) => {
+      if (!(item instanceof HTMLElement)) return;
+      const disabled = element.hasAttribute("data-disabled");
+      setButtonDisabled(ownButton(item, "[data-repeatable-field-up]", "[data-repeatable-field-item]"), disabled || index === 0);
+      setButtonDisabled(ownButton(item, "[data-repeatable-field-down]", "[data-repeatable-field-item]"), disabled || index === items.length - 1);
+      setButtonDisabled(ownButton(item, "[data-repeatable-field-remove]", "[data-repeatable-field-item]"), disabled || items.length <= minItems);
+    });
+  }
+  function setItemCount(form, host, itemsSelector, count) {
+    const items = mustElement(host, itemsSelector);
+    const template = host.querySelector(":scope > template");
+    while (items.children.length > count) {
+      const last = items.lastElementChild;
+      if (last instanceof HTMLElement) {
+        releaseWidgets(form, last);
+        releasePeriods(last);
+      }
+      last?.remove();
     }
+    if (items.children.length < count && !(template instanceof HTMLTemplateElement)) throw new TypeError("Missing template");
+    while (items.children.length < count && template instanceof HTMLTemplateElement) {
+      items.append(template.content.cloneNode(true));
+    }
+    return [...items.children].filter((element) => element instanceof HTMLElement);
+  }
+  function moveWithin(parent, item, direction) {
+    const siblings = [...parent.children];
+    const next = siblings[siblings.indexOf(item) + direction];
+    if (!(next instanceof HTMLElement)) return false;
+    if (direction < 0) parent.insertBefore(item, next);
+    else parent.insertBefore(next, item);
+    return true;
   }
   function togglePassword(button) {
     const control = button.closest(".jdf-password-control");
@@ -3421,7 +3919,10 @@ ${fieldPart}`;
     normalizeExclusiveServices(repeatable, true);
     mountSelectApis(repeatable);
     mountWidgets(form, repeatable);
+    mountPeriods(form, repeatable);
     syncTriggerFields(repeatable);
+    applyVisibility(form);
+    syncClearActions(repeatable);
     refreshErrors(form);
   }
   function removeRepeatableItem(form, button) {
@@ -3429,6 +3930,7 @@ ${fieldPart}`;
     const repeatable = closestElement(button, "[data-repeatable-field]");
     const item = closestElement(button, "[data-repeatable-field-item]");
     releaseWidgets(form, item);
+    releasePeriods(item);
     item.remove();
     nameFields(form);
     updateRepeatableField(repeatable);
@@ -3451,7 +3953,35 @@ ${fieldPart}`;
     }
     mountSelectApis(repeater);
     mountWidgets(form, repeater);
+    mountPeriods(form, repeater);
     syncTriggerFields(repeater);
+    applyVisibility(form);
+    syncClearActions(repeater);
+    refreshErrors(form);
+  }
+  function moveRepeatableItem(form, button, direction) {
+    if (button instanceof HTMLButtonElement && button.disabled) return;
+    const repeatable = closestElement(button, "[data-repeatable-field]");
+    const item = closestElement(button, "[data-repeatable-field-item]");
+    if (!(item.parentElement instanceof HTMLElement) || !moveWithin(item.parentElement, item, direction)) return;
+    nameFields(form);
+    updateRepeatableField(repeatable);
+    normalizeExclusiveServices(repeatable, true);
+    refreshErrors(form);
+  }
+  function moveRepeaterItem(form, button, direction) {
+    if (button instanceof HTMLButtonElement && button.disabled) return;
+    const repeater = closestElement(button, "[data-repeater]");
+    const item = closestElement(button, "[data-repeater-item]");
+    if (!(item.parentElement instanceof HTMLElement) || !moveWithin(item.parentElement, item, direction)) return;
+    nameFields(form);
+    updateRepeater(repeater);
+    for (const repeatable of repeater.querySelectorAll("[data-repeatable-field]")) {
+      if (repeatable instanceof HTMLElement) {
+        updateRepeatableField(repeatable);
+        normalizeExclusiveServices(repeatable);
+      }
+    }
     refreshErrors(form);
   }
   function removeRepeaterItem(form, button) {
@@ -3459,117 +3989,252 @@ ${fieldPart}`;
     const repeater = closestElement(button, "[data-repeater]");
     const item = closestElement(button, "[data-repeater-item]");
     releaseWidgets(form, item);
+    releasePeriods(item);
     item.remove();
     nameFields(form);
     updateRepeater(repeater);
     refreshErrors(form);
   }
 
-  // src/tooltips.ts
-  var tooltipSerial = 0;
-  var tooltipDismissBound = false;
-  function tooltipControl(text) {
-    const content = text?.trim() ?? "";
-    if (!content) return "";
-    tooltipSerial += 1;
-    const id = `jdf-tooltip-${tooltipSerial}`;
-    return `<button type="button" class="jdf-tooltip-trigger" aria-label="Information" aria-expanded="false" aria-describedby="${id}"><span class="jdf-tooltip-icon" aria-hidden="true"></span></button><span class="jdf-tooltip" id="${id}" role="tooltip">${escapeHtml(content)}</span>`;
+  // src/write.ts
+  function owns(values, key) {
+    return Object.hasOwn(values, key);
   }
-  function tooltipDelay(source) {
-    if (!source || !("tooltipDelay" in source)) return void 0;
-    const value = source.tooltipDelay;
-    const number = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
-    if (!Number.isFinite(number) || number < 0) return void 0;
-    return Math.round(number);
+  function notify(control) {
+    control.dispatchEvent(new Event("input", { bubbles: true }));
   }
-  function tooltipTextColor2(color) {
-    return /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(color) ? contrastColor(color) : "";
+  function primaryControls(element) {
+    return controlsOf(element).filter(
+      (control) => !control.hasAttribute("data-select-api-search") && !control.hasAttribute("data-widget-ui") && !control.hasAttribute("data-field-service") && !control.hasAttribute("data-period-value")
+    );
   }
-  function syncTooltipText(form) {
-    if (typeof getComputedStyle !== "function") return;
-    const paint = (element) => {
-      const color = getComputedStyle(element).getPropertyValue("--jdf-tooltip-color").trim();
-      const text = tooltipTextColor2(color);
-      if (text) element.style.setProperty("--jdf-tooltip-text", text);
-    };
-    paint(form);
-    for (const node of form.querySelectorAll(".jdf-labelled")) {
-      if (!(node instanceof HTMLElement) || !node.style.getPropertyValue("--jdf-tooltip-color").trim()) continue;
-      paint(node);
+  function writeAddress(element, value) {
+    const hidden = element.querySelector("[data-address-value]");
+    if (!(hidden instanceof HTMLInputElement)) return;
+    const next = {};
+    for (const [key, entry] of Object.entries(value)) {
+      if (typeof entry === "string") next[key] = entry;
+    }
+    hidden.value = JSON.stringify(next);
+    const search = element.querySelector("[data-address-search]");
+    if (search instanceof HTMLInputElement) search.value = next.text ?? "";
+    for (const part of element.querySelectorAll("[data-address-part]")) {
+      if (!(part instanceof HTMLInputElement)) continue;
+      part.value = next[part.dataset.addressPart || ""] ?? "";
     }
   }
-  function tooltipVars(color, delay) {
-    const parts = [];
-    const chosen = safeColor(color);
-    if (chosen) {
-      parts.push(`--jdf-tooltip-color: ${chosen}`);
-      const text = tooltipTextColor2(chosen);
-      if (text) parts.push(`--jdf-tooltip-text: ${text}`);
-    }
-    if (delay !== void 0) parts.push(`--jdf-tooltip-delay: ${delay}ms`);
-    if (!parts.length) return "";
-    return ` style="${escapeHtml(parts.join("; "))}"`;
+  function writeInterval(element, value) {
+    const hidden = element.querySelector("[data-interval-value]");
+    if (!(hidden instanceof HTMLInputElement)) return false;
+    const start = element.querySelector("[data-range-start]");
+    const end = element.querySelector("[data-range-end]");
+    const startValue = typeof value.start === "string" ? value.start : "";
+    const endValue = typeof value.end === "string" ? value.end : "";
+    if (start instanceof HTMLInputElement) start.value = startValue;
+    if (end instanceof HTMLInputElement) end.value = endValue;
+    hidden.value = JSON.stringify({ start: startValue, end: endValue });
+    if (start instanceof HTMLInputElement) notify(start);
+    return true;
   }
-  function withTooltip(escapedLabel, text, color, delay) {
-    const tip = tooltipControl(text);
-    if (!tip) return escapedLabel;
-    return `<span class="jdf-labelled"${tooltipVars(color, delay)}>${escapedLabel}${tip}</span>`;
-  }
-  function readTooltip(source) {
-    if (source && "hideTooltip" in source && source.hideTooltip === true) return {};
-    const tooltip = source && "tooltip" in source && typeof source.tooltip === "string" ? source.tooltip : "";
-    const tooltipColor = source && "tooltipColor" in source && typeof source.tooltipColor === "string" ? source.tooltipColor : "";
-    const delay = tooltipDelay(source);
-    return {
-      ...tooltip ? { tooltip } : {},
-      ...tooltipColor ? { tooltipColor } : {},
-      ...delay !== void 0 ? { tooltipDelay: delay } : {}
-    };
-  }
-  function labelledText(text, source) {
-    const tip = readTooltip(source);
-    return withTooltip(escapeHtml(text ?? ""), tip.tooltip, tip.tooltipColor, tip.tooltipDelay);
-  }
-  function shownLabel(source, escapedLabel) {
-    const tip = readTooltip(source);
-    return withTooltip(escapedLabel, tip.tooltip, tip.tooltipColor, tip.tooltipDelay);
-  }
-  function closeTooltips(root) {
-    for (const trigger of root.querySelectorAll(".jdf-tooltip-trigger[aria-expanded='true']")) {
-      trigger.setAttribute("aria-expanded", "false");
+  function paintOtp2(element, value) {
+    const otp = element.querySelector("[data-otp]");
+    if (!(otp instanceof HTMLElement)) return;
+    for (const [index, box] of [...otp.querySelectorAll("[data-otp-box]")].entries()) {
+      if (box instanceof HTMLInputElement) box.value = value[index] ?? "";
     }
   }
-  function syncTooltipDismiss() {
-    const open = document.querySelector(".jdf-form .jdf-tooltip-trigger[aria-expanded='true']");
-    if (open && !tooltipDismissBound) {
-      document.addEventListener("pointerdown", onTooltipDismiss);
-      tooltipDismissBound = true;
-    } else if (!open && tooltipDismissBound) {
-      document.removeEventListener("pointerdown", onTooltipDismiss);
-      tooltipDismissBound = false;
+  function writePeriod(element, value) {
+    const root = element.querySelector("[data-period]");
+    if (!(root instanceof HTMLElement)) return;
+    const start = root.querySelector("[data-range-start]");
+    const end = root.querySelector("[data-range-end]");
+    if (start instanceof HTMLInputElement) start.value = typeof value.start === "string" ? value.start : "";
+    if (end instanceof HTMLInputElement) end.value = typeof value.end === "string" ? value.end : "";
+    if (start instanceof HTMLInputElement) notify(start);
+  }
+  function writePrimary(element, value) {
+    const inputs = primaryControls(element);
+    const input = inputs[0];
+    if (!input) return;
+    if (input instanceof HTMLInputElement && input.type === "file") {
+      if (value == null) input.value = "";
+      return;
+    }
+    if (input instanceof HTMLInputElement && input.type === "radio") {
+      const expected = value == null ? "" : String(value);
+      for (const control of inputs) {
+        if (control instanceof HTMLInputElement) control.checked = control.value === expected;
+      }
+      return;
+    }
+    if (input instanceof HTMLInputElement && input.type === "checkbox") {
+      if (value === null && element.dataset.widget === "checkbox-tristate") {
+        input.checked = false;
+        input.indeterminate = true;
+      } else {
+        input.indeterminate = false;
+        input.checked = value === true;
+      }
+      return;
+    }
+    if (input instanceof HTMLSelectElement && input.multiple) {
+      const selected = new Set(Array.isArray(value) ? value.map((item) => String(item)) : []);
+      for (const option of input.options) option.selected = selected.has(option.value);
+      const widget = element.querySelector("[data-select-api]");
+      if (widget instanceof HTMLElement) syncSelectApi(widget);
+      if (element.querySelector("[data-dual-list]")) notify(input);
+      return;
+    }
+    if (input instanceof HTMLSelectElement) {
+      input.value = value == null ? "" : String(value);
+      const widget = element.querySelector("[data-select-api]");
+      if (widget instanceof HTMLElement) syncSelectApi(widget);
+      return;
+    }
+    if (input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement) {
+      input.value = value == null ? "" : String(value);
+      paintOtp2(element, input.value);
+      if (input.hasAttribute("data-format")) notify(input);
     }
   }
-  function onTooltipDismiss(event) {
-    const target = event.target;
-    if (!(target instanceof Node)) return;
-    let changed = false;
-    for (const trigger of document.querySelectorAll(".jdf-form .jdf-tooltip-trigger[aria-expanded='true']")) {
-      if (trigger.contains(target)) continue;
-      trigger.setAttribute("aria-expanded", "false");
-      changed = true;
+  function isRecord(value) {
+    return Boolean(value) && typeof value === "object" && !Array.isArray(value) && !(value instanceof File);
+  }
+  function writeFieldElement(element, value) {
+    const services = controlsOf(element).filter(
+      (control) => control instanceof HTMLInputElement && control.hasAttribute("data-field-service")
+    );
+    const period = element.querySelector(":scope [data-period]");
+    let primary = value;
+    if ((services.length || period) && isRecord(value)) {
+      const key = element.dataset.valueKey || "value";
+      primary = readOwn(value, key);
+      for (const service of services) service.checked = readOwn(value, service.dataset.fieldService || "") === true;
+      if (period) writePeriod(element, value);
     }
-    if (changed) syncTooltipDismiss();
+    if (element.dataset.widget === "address" && (primary === null || isRecord(primary))) {
+      writeAddress(element, primary ?? {});
+      return;
+    }
+    if ((primary === null || isRecord(primary)) && writeInterval(element, primary ?? {})) return;
+    writePrimary(element, primary);
+  }
+  function clearFieldElement(element) {
+    writeFieldElement(element, null);
+    const widget = element.querySelector("[data-select-api]");
+    if (widget instanceof HTMLElement) widget.dataset.selected = "";
+    const search = element.querySelector("[data-address-search]");
+    if (search instanceof HTMLInputElement) search.dispatchEvent(new Event("input", { bubbles: true }));
+    const control = primaryControls(element)[0];
+    if (!control) throw new TypeError("Missing field control");
+    control.dispatchEvent(new Event("input", { bubbles: true }));
+    control.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  function writeContainer(form, container, values) {
+    for (const element of childElements(container)) {
+      if (element.hasAttribute("data-repeatable-field")) {
+        const name = element.dataset.repeatableField ?? "";
+        if (!owns(values, name)) continue;
+        const value = readOwn(values, name);
+        const rows = Array.isArray(value) ? value : [];
+        const items = setItemCount(form, element, ":scope > [data-repeatable-field-items]", rows.length);
+        for (const [index, item] of items.entries()) writeFieldElement(item, rows[index]);
+        continue;
+      }
+      if (element.dataset.field) {
+        const name = element.dataset.field;
+        if (!owns(values, name)) continue;
+        writeFieldElement(element, readOwn(values, name));
+        continue;
+      }
+      if (element.dataset.repeater) {
+        const name = element.dataset.repeater ?? "";
+        if (!owns(values, name)) continue;
+        const value = readOwn(values, name);
+        const rows = Array.isArray(value) ? value : [];
+        const items = setItemCount(form, element, ":scope > [data-repeater-items]", rows.length);
+        items.forEach((item, index) => {
+          const row = rows[index];
+          if (row && typeof row === "object" && !Array.isArray(row) && !(row instanceof File)) writeContainer(form, item, row);
+        });
+        continue;
+      }
+      if (element.tagName === "FIELDSET" || element.hasAttribute("data-row") || element.hasAttribute("data-row-fields") || element.hasAttribute("data-block")) {
+        writeContainer(form, element, values);
+      }
+    }
+  }
+  function syncCopies(form, target) {
+    if (form.hasAttribute("data-jdf-writing")) return;
+    const jobs = [];
+    for (const host of form.querySelectorAll("[data-copy-from]")) {
+      if (!(host instanceof HTMLElement)) continue;
+      const fromName = host.dataset.copyFrom;
+      const toName = host.dataset.copyTo;
+      if (!fromName || !toName) continue;
+      const box = host.querySelector("input[type='checkbox']");
+      if (!(box instanceof HTMLInputElement) || !box.checked) continue;
+      const from = findNamedField(host, fromName);
+      const to = findNamedField(host, toName);
+      if (!from || !to) continue;
+      if (to.contains(target) || !(from.contains(target) || host.contains(target))) continue;
+      jobs.push({ from, to });
+    }
+    if (!jobs.length) return;
+    form.setAttribute("data-jdf-writing", "");
+    try {
+      for (const job of jobs) writeFieldElement(job.to, readFieldElement(job.from));
+    } finally {
+      form.removeAttribute("data-jdf-writing");
+    }
+  }
+  function applyCheckedCopies(form) {
+    for (const host of form.querySelectorAll("[data-copy-from]")) {
+      if (!(host instanceof HTMLElement)) continue;
+      const box = host.querySelector("input[type='checkbox']");
+      if (box instanceof HTMLInputElement && box.checked) syncCopies(form, box);
+    }
+  }
+  function finishWrite(form) {
+    nameFields(form);
+    for (const repeatable of form.querySelectorAll("[data-repeatable-field]")) {
+      if (!(repeatable instanceof HTMLElement)) continue;
+      updateRepeatableField(repeatable);
+      normalizeExclusiveServices(repeatable);
+    }
+    for (const repeater of form.querySelectorAll("[data-repeater]")) {
+      if (repeater instanceof HTMLElement) updateRepeater(repeater);
+    }
+    mountSelectApis(form);
+    mountWidgets(form);
+    mountPeriods(form);
+    syncTriggerFields(form);
+    applyVisibility(form);
+    applyCheckedCopies(form);
+    syncClearActions(form);
+    refreshErrors(form);
+  }
+  function writeForm(form, values) {
+    form.setAttribute("data-jdf-writing", "");
+    try {
+      writeContainer(form, form, values);
+    } finally {
+      form.removeAttribute("data-jdf-writing");
+    }
+    finishWrite(form);
   }
 
   // src/form-events.ts
   function onFormSubmit(event) {
     const form = event.currentTarget;
     if (!(form instanceof HTMLFormElement)) return;
-    if (validateForm(form)) return;
+    if (validateSubmission(form)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
   }
   function onFormEdit(event) {
+    const form = event.currentTarget;
+    if (!(form instanceof HTMLFormElement) || form.hasAttribute("data-jdf-writing")) return;
     const target = event.target;
     if (target instanceof HTMLInputElement && target.hasAttribute("data-service-exclusive")) {
       const repeatable = target.closest("[data-repeatable-field]");
@@ -3585,8 +4250,11 @@ ${fieldPart}`;
       const widget = search.closest("[data-select-api]");
       querySelectApi(widget instanceof HTMLElement ? widget : null);
     }
-    const form = event.currentTarget;
-    if (!(form instanceof HTMLFormElement) || !errorState(form).showBuiltIn) return;
+    const cleared = target instanceof Element && clearEditedFieldError(form, target);
+    if (target instanceof Element) syncCopies(form, target);
+    syncClearActions(form);
+    applyVisibility(form);
+    if (!cleared && !errorState(form).showBuiltIn) return;
     applyValidation(form);
   }
   function onFormReset(event) {
@@ -3600,6 +4268,10 @@ ${fieldPart}`;
         if (widget instanceof HTMLElement) syncSelectApi(widget);
       }
       syncTriggerFields(form);
+      applyVisibility(form);
+      applyCheckedCopies(form);
+      syncClearActions(form);
+      if (errorState(form).showBuiltIn) applyValidation(form);
     }, 0);
   }
   function onRenderedClick(event) {
@@ -3652,6 +4324,14 @@ ${fieldPart}`;
     }
     closeTooltips(form);
     syncTooltipDismiss();
+    const clear = target.closest("[data-field-clear]");
+    if (clear instanceof HTMLButtonElement) {
+      if (clear.hidden || clear.matches(":disabled")) return;
+      const field = clear.closest("[data-repeatable-field-item], [data-field]");
+      if (!(field instanceof HTMLElement)) throw new TypeError("Missing clearable field");
+      clearFieldElement(field);
+      return;
+    }
     const clickedWidget = target.closest("[data-select-api]");
     for (const widget of form.querySelectorAll("[data-select-api]")) {
       if (widget !== clickedWidget && widget instanceof HTMLElement) closeSelectApi(widget);
@@ -3692,10 +4372,18 @@ ${fieldPart}`;
     if (passwordButton instanceof HTMLElement) return togglePassword(passwordButton);
     const addFieldButton = target.closest("[data-repeatable-field-add]");
     if (addFieldButton instanceof HTMLElement) return addRepeatableItem(form, addFieldButton);
+    const repeatableUp = target.closest("[data-repeatable-field-up]");
+    if (repeatableUp instanceof HTMLElement) return moveRepeatableItem(form, repeatableUp, -1);
+    const repeatableDown = target.closest("[data-repeatable-field-down]");
+    if (repeatableDown instanceof HTMLElement) return moveRepeatableItem(form, repeatableDown, 1);
     const removeFieldButton = target.closest("[data-repeatable-field-remove]");
     if (removeFieldButton instanceof HTMLElement) return removeRepeatableItem(form, removeFieldButton);
     const addButton = target.closest("[data-repeater-add]");
     if (addButton instanceof HTMLElement) return addRepeaterItem(form, addButton);
+    const repeaterUp = target.closest("[data-repeater-up]");
+    if (repeaterUp instanceof HTMLElement) return moveRepeaterItem(form, repeaterUp, -1);
+    const repeaterDown = target.closest("[data-repeater-down]");
+    if (repeaterDown instanceof HTMLElement) return moveRepeaterItem(form, repeaterDown, 1);
     const removeButton = target.closest("[data-repeater-remove]");
     if (removeButton instanceof HTMLElement) removeRepeaterItem(form, removeButton);
   }
@@ -3717,11 +4405,18 @@ ${fieldPart}`;
     };
   }
 
+  // src/radius.ts
+  var CSS_LENGTH = /^(?:0+(?:\.0+)?|\.0+|(?:\d+(?:\.\d+)?|\.\d+)(?:px|em|rem|ex|rex|ch|rch|cap|rcap|ic|ric|lh|rlh|vw|vh|vi|vb|vmin|vmax|svw|svh|svi|svb|svmin|svmax|lvw|lvh|lvi|lvb|lvmin|lvmax|dvw|dvh|dvi|dvb|dvmin|dvmax|cm|mm|q|in|pt|pc|%))$/i;
+  function isValidRadius(value) {
+    return typeof value === "string" && CSS_LENGTH.test(value);
+  }
+
   // src/render-html.ts
   function positiveInteger2(value, fallback) {
     const number = Number.parseInt(String(value), 10);
     return Number.isFinite(number) && number >= 0 ? number : fallback;
   }
+  var fieldLabelSerial = 0;
   function isTemplate(value) {
     return typeof value === "function";
   }
@@ -3753,7 +4448,7 @@ ${fieldPart}`;
     return `<div${elementAttributes(node, "jdf-block")} data-block>${renderNodes(node.fields, templates, session)}</div>`;
   }
   function renderFieldset(node, templates, session) {
-    return `<fieldset><legend>${labelledText(node.legend, node)}</legend>${renderNodes(node.fields, templates, session)}</fieldset>`;
+    return `<fieldset${elementAttributes(node)}><legend>${labelledText(node.legend, node)}</legend>${renderNodes(node.fields, templates, session)}</fieldset>`;
   }
   function renderNode(node, templates, session) {
     if (!node) return "";
@@ -3811,12 +4506,35 @@ ${fieldPart}`;
     const scheme = value === "light" || value === "dark" ? value : "auto";
     return ` data-jdf-color-scheme="${scheme}"`;
   }
-  function elementAttributes(node, className = "") {
+  function behaviorAttributes(node) {
+    if (!node) return "";
+    const parts = [];
+    const rule = node.visibleWhen;
+    if (rule && typeof rule.field === "string" && rule.field) {
+      const payload = { field: rule.field };
+      if (rule.equals !== void 0) payload.equals = rule.equals;
+      if (Array.isArray(rule.in)) payload.in = rule.in;
+      parts.push(attribute("data-visible-when", JSON.stringify(payload)));
+    }
+    if (typeof node.sameAs === "string" && node.sameAs) parts.push(attribute("data-same-as", node.sameAs));
+    const copy = node.copy;
+    if (copy && typeof copy.from === "string" && typeof copy.to === "string") {
+      parts.push(attribute("data-copy-from", copy.from), attribute("data-copy-to", copy.to));
+    }
+    return parts.join("");
+  }
+  function elementAttributes(node, className = "", extraStyle = "") {
     const classes = [className, node?.class].filter(Boolean).join(" ");
     const classAttr = classes ? ` class="${escapeHtml(classes)}"` : "";
-    const style = cssText(node?.style);
+    const style = [cssText(node?.style), extraStyle].filter(Boolean).join("; ");
     const styleAttr = style ? ` style="${escapeHtml(style)}"` : "";
-    return `${classAttr}${styleAttr}`;
+    return `${classAttr}${styleAttr}${behaviorAttributes(node)}`;
+  }
+  function moveButtons(upLabel, downLabel, upName, downName, verticalPosition) {
+    const up = escapeHtml(upLabel);
+    const down = escapeHtml(downLabel);
+    const caret = `<span class="jdf-move-caret" aria-hidden="true"></span>`;
+    return `<span class="jdf-move"${optionalAttribute("data-vertical-position", verticalPosition)}><button type="button" data-${upName} aria-label="${up}" title="${up}">${caret}</button><button type="button" data-${downName} aria-label="${down}" title="${down}">${caret}</button></span>`;
   }
   var builtInInput = ({ type, attributes }) => `<input type="${escapeHtml(type)}"${attributes}>`;
   function widgetHost({ widget, initialState, widgetField }) {
@@ -3828,17 +4546,30 @@ ${fieldPart}`;
   function isActionInput(type) {
     return type === "button" || type === "submit" || type === "reset" || type === "image";
   }
-  var builtInField = ({ field, name, label, control, help, widget, initialState, widgetField }) => {
-    const valueKey = field?.services?.length ? ` data-value-key="${escapeHtml(field.valueKey || "value")}"` : "";
-    const host = `<div${elementAttributes(field)} data-field="${name}"${valueKey}${widgetHost({ widget, initialState, widgetField })}>`;
+  function valueKeyAttribute(field) {
+    if (!field || !field.services?.length && !activePeriod(field)) return "";
+    return ` data-value-key="${escapeHtml(field.valueKey || "value")}"`;
+  }
+  function periodMarkup(field) {
+    return field ? renderFieldPeriod(field) : "";
+  }
+  function withoutTrailingPeriod(markup, period) {
+    if (!period) return markup;
+    const index = markup.lastIndexOf(period);
+    if (index < 0) return markup;
+    return markup.slice(0, index) + markup.slice(index + period.length);
+  }
+  var builtInField = ({ field, name, label, control, help, widget, initialState, widgetField, combinedChrome }) => {
+    const host = `<div${elementAttributes(field)} data-field="${name}"${valueKeyAttribute(field)}${widgetHost({ widget, initialState, widgetField })}>`;
     const note = help ?? "";
-    if (field?.services?.length) return `${host}${control}${note}</div>`;
+    const period = periodMarkup(field);
+    if (field?.services?.length || combinedChrome) return `${host}${control}${period}${note}</div>`;
     const text = field?.hideLabel ? "" : shownLabel(field, label ?? "");
     if (isActionInput(field?.inputType)) {
-      if (!text) return `${host}<label>${control}</label>${note}</div>`;
-      return `${host}<span class="jdf-field-label">${text}</span>${note}${control}</div>`;
+      if (!text) return `${host}<label>${control}</label>${period}${note}</div>`;
+      return `${host}<span class="jdf-field-label">${text}</span>${note}${control}${period}</div>`;
     }
-    return `${host}<label>${text}${note}${control}</label></div>`;
+    return `${host}<label>${text}${note}${control}</label>${period}</div>`;
   };
   var builtInRow = ({ node, content }) => {
     const rowLabel = node && "label" in node && typeof node.label === "string" ? node.label : "";
@@ -3849,7 +4580,13 @@ ${fieldPart}`;
     input: builtInInput,
     password: ({ field, attributes }) => field?.revealable ? `<span class="jdf-password-control jdf-control-frame"><input type="password"${attributes}><button class="jdf-password-toggle" type="button" data-password-toggle aria-label="Afficher le mot de passe" aria-pressed="false"><span class="jdf-password-show" aria-hidden="true">\u{1F441}</span><span class="jdf-password-hide" aria-hidden="true">\u{1F648}</span></button></span>` : `<input type="password"${attributes}>`,
     textarea: ({ attributes, value }) => `<textarea${attributes}>${escapeHtml(value || "")}</textarea>`,
-    select: ({ attributes, options }) => `<select${attributes}>${options}</select>`,
+    select: ({ field, label, attributes, options, renderServiceSlots }) => {
+      const accessibleLabel = field?.multiple && renderServiceSlots && !field.hideLabel && label ? ` aria-label="${label}"` : "";
+      const select = `<select${attributes}${accessibleLabel}>${options}</select>`;
+      if (!field?.multiple || !renderServiceSlots) return select;
+      const slots = renderServiceSlots();
+      return `<span class="jdf-multiselect jdf-list-surface">${slots.left}${select}${slots.right}</span>`;
+    },
     selectapi: selectApiControl,
     radio: ({ attributes, options }) => Array.isArray(options) ? options.map(
       (option) => `<label class="jdf-radio-option"><input type="radio"${attributes} value="${escapeHtml(option.value)}"${option.checked ? " checked" : ""}><span>${escapeHtml(option.label)}</span></label>`
@@ -3861,7 +4598,7 @@ ${fieldPart}`;
     row: builtInRow,
     field: builtInField,
     fieldTypes: {
-      checkbox: ({ field, name, label, control, help, widget, initialState, widgetField }) => {
+      checkbox: ({ field, name, label, control, help, widget, initialState, widgetField, servicesRendered }) => {
         const legend = field?.hideLabel ? "" : `<legend>${shownLabel(field, label ?? "")}</legend>`;
         const styledAppearance = field?.appearance === "button" || field?.appearance === "icon";
         const appearance = styledAppearance ? ` data-appearance="${field.appearance}"` : "";
@@ -3870,25 +4607,30 @@ ${fieldPart}`;
         const helpInCaption = !legend && !button;
         const beforeControl = legend ? helpText : "";
         const afterControl = !legend && button ? helpText : "";
-        return `<fieldset${elementAttributes(field, "jdf-checkbox-group")} data-field="${name}"${appearance}${widgetHost({ widget, initialState, widgetField })}>${legend}${beforeControl}${checkboxOption(field, control ?? "", helpInCaption ? helpText : "")}${afterControl}</fieldset>`;
+        const option = servicesRendered ? control ?? "" : checkboxOption(field, control ?? "", helpInCaption ? helpText : "");
+        const content = field && !servicesRendered ? servicesControl(field, option, "", false, false, "", [], "span") : option;
+        return `<fieldset${elementAttributes(field, "jdf-checkbox-group")} data-field="${name}"${appearance}${valueKeyAttribute(field)}${widgetHost({ widget, initialState, widgetField })}>${legend}${beforeControl}${content}${afterControl}${periodMarkup(field)}</fieldset>`;
       },
-      radio: ({ field, name, label, control, help, widget, widgetField }) => {
+      radio: ({ field, name, label, control, help, widget, widgetField, servicesRendered }) => {
         const legend = field?.hideLabel ? "" : `<legend>${shownLabel(field, label ?? "")}</legend>`;
         const appearance = field?.appearance === "button" ? ` data-appearance="button"` : "";
-        return `<fieldset${elementAttributes(field, "jdf-radio-group")} data-field="${name}"${appearance}${widgetHost({ widget, widgetField })}>${legend}${help ?? ""}<div class="jdf-radio-options">${control}</div></fieldset>`;
+        const options = servicesRendered ? control ?? "" : `<div class="jdf-radio-options">${control}</div>`;
+        const content = field && !servicesRendered ? servicesControl(field, options, "", false, false, "", [], "span") : options;
+        return `<fieldset${elementAttributes(field, "jdf-radio-group")} data-field="${name}"${appearance}${valueKeyAttribute(field)}${widgetHost({ widget, widgetField })}>${legend}${help ?? ""}${content}${periodMarkup(field)}</fieldset>`;
       },
       selectapi: ({ field, name, label, control, help }) => {
         const title = field?.hideLabel ? "" : `<span class="jdf-field-label">${shownLabel(field, label ?? "")}</span>`;
-        return `<div${elementAttributes(field)} data-field="${name}">${title}${help ?? ""}${control}</div>`;
+        return `<div${elementAttributes(field)} data-field="${name}"${valueKeyAttribute(field)}>${title}${help ?? ""}${control}${periodMarkup(field)}</div>`;
       },
       address: ({ field, name, label, control, help, widget, widgetField }) => {
         const title = field?.hideLabel ? "" : `<span class="jdf-field-label">${shownLabel(field, label ?? "")}</span>`;
-        return `<div${elementAttributes(field)} data-field="${name}"${widgetHost({ widget, widgetField })}>${title}${help ?? ""}${control}</div>`;
+        return `<div${elementAttributes(field)} data-field="${name}"${valueKeyAttribute(field)}${widgetHost({ widget, widgetField })}>${title}${help ?? ""}${control}${periodMarkup(field)}</div>`;
       },
-      trigger: ({ field, name, label, control, help, widget, initialState, widgetField }) => {
+      trigger: ({ field, name, label, control, help, widget, initialState, widgetField, servicesRendered, renderServiceSlots }) => {
         const title = field?.hideLabel ? "" : `<span class="jdf-field-label">${shownLabel(field, label ?? "")}</span>`;
-        const servicesLeft = triggerServiceGroup(field, "left");
-        const servicesRight = triggerServiceGroup(field, "right");
+        const slots = renderServiceSlots?.();
+        const servicesLeft = slots?.left ?? (servicesRendered ? "" : triggerServiceGroup(field, "left"));
+        const servicesRight = slots?.right ?? (servicesRendered ? "" : triggerServiceGroup(field, "right"));
         const heading = title || servicesLeft || servicesRight ? `<div class="jdf-trigger-heading">${servicesLeft}${title}${servicesRight}</div>` : "";
         const lines = triggerPreviewLines(field?.previewLines);
         const more = escapeHtml(triggerLabel(field?.moreLabel, "Lire la suite"));
@@ -3903,8 +4645,7 @@ ${fieldPart}`;
         const disabled = field?.disabled ? " disabled" : "";
         const named = label ? ` aria-label="${label}"` : "";
         const emptyAttr = emptyLabel ? ` data-empty-label="${escapeHtml(emptyLabel)}"` : "";
-        const valueKey = field?.services?.length ? ` data-value-key="${escapeHtml(field.valueKey || "value")}"` : "";
-        return `<div${elementAttributes(field, "jdf-trigger")} data-field="${name}" data-trigger-field data-preview-lines="${lines}" data-more-label="${more}" data-less-label="${less}"${emptyAttr}${valueKey}${widgetHost({ widget, initialState, widgetField })}><div class="jdf-trigger-frame" style="--jdf-trigger-lines: ${lines}">${heading}${help ?? ""}<button type="button" class="jdf-trigger-open" data-trigger-open${named}${disabled}><span class="jdf-trigger-preview${emptyClass}" data-trigger-preview${emptyState}>${preview}</span></button><button type="button" class="jdf-trigger-more" data-trigger-more hidden aria-expanded="false"${disabled}>${more}</button>${control ?? ""}</div></div>`;
+        return `<div${elementAttributes(field, "jdf-trigger")} data-field="${name}" data-trigger-field data-preview-lines="${lines}" data-more-label="${more}" data-less-label="${less}"${emptyAttr}${valueKeyAttribute(field)}${widgetHost({ widget, initialState, widgetField })}><div class="jdf-trigger-frame" style="--jdf-trigger-lines: ${lines}">${heading}${help ?? ""}<button type="button" class="jdf-trigger-open" data-trigger-open${named}${disabled}><span class="jdf-trigger-preview${emptyClass}" data-trigger-preview${emptyState}>${preview}</span></button><button type="button" class="jdf-trigger-more" data-trigger-more hidden aria-expanded="false"${disabled}>${more}</button>${control ?? ""}</div>${periodMarkup(field)}</div>`;
       }
     }
   };
@@ -3924,25 +4665,89 @@ ${fieldPart}`;
   function triggerServiceGroup(field, side) {
     const services = (field?.services ?? []).filter((service) => side === "left" ? service.position === "left" : service.position !== "left");
     if (!services.length) return "";
-    return `<span class="jdf-trigger-services jdf-trigger-services-${side}">${services.map(serviceMarkup).join("")}</span>`;
+    return `<span class="jdf-trigger-services jdf-trigger-services-${side}">${services.map((service) => serviceMarkup(service, field?.disabled)).join("")}</span>`;
   }
-  function serviceMarkup(service) {
+  function serviceMarkup(service, disabled = false) {
     const checked = service.checked ? " checked" : "";
     const exclusive = service.exclusive ? " data-service-exclusive" : "";
     const required = service.required ? " data-service-required" : "";
     const icons = `${serviceIcon("false", service.stateIcons?.false, "\u25CB")}${serviceIcon("true", service.stateIcons?.true, "\u25CF")}`;
     const title = escapeHtml(service.title);
     const help = escapeHtml(service.help || service.title);
-    return `<label class="jdf-field-service" title="${help}"><input type="checkbox" data-field-service="${escapeHtml(service.name)}" aria-label="${title}"${checked}${exclusive}${required}><span class="jdf-service-icons" title="${help}">${icons}</span></label>`;
+    return `<label class="jdf-field-service" title="${help}"${optionalAttribute("data-vertical-position", service.verticalPosition)}><input type="checkbox" data-field-service="${escapeHtml(service.name)}" aria-label="${title}"${checked}${exclusive}${required}${flag("disabled", disabled)}><span class="jdf-service-icons" title="${help}">${icons}</span></label>`;
   }
-  function servicesControl(field, control, label, showLabel, framed = true, help = "") {
-    if (!field.services?.length) return control;
-    const left = field.services.filter((service) => service.position === "left").map(serviceMarkup).join("");
-    const right = field.services.filter((service) => service.position !== "left").map(serviceMarkup).join("");
-    const title = showLabel && !field.hideLabel ? `<span class="jdf-combined-label">${shownLabel(field, label)}</span>` : "";
+  function supportsClearAction(field) {
+    const clearableTypes = [
+      "text",
+      "email",
+      "search",
+      "tel",
+      "url",
+      "password",
+      "number",
+      "date",
+      "datetime-local",
+      "month",
+      "week",
+      "time",
+      "textarea",
+      "select",
+      "selectapi",
+      "address",
+      "date-range",
+      "time-range",
+      "datetime-range",
+      "file",
+      "trigger"
+    ];
+    return (!field.widget || field.widget === "address") && clearableTypes.includes(field.inputType ?? "");
+  }
+  function hasServiceChrome(field, actions) {
+    return Boolean(field.services?.length || actions.length || supportsClearAction(field));
+  }
+  function fieldActions(field, labels) {
+    const actions = [];
+    if (field.clearable === true && supportsClearAction(field)) {
+      const disabled = field.disabled || field.readonly ? " disabled" : "";
+      const label = escapeHtml(labels.clear);
+      actions.push({ markup: `<button type="button" class="jdf-service-action" data-field-clear aria-label="${label}" title="${label}" hidden${disabled}><span aria-hidden="true">\u232B</span></button>` });
+    }
+    if (field.inputType === "address" && (!field.widget || field.widget === "address")) {
+      const label = escapeHtml(field.detailsLabel || "D\xE9tails de l\u2019adresse");
+      const expanded = field.details === "expanded" ? "true" : "false";
+      const disabled = field.disabled ? " disabled" : "";
+      actions.unshift({ markup: `<button type="button" class="jdf-service-action" data-address-toggle aria-expanded="${expanded}" aria-label="${label}" title="${label}"${disabled}><span class="jdf-address-caret" aria-hidden="true"></span></button>` });
+    }
+    return actions;
+  }
+  function serviceGroups(field, actions = []) {
+    const entries = [
+      ...(field.services ?? []).map((service) => ({
+        position: service.position,
+        verticalPosition: service.verticalPosition,
+        markup: serviceMarkup(service, field.disabled)
+      })),
+      ...actions
+    ];
+    const group = (side) => {
+      const sideEntries = entries.filter((entry) => side === "left" ? entry.position === "left" : entry.position !== "left");
+      const content = [
+        ...sideEntries.filter((entry) => entry.verticalPosition !== "bottom"),
+        ...sideEntries.filter((entry) => entry.verticalPosition === "bottom")
+      ].map((entry) => entry.markup).join("");
+      return `<span class="jdf-combined-services jdf-combined-services-${side}">${content}</span>`;
+    };
+    return { left: group("left"), right: group("right") };
+  }
+  function servicesControl(field, control, label, showLabel, framed = true, help = "", actions = [], mainTag = "label", repeatable = false, servicesRendered = false, labelFor = "") {
+    if (!hasServiceChrome(field, actions)) return control;
+    const title = showLabel && !field.hideLabel ? labelFor ? `<label class="jdf-combined-label" for="${labelFor}">${shownLabel(field, label)}</label>` : `<span class="jdf-combined-label">${shownLabel(field, label)}</span>` : "";
     const note = showLabel ? help : "";
+    if (servicesRendered) return showLabel ? `<span class="jdf-combined">${title}${note}${control}</span>` : control;
+    const { left, right } = serviceGroups(field, actions);
     const frame = framed ? " jdf-control-frame" : "";
-    return `<span class="jdf-combined">${title}${note}<span class="jdf-combined-row${frame}"><span class="jdf-combined-services jdf-combined-services-left">${left}</span><label class="jdf-combined-main">${control}</label><span class="jdf-combined-services jdf-combined-services-right">${right}</span></span></span>`;
+    const repeatableClass = repeatable ? " jdf-repeatable-control-frame" : "";
+    return `<span class="jdf-combined">${title}${note}<span class="jdf-combined-row${frame}${repeatableClass}">${left}<${mainTag} class="jdf-combined-main">${control}</${mainTag}>${right}</span></span>`;
   }
   function switchColorStyle(field) {
     const colors = field.stateColors;
@@ -3987,6 +4792,8 @@ ${fieldPart}`;
     const valueKey = field.valueKey?.trim() || "value";
     const names = /* @__PURE__ */ new Set();
     for (const service of field.services) {
+      validatePosition(service.position, "service position");
+      validateVerticalPosition(service.verticalPosition, "service verticalPosition");
       if (!service.name || names.has(service.name) || service.name === valueKey) {
         throw new TypeError(`Field service names must be unique and different from "${valueKey}"`);
       }
@@ -3999,14 +4806,57 @@ ${fieldPart}`;
       names.add(service.name);
     }
   }
+  function validatePosition(position, name) {
+    if (position !== void 0 && position !== "left" && position !== "right") {
+      throw new TypeError(`${name} must be "left" or "right"`);
+    }
+  }
+  function validateVerticalPosition(position, name) {
+    if (position !== void 0 && position !== "top" && position !== "bottom") {
+      throw new TypeError(`${name} must be "top" or "bottom"`);
+    }
+  }
+  function validateFieldPeriod(field) {
+    const period = field.period;
+    if (period == null || period === false) return;
+    if (period !== true && (typeof period !== "object" || Array.isArray(period))) {
+      throw new TypeError("Field period must be true or an object");
+    }
+    if (field.inputType === "date-range" || field.inputType === "time-range" || field.inputType === "datetime-range") {
+      throw new TypeError("A period cannot be added to an interval field");
+    }
+    const valueKey = field.valueKey?.trim() || "value";
+    if (valueKey === "start" || valueKey === "end") {
+      throw new TypeError(`Field value key "${valueKey}" is reserved by period`);
+    }
+    for (const service of field.services ?? []) {
+      if (service.name === "start" || service.name === "end") {
+        throw new TypeError(`Field service "${service.name}" is reserved by period`);
+      }
+    }
+  }
   function renderField(source, templates, session) {
     const field = source;
+    validatePosition(field.removePosition, "removePosition");
+    validatePosition(field.orderPosition, "orderPosition");
+    validatePosition(field.unitPosition, "unitPosition");
+    validateVerticalPosition(field.removeVerticalPosition, "removeVerticalPosition");
+    validateVerticalPosition(field.orderVerticalPosition, "orderVerticalPosition");
     validateFieldServices(field);
+    validateFieldPeriod(field);
     if (!field.repeatable) return renderSingleField(field, templates, session);
     const minItems = positiveInteger2(field.minItems, 1);
     const parsedMax = field.maxItems === void 0 ? null : positiveInteger2(field.maxItems, null);
     const maxItems = parsedMax === null ? null : Math.max(minItems, parsedMax);
-    const configured = createFieldRendering({ ...field, repeatable: false }, templates, session);
+    const removeLabel = escapeHtml(field.removeLabel || "Remove");
+    const moves = moveButtons(session.labels.moveUp, session.labels.moveDown, "repeatable-field-up", "repeatable-field-down", field.orderVerticalPosition);
+    const removeButton = `<button type="button" class="jdf-service-action" data-repeatable-field-remove aria-label="${removeLabel}" title="${removeLabel}"${optionalAttribute("data-vertical-position", field.removeVerticalPosition)}>\xD7</button>`;
+    const actions = [
+      { position: field.orderPosition, verticalPosition: field.orderVerticalPosition, markup: moves },
+      { position: field.removePosition, verticalPosition: field.removeVerticalPosition ?? "bottom", markup: removeButton },
+      ...fieldActions(field, session.labels)
+    ];
+    const configured = createFieldRendering({ ...field, repeatable: false }, templates, session, actions);
     const emptyField = {
       ...field,
       repeatable: false,
@@ -4014,6 +4864,7 @@ ${fieldPart}`;
       checked: false
     };
     if (field.services) emptyField.services = field.services.map((service) => ({ ...service, checked: false }));
+    if (typeof field.period === "object" && field.period) emptyField.period = { ...field.period, start: null, end: null };
     if (field.options) {
       emptyField.options = field.options.map((option) => {
         const copy = { ...option };
@@ -4022,36 +4873,35 @@ ${fieldPart}`;
         return copy;
       });
     }
-    const empty = createFieldRendering(emptyField, templates, session);
-    const removeLabel = escapeHtml(field.removeLabel || "Remove");
+    const empty = createFieldRendering(emptyField, templates, session, actions);
     function renderItem(rendering) {
       const itemField = rendering.context.field;
       const buttonCheckbox = itemField.inputType === "checkbox" && itemField.appearance === "button";
-      const looseCheckbox = itemField.inputType === "checkbox" && !buttonCheckbox;
       const radioGroup = itemField.inputType === "radio";
       const dropzone = itemField.inputType === "file" && itemField.appearance === "dropzone";
-      const nativeControl = itemField.inputType === "checkbox" ? buttonCheckbox ? checkboxOption(itemField, rendering.control, "") : `<label class="jdf-checkbox-option">${rendering.control}<span>${escapeHtml(itemField.checkboxLabel || itemField.label)}</span></label>` : radioGroup ? `<div class="jdf-radio-options">${rendering.control}</div>` : rendering.control;
+      const nativeControl = rendering.servicesRendered ? rendering.control : itemField.inputType === "checkbox" ? buttonCheckbox ? checkboxOption(itemField, rendering.control, "") : `<label class="jdf-checkbox-option">${rendering.control}<span>${escapeHtml(itemField.checkboxLabel || itemField.label)}</span></label>` : radioGroup ? `<div class="jdf-radio-options">${rendering.control}</div>` : rendering.control;
       if (itemField.inputType === "trigger") {
         const fieldTemplate = resolveFieldTemplate("trigger", rendering.local);
+        const builtInTrigger = fieldTemplate === builtInTemplates.fieldTypes?.trigger;
         const cardContext = {
           ...rendering.context,
+          field: builtInTrigger ? { ...itemField, services: [] } : itemField,
+          servicesRendered: rendering.servicesRendered,
+          rawControl: rendering.control,
           control: rendering.control,
           ...rendering.widgetField != null ? { widgetField: rendering.widgetField } : {}
         };
-        const card = fieldTemplate(cardContext);
-        const remove2 = `<button type="button" class="jdf-repeatable-corner-remove" data-repeatable-field-remove aria-label="${removeLabel}" title="${removeLabel}">${removeLabel}</button>`;
-        const valueKey2 = field.services?.length ? ` data-value-key="${escapeHtml(field.valueKey || "value")}"` : "";
-        return `<div class="jdf-repeatable-field-item" data-repeatable-field-item${valueKey2}>${card}${remove2}</div>`;
+        if (builtInTrigger || rendering.servicesRendered) delete cardContext.renderServiceSlots;
+        const period2 = periodMarkup(itemField);
+        const card = withoutTrailingPeriod(fieldTemplate(cardContext), period2);
+        const content2 = servicesControl(builtInTrigger ? itemField : { ...itemField, services: [] }, card, "", false, false, "", actions, "span", true, rendering.servicesRendered);
+        return `<div class="jdf-repeatable-field-item" data-repeatable-field-item${valueKeyAttribute(field)}>${content2}${period2}</div>`;
       }
-      const itemControl = servicesControl(rendering.context.field, nativeControl, rendering.context.label ?? "", false, false);
-      const cornerRemove = radioGroup || dropzone || field.inputType === "textarea" || field.inputType === "select" && (field.multiple || field.appearance === "dual-list");
-      const removeClass = cornerRemove ? ` class="jdf-repeatable-corner-remove"` : "";
-      const removeText = cornerRemove ? removeLabel : "\xD7";
-      const valueKey = field.services?.length ? ` data-value-key="${escapeHtml(field.valueKey || "value")}"` : "";
+      const period = periodMarkup(itemField);
       const appearance = buttonCheckbox ? ` data-appearance="button"` : "";
-      const remove = `<button type="button"${removeClass} data-repeatable-field-remove aria-label="${removeLabel}" title="${removeLabel}">${removeText}</button>`;
-      const content = cornerRemove || buttonCheckbox || looseCheckbox ? `<div class="jdf-repeatable-field-control">${itemControl}</div>${remove}` : `<div class="jdf-repeatable-control-frame jdf-control-frame"><div class="jdf-repeatable-field-control">${itemControl}</div>${remove}</div>`;
-      return `<div class="jdf-repeatable-field-item" data-repeatable-field-item data-field="${rendering.context.name}"${valueKey}${appearance}${widgetHost(rendering)}>${content}</div>`;
+      const framed = !radioGroup && !dropzone && itemField.inputType !== "checkbox" && itemField.inputType !== "textarea" && !(itemField.inputType === "select" && itemField.multiple);
+      const content = servicesControl(itemField, nativeControl, "", false, framed, "", actions, "span", true, rendering.servicesRendered);
+      return `<div class="jdf-repeatable-field-item" data-repeatable-field-item data-field="${rendering.context.name}"${valueKeyAttribute(field)}${appearance}${widgetHost(rendering)}>${content}${period}</div>`;
     }
     const configuredItem = renderItem(configured);
     const emptyItem = renderItem(empty);
@@ -4069,6 +4919,7 @@ ${fieldPart}`;
     const placeholder = field.inputType === "checkbox" ? void 0 : present(field.placeholder);
     const value = typeof field.value === "string" || typeof field.value === "number" ? field.value : void 0;
     return [
+      field.inputType === "search" && !field.widget ? " data-jdf-search" : "",
       attribute("placeholder", placeholder),
       attribute("pattern", present(field.pattern)),
       attribute("min", field.min),
@@ -4079,6 +4930,7 @@ ${fieldPart}`;
       attribute("accept", present(field.accept)),
       attribute("src", present(safeResourceUrl(field.src))),
       attribute("alt", present(field.alt)),
+      attribute("autocomplete", present(field.autocomplete)),
       attribute("value", value)
     ].join("");
   }
@@ -4092,7 +4944,7 @@ ${fieldPart}`;
     const disabled = flag("disabled", field.disabled);
     const messages = messageAttributes(field);
     if (field.inputType === "textarea") {
-      const text = `${attribute("placeholder", present(field.placeholder))}${attribute("minlength", field.minLength)}${attribute("maxlength", field.maxLength)}${attribute("rows", field.rows)}`;
+      const text = `${attribute("placeholder", present(field.placeholder))}${attribute("minlength", field.minLength)}${attribute("maxlength", field.maxLength)}${attribute("rows", field.rows)}${attribute("autocomplete", present(field.autocomplete))}`;
       return { attributes: ` name="${name}"${text}${required}${disabled}${flag("readonly", field.readonly)}${messages}` };
     }
     if (field.inputType === "select") {
@@ -4120,7 +4972,7 @@ ${fieldPart}`;
     const flags = `${required}${disabled}${flag("readonly", field.readonly)}${flag("multiple", field.multiple)}${flag("checked", field.checked)}${role}${switchColors}`;
     return { attributes: ` name="${name}"${inputAttributes(field)}${flags}${messages}` };
   }
-  function createFieldRendering(field, templates, session) {
+  function createFieldRendering(field, templates, session, actions = [], labelFor = "") {
     const name = escapeHtml(field.name);
     const label = escapeHtml(field.label);
     const help = field.help && !field.hideHelp ? `<small>${escapeHtml(field.help)}</small>` : "";
@@ -4130,15 +4982,25 @@ ${fieldPart}`;
     if (widget && !registered) throw new TypeError(`Missing widget ${widget}`);
     const template = registered?.render ?? resolveControlTemplate(field.inputType ?? "", local);
     const markup = controlMarkup(field, name);
-    const attributes = field.hideLabel && label ? `${markup.attributes} aria-label="${label}"` : markup.attributes;
+    const namedAttributes = label && (field.hideLabel || hasServiceChrome(field, actions) && field.inputType !== "address" && field.inputType !== "selectapi" && field.inputType !== "trigger" && !(field.inputType === "select" && field.multiple)) ? `${markup.attributes} aria-label="${label}"` : markup.attributes;
+    const attributes = labelFor ? `${namedAttributes} id="${labelFor}"` : namedAttributes;
     const context = {
       field,
       name,
       label,
       help,
       attributes,
+      labels: session.labels,
       escapeHtml
     };
+    let servicesRendered = false;
+    if (hasServiceChrome(field, actions)) {
+      context.renderServiceSlots = () => {
+        if (servicesRendered) throw new TypeError("Service slots may only be rendered once");
+        servicesRendered = true;
+        return serviceGroups(field, actions);
+      };
+    }
     if (field.inputType !== void 0) context.type = field.inputType;
     if (markup.options !== void 0) context.options = markup.options;
     if (typeof field.value === "string" || typeof field.value === "number") context.value = field.value;
@@ -4150,46 +5012,71 @@ ${fieldPart}`;
     }
     const initialState = widget.startsWith("checkbox-") ? initialCheckboxState(field) : "";
     if (initialState) context.initialState = initialState;
+    const control = template(context);
     return {
       context,
-      control: template(context),
+      control,
       local,
       widget,
       initialState,
+      get servicesRendered() {
+        return servicesRendered;
+      },
       ...widgetField != null ? { widgetField } : {}
     };
   }
   function renderSingleField(field, templates, session) {
-    const rendering = createFieldRendering(field, templates, session);
-    const { context, control, local } = rendering;
+    const actions = fieldActions(field, session.labels);
     const ownChrome = field.inputType === "checkbox" || field.inputType === "radio" || field.inputType === "selectapi" || field.inputType === "address" || field.inputType === "trigger";
-    const helpInServices = !ownChrome && field.services?.length ? context.help ?? "" : "";
+    const labelFor = !ownChrome && !field.hideLabel && field.label && hasServiceChrome(field, actions) ? `jdf-control-${++fieldLabelSerial}` : "";
+    const rendering = createFieldRendering(field, templates, session, actions, labelFor);
+    const { context, control, local } = rendering;
+    const helpInServices = !ownChrome && hasServiceChrome(field, actions) ? context.help ?? "" : "";
     const fieldTemplate = resolveFieldTemplate(field.inputType ?? "", local);
+    const builtInGroup = fieldTemplate === builtInTemplates.fieldTypes?.checkbox || fieldTemplate === builtInTemplates.fieldTypes?.radio;
     const fieldContext = {
       ...context,
+      rawControl: control,
+      servicesRendered: rendering.servicesRendered,
+      combinedChrome: !ownChrome && hasServiceChrome(field, actions),
       ...helpInServices ? { help: "" } : {},
       ...rendering.widgetField != null ? { widgetField: rendering.widgetField } : {},
-      control: field.inputType === "trigger" ? control : servicesControl(field, control, context.label ?? "", true, true, helpInServices)
+      control: field.inputType === "trigger" || builtInGroup ? control : servicesControl(field, control, context.label ?? "", !ownChrome, true, helpInServices, actions, ownChrome ? "span" : "label", false, rendering.servicesRendered, labelFor)
     };
+    if (rendering.servicesRendered) delete fieldContext.renderServiceSlots;
     return fieldTemplate(fieldContext);
   }
   function renderRepeater(node, templates, session) {
+    validatePosition(node.removePosition, "removePosition");
+    validatePosition(node.orderPosition, "orderPosition");
+    validateVerticalPosition(node.removeVerticalPosition, "removeVerticalPosition");
+    validateVerticalPosition(node.orderVerticalPosition, "orderVerticalPosition");
     const minItems = positiveInteger2(node.minItems, 0);
     const parsedMax = node.maxItems === void 0 ? null : positiveInteger2(node.maxItems, null);
     const maxItems = parsedMax === null ? null : Math.max(minItems, parsedMax);
     const title = node.form?.name ? `<p>${escapeHtml(node.form.name)}</p>` : "";
     const removeLabel = escapeHtml(node.removeLabel || "Remove");
+    const moves = moveButtons(session.labels.moveUp, session.labels.moveDown, "repeater-up", "repeater-down", node.orderVerticalPosition);
     const body = `<div class="jdf-repeater-body" data-row-fields>${title}${renderNodes(node.form?.fields, templates, session)}</div>`;
-    const item = `<div data-repeater-item>${body}<button type="button" data-repeater-remove aria-label="${removeLabel}" title="${removeLabel}">\xD7</button></div>`;
+    const remove = `<button type="button" class="jdf-service-action" data-repeater-remove aria-label="${removeLabel}" title="${removeLabel}"${optionalAttribute("data-vertical-position", node.removeVerticalPosition)}>\xD7</button>`;
+    const groups = serviceGroups({}, [
+      { position: node.orderPosition, verticalPosition: node.orderVerticalPosition, markup: moves },
+      { position: node.removePosition, verticalPosition: node.removeVerticalPosition ?? "bottom", markup: remove }
+    ]);
+    const item = `<div data-repeater-item>${groups.left}${body}${groups.right}</div>`;
     const legend = !node.hideLabel && node.label ? `<legend>${labelledText(node.label, node)}</legend>` : "";
     const initialItems = Array.from({ length: minItems }, () => item).join("");
     const max = maxItems === null ? "" : String(maxItems);
     return `<fieldset${elementAttributes(node)} data-repeater="${escapeHtml(node.name)}" data-min-items="${minItems}" data-max-items="${max}">${legend}<div data-repeater-items>${initialItems}</div><template>${item}</template><button type="button" data-repeater-add>${escapeHtml(node.addLabel || "Add")}</button></fieldset>`;
   }
   function renderFormMarkup(config = {}, options = {}) {
-    const session = { widgetFields: [] };
+    if (options.radius !== void 0 && !isValidRadius(options.radius)) {
+      throw new TypeError(`Invalid CSS radius: ${options.radius}`);
+    }
+    const session = { widgetFields: [], labels: resolveLabels(config, options, globalLabels) };
     const name = config.name ? ` name="${escapeHtml(config.name)}"` : "";
-    const html = `<form${name}${elementAttributes(config, "jdf-form")}${colorSchemeAttribute(options.colorScheme)}>${renderNodes(config.fields, options, session)}</form>`;
+    const radiusStyle = options.radius === void 0 ? "" : `--jdf-custom-radius: ${options.radius}`;
+    const html = `<form${name}${elementAttributes(config, "jdf-form", radiusStyle)}${colorSchemeAttribute(options.colorScheme)}>${renderNodes(config.fields, options, session)}</form>`;
     return { html, widgetFields: session.widgetFields };
   }
   function formHTML(config = {}, options = {}) {
@@ -4208,9 +5095,9 @@ ${fieldPart}`;
   // src/index.ts
   var eventCleanups = /* @__PURE__ */ new WeakMap();
   function renderForm(container, config = {}, options = {}) {
+    const rendered = renderFormMarkup(config, options);
     const previous = container.querySelector("form");
     if (previous instanceof HTMLFormElement && formStates.has(previous)) destroyForm(previous);
-    const rendered = renderFormMarkup(config, options);
     container.innerHTML = rendered.html;
     syncTooltipDismiss();
     const form = container.querySelector("form");
@@ -4236,8 +5123,12 @@ ${fieldPart}`;
     }
     mountSelectApis(form);
     mountWidgets(form);
+    mountPeriods(form);
     mountTriggerFields(form);
     syncTooltipText(form);
+    applyVisibility(form);
+    applyCheckedCopies(form);
+    syncClearActions(form);
   }
   function createField(field, options = {}) {
     const config = { fields: [field] };
@@ -4247,14 +5138,14 @@ ${fieldPart}`;
     const form = template.content.querySelector("form");
     if (!(form instanceof HTMLFormElement)) throw new TypeError("Missing form");
     const control = [...form.querySelectorAll("input, select, textarea")].find(
-      (candidate) => !candidate.hasAttribute("data-widget-ui") && !candidate.hasAttribute("data-select-api-search") && !candidate.hasAttribute("data-field-service")
+      (candidate) => !candidate.hasAttribute("data-widget-ui") && !candidate.hasAttribute("data-select-api-search") && !candidate.hasAttribute("data-field-service") && !candidate.hasAttribute("data-period-value")
     );
-    const primaryControl = control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement ? control : null;
+    const primaryControl2 = control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement ? control : null;
     let mounted = false;
     let destroyed = false;
     return {
       element: form,
-      control: primaryControl,
+      control: primaryControl2,
       mount(container) {
         if (destroyed) throw new Error("Cannot mount a destroyed field");
         container.append(form);
@@ -4276,12 +5167,16 @@ ${fieldPart}`;
     eventCleanups.delete(form);
     releaseSelectApi(form);
     releaseWidgets(form);
+    releasePeriods(form);
     formStates.delete(form);
     form.remove();
     syncTooltipDismiss();
   }
   function readForm(form) {
     return readContainer(form);
+  }
+  function writeForm2(form, values) {
+    writeForm(form, values);
   }
   return __toCommonJS(index_exports);
 })();

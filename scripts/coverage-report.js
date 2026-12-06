@@ -1,11 +1,15 @@
 import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { browserPath, withBrowser } from "../test/browser.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const testFiles = (await readdir(resolve(root, "test")))
+  .filter(name => name.endsWith(".test.js"))
+  .sort()
+  .map(name => resolve(root, "test", name));
 
 function runNodeCoverage() {
   return new Promise((resolveRun, rejectRun) => {
@@ -13,10 +17,12 @@ function runNodeCoverage() {
       "--test",
       "--experimental-test-coverage",
       "--test-coverage-exclude=node_modules/**",
-      "--test-coverage-exclude=**/dist/**",
       "--test-coverage-exclude=**/browser/**",
       "--test-coverage-exclude=examples/**",
-      "--test-coverage-exclude=coverage/**"
+      "--test-coverage-exclude=coverage/**",
+      "--test-coverage-exclude=test/**",
+      "--test-coverage-exclude=browser-tests/**",
+      ...testFiles
     ], { cwd: root, stdio: ["ignore", "pipe", "pipe"] });
     let output = "";
     child.stdout.on("data", (chunk) => {
@@ -45,7 +51,9 @@ function summarizeBrowser(entries) {
 }
 
 const nodeOutput = await runNodeCoverage();
-const nodeSummary = nodeOutput.slice(nodeOutput.lastIndexOf("# start of coverage"));
+const summaryStart = nodeOutput.lastIndexOf("# start of coverage");
+if (summaryStart < 0) throw new Error("Node did not produce a coverage report");
+const nodeSummary = nodeOutput.slice(summaryStart);
 const executable = await browserPath();
 let browser = [];
 if (executable) {
@@ -85,6 +93,8 @@ if (executable) {
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+} else {
+  console.warn("Browser coverage unavailable: no Chrome, Chromium or Edge found");
 }
 
 await mkdir(resolve(root, "coverage"), { recursive: true });

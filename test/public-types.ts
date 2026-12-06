@@ -1,6 +1,8 @@
 import type {
   ColorScheme,
   FormOptions,
+  FormWidget,
+  TemplateContext,
   AddressField,
   AddressValue,
   BlockConfig,
@@ -32,7 +34,12 @@ import type {
   TextareaField,
   TextField
 } from "@octolo/js-dynamic-form";
-import { createSemanticPalette } from "@octolo/js-dynamic-form";
+import { createSemanticPalette, setFormErrors } from "@octolo/js-dynamic-form";
+
+declare const errorForm: HTMLFormElement;
+setFormErrors(errorForm, { issues: [{ name: "email", message: "Invalid" }] }, response => ({
+  fields: Object.fromEntries(response.issues.map(issue => [issue.name, issue.message]))
+}));
 
 const triggerField = {
   type: "field",
@@ -60,6 +67,21 @@ const email = {
   inputType: "email",
   name: "email",
   label: "E-mail"
+} satisfies TextField;
+
+const datedRole = {
+  type: "field",
+  inputType: "text",
+  name: "role",
+  label: "Fonction",
+  value: "Directrice",
+  repeatable: true,
+  orderPosition: "left",
+  removePosition: "right",
+  orderVerticalPosition: "top",
+  removeVerticalPosition: "bottom",
+  services: [{ type: "checkbox", name: "favorite", title: "Favorite", verticalPosition: "bottom" }],
+  period: { start: "2024-01-01", end: null, required: false }
 } satisfies TextField;
 
 const password = {
@@ -104,7 +126,8 @@ const currency = {
   name: "amount",
   label: "Montant",
   format: "currency",
-  currency: "EUR"
+  currency: "EUR",
+  unitPosition: "left"
 } satisfies FormattedTextField;
 const percent = {
   type: "field",
@@ -112,6 +135,17 @@ const percent = {
   name: "share",
   label: "Part",
   format: "percent"
+} satisfies FormattedTextField;
+const priced = {
+  type: "field",
+  inputType: "number",
+  name: "price",
+  label: "Prix",
+  format: "currency",
+  currency: "EUR",
+  min: 0,
+  step: "0.01",
+  value: 42
 } satisfies FormattedTextField;
 const iban = {
   type: "field",
@@ -317,7 +351,7 @@ export const validConfig = {
   name: "Contact",
   fields: [
     text, email, password, search, tel, url, autocomplete, otp,
-    formattedPhone, currency, percent, iban,
+    formattedPhone, currency, percent, priced, iban,
     number, range, date, dateRange, timeRange, dateTimeRange, dateTime, month, week, time, color,
     file, hidden, radio, checkbox, publication, published, select, selectApi, address, textarea,
     button, submit, reset, image,
@@ -383,7 +417,7 @@ const srcOnButton: FormConfig = {
 
 const formatOnEmail: FormConfig = {
   fields: [
-    // @ts-expect-error format belongs only on text and tel fields
+    // @ts-expect-error format belongs only on text, tel and number fields
     { type: "field", inputType: "email", name: "email", format: "phone" }
   ]
 };
@@ -422,6 +456,24 @@ const semanticPalette = createSemanticPalette("#ffffff");
 const colorScheme: ColorScheme = "auto";
 const formOptions: FormOptions = { colorScheme };
 void formOptions;
+const serviceWidget: FormWidget = {
+  render: ({ attributes, renderServiceSlots }: TemplateContext) => {
+    const slots = renderServiceSlots?.() ?? { left: "", right: "" };
+    return `${slots.left}<input${attributes}>${slots.right}`;
+  },
+  mount: () => {}
+};
+const customField: FormOptions = {
+  templates: {
+    field: ({ control, rawControl, renderServiceSlots }) => {
+      if (!renderServiceSlots) return control ?? "";
+      const { left, right } = renderServiceSlots();
+      return `${left}${rawControl ?? ""}${right}`;
+    }
+  },
+  widgets: { serviceWidget }
+};
+void customField;
 declare const fieldInstance: FieldInstance;
 void fieldInstance;
 
@@ -445,5 +497,6 @@ void formatOnEmail;
 void autocompleteOnEmail;
 void otpOnSearch;
 void triggerField;
+void datedRole;
 void unknownInput;
 void unknownNode;

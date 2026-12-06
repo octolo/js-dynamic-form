@@ -1,0 +1,79 @@
+@import "./default.css";
+
+/* Glass theme: frosted controls, translucent fill, soft radius.
+   Load this file instead of default.css. */
+.jdf-form {
+  --jdf-border-width: 1px;
+  --jdf-border-width-small: 1px;
+  --jdf-border-width-large: 1px;
+  --jdf-radius: var(--jdf-custom-radius, 0.75rem);
+  --jdf-radius-small: 0.5rem;
+  --jdf-radius-large: 1rem;
+  --jdf-theme-background: color-mix(in oklch, var(--jdf-theme-color) 72%, transparent);
+  --jdf-theme-border: color-mix(in oklch, var(--jdf-theme-contrast) 22%, transparent);
+  --jdf-theme-border-soft: color-mix(in oklch, var(--jdf-theme-contrast) 14%, transparent);
+  --jdf-theme-hover: color-mix(in oklch, var(--jdf-theme-contrast) 8%, transparent);
+  --jdf-theme-file-button: color-mix(in oklch, var(--jdf-theme-color) 55%, transparent);
+  --jdf-glass-blur: blur(18px) saturate(1.8);
+  --jdf-glass-highlight: rgb(255 255 255 / 70%);
+}
+
+.jdf-form [data-field] input:not([type="checkbox"], [type="radio"], [type="image"], .jdf-select-api-panel-search),
+.jdf-form [data-field] select,
+.jdf-form [data-field] textarea,
+.jdf-form .jdf-select-api-button,
+.jdf-form .jdf-select-api-panel,
+.jdf-form .jdf-tags-control,
+.jdf-form .jdf-control-frame,
+.jdf-form .jdf-phone-toggle,
+.jdf-form fieldset,
+.jdf-form [data-repeater-item],
+.jdf-form .jdf-dropzone,
+.jdf-form .jdf-dual,
+.jdf-form .jdf-multiselect,
+.jdf-form .jdf-address-results,
+.jdf-form [data-repeatable-field-remove],
+.jdf-form [data-repeater-remove],
+.jdf-form .jdf-move {
+  -webkit-backdrop-filter: var(--jdf-glass-blur);
+  backdrop-filter: var(--jdf-glass-blur);
+  box-shadow: inset 0 1px 0 var(--jdf-glass-highlight);
+}
+
+.jdf-form fieldset,
+.jdf-form [data-repeater-item] {
+  background: var(--jdf-theme-background);
+}
+
+.jdf-form [data-field] .jdf-control-frame :is(input, select, textarea),
+.jdf-form .jdf-control-frame .jdf-control-frame,
+.jdf-form .jdf-control-frame > .jdf-move,
+.jdf-form .jdf-combined-services > :is(.jdf-move, .jdf-service-action) {
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.jdf-form [data-field] .jdf-multiselect > select[multiple] {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  .jdf-form:not([data-jdf-color-scheme="light"]) {
+    --jdf-glass-highlight: rgb(255 255 255 / 16%);
+  }
+}
+
+.jdf-form[data-jdf-color-scheme="dark"] {
+  --jdf-glass-highlight: rgb(255 255 255 / 16%);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .jdf-form {
+    --jdf-theme-background: color-mix(in oklch, var(--jdf-theme-color) 96%, transparent);
+    --jdf-glass-blur: none;
+  }
+}

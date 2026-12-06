@@ -8,6 +8,231 @@ import { browserPath, runBrowser } from "./browser.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
+test("clear actions reset compatible values without removing repeated items or services", async (t) => {
+  const executable = await browserPath();
+  if (!executable) {
+    t.skip("no Chrome, Chromium or Edge available");
+    return;
+  }
+  const directory = await mkdtemp(resolve(tmpdir(), "jdf-clear-"));
+  const file = resolve(directory, "clear.html");
+  const source = pathToFileURL(resolve(root, "packages/core/dist/index.js")).href;
+  try {
+    await writeFile(file, `<!doctype html><div id="app"></div><pre id="out"></pre>
+<script type="module">
+import { renderForm, readForm } from "${source}";
+try {
+  const options = [{ value: "a", label: "A", selected: true }, { value: "b", label: "B" }];
+  const form = renderForm(document.querySelector("#app"), { labels: { clear: "Clear" }, fields: [
+    { type: "field", inputType: "text", name: "text", label: "Text", value: "hello", clearable: true, services: [{ type: "checkbox", name: "flag", title: "Flag", checked: true }] },
+    { type: "field", inputType: "search", name: "fixed", value: "keep", clearable: false },
+    { type: "field", inputType: "text", name: "readonly", value: "keep", readonly: true, clearable: true },
+    { type: "field", inputType: "text", name: "disabled", value: "keep", disabled: true, clearable: true },
+    { type: "field", inputType: "text", name: "repeat", value: "one", repeatable: true, clearable: true },
+    { type: "field", inputType: "address", name: "address", label: "Adresse", url: "https://example.test", value: { text: "Paris", city: "Paris" }, parts: [{ key: "city", label: "Ville" }], clearable: true },
+    { type: "field", inputType: "select", name: "dual", multiple: true, appearance: "dual-list", options, clearable: true },
+    { type: "field", inputType: "selectapi", name: "tags", appearance: "tags", options, clearable: true },
+    { type: "field", inputType: "date-range", name: "range", value: { start: "2026-01-01", end: "2026-01-02" }, clearable: true },
+    { type: "field", inputType: "text", name: "otp", appearance: "otp", value: "1234", length: 4, clearable: true },
+    { type: "field", inputType: "trigger", name: "trigger", value: "Description", clearable: true },
+    { type: "field", inputType: "trigger", name: "repeatTrigger", value: "Description", repeatable: true, clearable: true }
+  ] });
+  const field = name => form.querySelector('[data-field="' + name + '"]');
+  const changes = [];
+  form.addEventListener("change", event => changes.push(event.target.name));
+  const toggle = field("address").querySelector("[data-address-toggle]");
+  const search = field("address").querySelector("[data-address-search]");
+  const serviceZone = toggle.closest(".jdf-combined-services");
+  field("text").querySelector(".jdf-combined-label").click();
+  const labelFocus = document.activeElement === field("text").querySelector('input[type="text"]');
+  toggle.click();
+  const expanded = toggle.getAttribute("aria-expanded") === "true";
+  for (const name of ["text", "repeat", "address", "dual", "tags", "range", "otp", "trigger"]) {
+    field(name).querySelector("[data-field-clear]").click();
+  }
+  form.querySelector('[data-repeatable-field="repeatTrigger"] [data-field-clear]').click();
+  const values = readForm(form);
+  const output = {
+    values, changes, expanded, labelFocus,
+    clearLabel: field("text").querySelector("[data-field-clear]").getAttribute("aria-label"),
+    clearIcon: field("text").querySelector("[data-field-clear] > [aria-hidden=true]").textContent,
+    toggleService: Boolean(serviceZone && serviceZone.contains(field("address").querySelector("[data-field-clear]"))),
+    addressSearch: search.value,
+    addressPart: field("address").querySelector("[data-address-part]").value,
+    fixedAction: Boolean(field("fixed").querySelector("[data-field-clear]")),
+    readonlyAction: field("readonly").querySelector("[data-field-clear]").disabled,
+    disabledAction: field("disabled").querySelector("[data-field-clear]").disabled,
+    otpBoxes: [...field("otp").querySelectorAll("[data-otp-box]")].map(box => box.value)
+  };
+  document.querySelector("#out").textContent = JSON.stringify(output);
+} catch (error) {
+  document.querySelector("#out").textContent = JSON.stringify({ error: String(error), stack: error.stack });
+}
+</script>`);
+    const stdout = await runBrowser(executable, pathToFileURL(file).href);
+    const match = stdout.match(/<pre id="out">([\s\S]*?)<\/pre>/);
+    assert.ok(match, stdout);
+    const result = JSON.parse(match[1]);
+    assert.equal(result.error, undefined, result.stack || result.error);
+    assert.equal(result.values.text.value, "");
+    assert.equal(result.values.text.flag, true);
+    assert.deepEqual(result.values.repeat, [""]);
+    assert.equal(result.values.address, null);
+    assert.deepEqual(result.values.dual, []);
+    assert.deepEqual(result.values.tags, []);
+    assert.deepEqual(result.values.range, { start: null, end: null });
+    assert.equal(result.values.otp, "");
+    assert.equal(result.values.trigger, "");
+    assert.deepEqual(result.values.repeatTrigger, [""]);
+    assert.deepEqual(result.otpBoxes, ["", "", "", ""]);
+    assert.equal(result.addressSearch, "");
+    assert.equal(result.addressPart, "");
+    assert.equal(result.expanded, true);
+    assert.equal(result.labelFocus, true);
+    assert.equal(result.clearLabel, "Clear");
+    assert.equal(result.clearIcon, "⌫");
+    assert.equal(result.toggleService, true);
+    assert.equal(result.fixedAction, false);
+    assert.equal(result.readonlyAction, true);
+    assert.equal(result.disabledAction, true);
+    assert.ok(result.changes.includes("address"));
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("clearing an address ignores a pending search response", async (t) => {
+  const executable = await browserPath();
+  if (!executable) {
+    t.skip("no Chrome, Chromium or Edge available");
+    return;
+  }
+  const directory = await mkdtemp(resolve(tmpdir(), "jdf-clear-pending-"));
+  const file = resolve(directory, "pending.html");
+  const source = pathToFileURL(resolve(root, "packages/core/dist/index.js")).href;
+  try {
+    await writeFile(file, `<!doctype html><div id="app"></div><pre id="out"></pre>
+<script type="module">
+import { renderForm, readForm } from "${source}";
+try {
+  let finish;
+  window.fetch = () => new Promise(resolve => { finish = resolve; });
+  const form = renderForm(document.querySelector("#app"), { fields: [{
+    type: "field", inputType: "address", name: "address", url: "https://example.test",
+    minLength: 1, debounce: 0, value: { text: "Paris", city: "Paris" }, clearable: true
+  }] });
+  const search = form.querySelector("[data-address-search]");
+  search.value = "paris";
+  search.dispatchEvent(new Event("input", { bubbles: true }));
+  await new Promise(resolve => setTimeout(resolve, 10));
+  if (!finish) throw new Error("Search did not start");
+  form.querySelector("[data-field-clear]").click();
+  finish({ ok: true, json: async () => [{ label: "Paris" }] });
+  await new Promise(resolve => setTimeout(resolve, 10));
+  document.querySelector("#out").textContent = JSON.stringify({
+    value: readForm(form).address,
+    search: search.value,
+    hidden: form.querySelector("[data-address-results]").hidden,
+    expanded: search.getAttribute("aria-expanded")
+  });
+} catch (error) {
+  document.querySelector("#out").textContent = JSON.stringify({ error: String(error), stack: error.stack });
+}
+</script>`);
+    const stdout = await runBrowser(executable, pathToFileURL(file).href);
+    const match = stdout.match(/<pre id="out">([\s\S]*?)<\/pre>/);
+    assert.ok(match, stdout);
+    const result = JSON.parse(match[1]);
+    assert.equal(result.error, undefined, result.stack || result.error);
+    assert.deepEqual(result, { value: null, search: "", hidden: true, expanded: "false" });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("clear actions are opt-in and follow field values throughout the form lifecycle", async (t) => {
+  const executable = await browserPath();
+  if (!executable) {
+    t.skip("no Chrome, Chromium or Edge available");
+    return;
+  }
+  const directory = await mkdtemp(resolve(tmpdir(), "jdf-clear-visibility-"));
+  const file = resolve(directory, "visibility.html");
+  const source = pathToFileURL(resolve(root, "packages/core/dist/index.js")).href;
+  const css = pathToFileURL(resolve(root, "packages/core/src/base.css")).href;
+  try {
+    await writeFile(file, `<!doctype html><link rel="stylesheet" href="${css}"><div id="app"></div><pre id="out"></pre>
+<script type="module">
+import { renderForm, writeForm } from "${source}";
+try {
+  let respond;
+  window.fetch = () => new Promise(resolve => { respond = resolve; });
+  const form = renderForm(document.querySelector("#app"), { fields: [
+    { type: "field", inputType: "text", name: "default", value: "present" },
+    { type: "field", inputType: "text", name: "text", clearable: true, services: [{ type: "checkbox", name: "flag", title: "Flag", checked: true }] },
+    { type: "field", inputType: "number", name: "number", value: 0, clearable: true },
+    { type: "field", inputType: "date-range", name: "range", clearable: true },
+    { type: "field", inputType: "address", name: "address", url: "https://example.test", minLength: 99, clearable: true },
+    { type: "field", inputType: "text", name: "repeat", value: "one", repeatable: true, clearable: true },
+    { type: "field", inputType: "selectapi", name: "remote", url: "https://example.test/options", listPath: "items", valuePath: "id", displayPath: "label", value: "x", clearable: true }
+  ] });
+  const field = name => form.querySelector('[data-field="' + name + '"]');
+  const action = name => field(name).querySelector("[data-field-clear]");
+  const visible = button => !button.hidden && getComputedStyle(button).display !== "none";
+  const edit = (element, value) => {
+    element.value = value;
+    element.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  const initial = {
+    defaultAction: Boolean(action("default")), text: visible(action("text")),
+    number: visible(action("number")), range: visible(action("range")),
+    address: visible(action("address")), repeat: visible(action("repeat")),
+    remote: visible(action("remote"))
+  };
+  edit(field("text").querySelector('input[type="text"]'), "abc");
+  const afterTyping = visible(action("text"));
+  action("text").click();
+  const afterClear = visible(action("text"));
+  const search = field("address").querySelector("[data-address-search]");
+  edit(search, "Paris");
+  const searching = visible(action("address"));
+  action("address").click();
+  const clearedSearch = !visible(action("address")) && search.value === "";
+  form.querySelector('[data-repeatable-field="repeat"] [data-repeatable-field-add]').click();
+  const repeatButtons = () => [...form.querySelectorAll('[data-repeatable-field="repeat"] [data-field-clear]')];
+  const afterAdd = repeatButtons().map(visible);
+  writeForm(form, { text: { value: "written", flag: true }, range: { start: "2026-01-01", end: null }, repeat: ["", "two"] });
+  const afterWrite = { text: visible(action("text")), range: visible(action("range")), repeat: repeatButtons().map(visible) };
+  respond({ ok: true, json: async () => ({ items: [{ id: "x", label: "X" }] }) });
+  await new Promise(resolve => setTimeout(resolve, 20));
+  const afterRemote = visible(action("remote"));
+  form.reset();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  const afterReset = { text: visible(action("text")), range: visible(action("range")), address: visible(action("address")), repeat: repeatButtons().map(visible) };
+  document.querySelector("#out").textContent = JSON.stringify({ initial, afterTyping, afterClear, searching, clearedSearch, afterAdd, afterWrite, afterRemote, afterReset });
+} catch (error) {
+  document.querySelector("#out").textContent = JSON.stringify({ error: String(error), stack: error.stack });
+}
+</script>`);
+    const stdout = await runBrowser(executable, pathToFileURL(file).href);
+    const match = stdout.match(/<pre id="out">([\s\S]*?)<\/pre>/);
+    assert.ok(match, stdout);
+    const result = JSON.parse(match[1]);
+    assert.equal(result.error, undefined, result.stack || result.error);
+    assert.deepEqual(result.initial, { defaultAction: false, text: false, number: true, range: false, address: false, repeat: true, remote: false });
+    assert.equal(result.afterTyping, true);
+    assert.equal(result.afterClear, false);
+    assert.equal(result.searching, true);
+    assert.equal(result.clearedSearch, true);
+    assert.deepEqual(result.afterAdd, [true, false]);
+    assert.deepEqual(result.afterWrite, { text: true, range: true, repeat: [false, true] });
+    assert.equal(result.afterRemote, true);
+    assert.deepEqual(result.afterReset, { text: false, range: false, address: false, repeat: [true, false] });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 function page(sourceUrl) {
   return `<!doctype html>
 <meta charset="utf-8">
@@ -26,6 +251,7 @@ try {
     fields: [
       { type: "field", inputType: "tel", name: "phone", label: "Téléphone", format: "phone", value: "+33612345678" },
       { type: "field", inputType: "text", name: "amount", label: "Montant", format: "currency", currency: "EUR" },
+      { type: "field", inputType: "number", name: "price", label: "Prix", format: "currency", currency: "EUR", value: 42, min: 0, step: "0.01" },
       { type: "field", inputType: "text", name: "share", label: "Part", format: "percent" },
       { type: "field", inputType: "text", name: "iban", label: "IBAN", format: "iban" },
       { type: "field", inputType: "text", name: "city", label: "Ville", appearance: "autocomplete", options: [
@@ -48,6 +274,9 @@ try {
   const amount = form.querySelector('[name="amount"]');
   amount.value = "1 234,50 €";
   amount.dispatchEvent(new Event("input", { bubbles: true }));
+  const price = form.querySelector('[name="price"]');
+  price.value = "18.5";
+  price.dispatchEvent(new Event("input", { bubbles: true }));
   const share = form.querySelector('[name="share"]');
   share.value = "12,5";
   share.dispatchEvent(new Event("input", { bubbles: true }));
@@ -126,7 +355,16 @@ try {
     phoneDisplay: phone.value,
     phone: readForm(form).phone,
     amount: readForm(form).amount,
+    amountValue: amount.value,
+    amountUnit: amount.parentElement.querySelector(".jdf-unit-mark")?.textContent ?? "",
+    amountSide: amount.parentElement.className,
+    priceType: price.type,
+    priceValue: price.value,
+    price: readForm(form).price,
+    priceUnit: price.parentElement.querySelector(".jdf-unit-mark")?.textContent ?? "",
     share: readForm(form).share,
+    shareValue: share.value,
+    shareUnit: share.parentElement.querySelector(".jdf-unit-mark")?.textContent ?? "",
     ibanDisplay: iban.value,
     iban: readForm(form).iban,
     cityValue,
@@ -175,7 +413,17 @@ test("advanced fields return canonical values", async (t) => {
     assert.equal(result.phone, "+33612345678");
     assert.match(result.phoneDisplay, / /);
     assert.equal(result.amount, "1234.50");
+    assert.equal(result.amountValue.includes("€"), false);
+    assert.match(result.amountValue, /1[\s\u202f]234,50/);
+    assert.equal(result.amountUnit, "€");
+    assert.equal(result.amountSide.includes("jdf-unit-end"), true);
+    assert.equal(result.priceType, "number");
+    assert.equal(result.priceValue, "18.5");
+    assert.equal(result.price, "18.5");
+    assert.equal(result.priceUnit, "€");
     assert.equal(result.share, "12.5");
+    assert.equal(result.shareValue.includes("%"), false);
+    assert.equal(result.shareUnit, "%");
     assert.equal(result.iban, "FR7630006000011234567890189");
     assert.equal(result.ibanDisplay.includes(" "), true);
     assert.equal(result.cityValue, "lyon");

@@ -23,7 +23,7 @@ npm install @octolo/js-dynamic-form @octolo/js-dynamic-form-web-component
   };
   form.addEventListener("formchange", (event) => console.log(event.detail));
   form.addEventListener("formsubmit", (event) => {
-    if (form.validate()) console.log(event.detail);
+    console.log(event.detail);
   });
 </script>
 ```
@@ -36,7 +36,9 @@ d’attribut `color-scheme`.
 lecture renvoie cette même référence, sans créer d’objet. Affecter une nouvelle
 référence remplace le formulaire. Affecter `{ fields: [] }` affiche un
 formulaire vide. `values` relit les valeurs. `setErrors` et `clearErrors`
-délèguent au cœur. Rien n’est affiché tant que `config` est `undefined`.
+délèguent au cœur. `setErrors(response, adapter)` accepte aussi une fonction
+qui convertit une réponse externe en `{ form, fields }`. Rien n’est affiché
+tant que `config` est `undefined`.
 Retirer l’élément détruit le formulaire rendu. La configuration affectée est
 conservée et le formulaire est recréé si l’élément revient dans le document.
 

@@ -236,7 +236,7 @@ document.querySelector("#out").textContent = JSON.stringify({
 </script>`;
 }
 
-test("repeatable selectapi details stay below the framed control in both themes", async (t) => {
+test("repeatable selectapi details stay below the framed control", async (t) => {
   const executable = await browserPath();
   if (!executable) {
     t.skip("no Chrome, Chromium or Edge available");
@@ -245,7 +245,7 @@ test("repeatable selectapi details stay below the framed control in both themes"
   const directory = await mkdtemp(resolve(tmpdir(), "jdf-select-repeatable-"));
   const file = resolve(directory, "repeatable.html");
   try {
-    for (const theme of ["default", "underline"]) {
+    for (const theme of ["default"]) {
       await writeFile(file, repeatableDetailsPage(
         pathToFileURL(resolve(root, "packages/core/dist/index.js")).href,
         pathToFileURL(resolve(root, "packages/core/src/base.css")).href,

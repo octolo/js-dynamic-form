@@ -1,7 +1,9 @@
 import { contrastColor } from "./colors.ts";
+import { disabledWithoutVisibility } from "./dom.ts";
 import { attribute, optionalAttribute, safeColor, safeResourceUrl } from "./html.ts";
 import { escapeHtml, pathValue } from "./text.ts";
 import type { FieldView } from "./types.ts";
+import { syncClearActions } from "./values.ts";
 
 let detailsSerial = 0;
 const selectionDetails = new WeakMap<HTMLElement, HTMLElement>();
@@ -93,7 +95,7 @@ function tagColorStyle(field: FieldView): string {
   return attribute("style", value);
 }
 
-export function selectApiControl({ field, attributes }: { field?: FieldView; attributes?: string }): string {
+export function selectApiControl({ field, attributes, labels }: { field?: FieldView; attributes?: string; labels?: { search?: string } }): string {
   if (!field) return "";
   const placeholder = escapeHtml(field.placeholder || "");
   const label = escapeHtml(field.label || field.name || "Liste");
@@ -107,8 +109,9 @@ export function selectApiControl({ field, attributes }: { field?: FieldView; att
     const body = details ? `<span class="jdf-select-api-anchor">${controls}</span>${details}` : controls;
     return `<span class="jdf-select-api"${tagColorStyle(field)} data-select-api${selectApiDataset(field)}><select class="jdf-select-api-native"${attributes} tabindex="-1" aria-hidden="true">${localTagOptions(field)}</select>${body}</span>`;
   }
+  const searchLabel = escapeHtml(labels?.search || "Rechercher");
   const search = field.search
-    ? `<input type="search" class="jdf-select-api-panel-search" data-select-api-search placeholder="Rechercher" autocomplete="off" aria-label="Rechercher">`
+    ? `<input type="search" class="jdf-select-api-panel-search" data-select-api-search placeholder="${searchLabel}" autocomplete="off" aria-label="${searchLabel}">`
     : "";
   const selectionLabel = field.selectedDisplay === "stacked" || field.selectedDisplay === "below"
     ? ` data-select-api-label="${label}"`
@@ -183,8 +186,9 @@ function renderSelectionDetails(widget: HTMLElement, selected: readonly HTMLOpti
   selectionDetails.set(widget, details);
   const item = widget.closest("[data-repeatable-field-item]");
   const frame = widget.closest(".jdf-repeatable-control-frame");
-  if (item instanceof HTMLElement && frame instanceof HTMLElement && frame.parentElement === item && details.parentElement !== item) {
-    frame.after(details);
+  const container = frame?.parentElement;
+  if (item instanceof HTMLElement && container instanceof HTMLElement && container.parentElement === item && details.parentElement !== item) {
+    container.after(details);
   }
   if (!details.id) details.id = `jdf-select-api-details-${++detailsSerial}`;
   const surface = widget.querySelector(isTagsWidget(widget) ? "[data-select-api-search]" : "[data-select-api-toggle]");
@@ -268,7 +272,7 @@ function renderTags(widget: HTMLElement, select: HTMLSelectElement): void {
     remove.dataset.selectApiRemove = option.value;
     remove.setAttribute("aria-label", `${removeLabel} ${option.textContent ?? ""}`.trim());
     remove.textContent = "×";
-    remove.disabled = select.disabled;
+    remove.disabled = disabledWithoutVisibility(select);
     tag.append(text, remove);
     list.append(tag);
   }
@@ -276,7 +280,7 @@ function renderTags(widget: HTMLElement, select: HTMLSelectElement): void {
   if (search instanceof HTMLInputElement) {
     const placeholder = widget.dataset.placeholder || "";
     search.placeholder = [...select.selectedOptions].some(option => option.value) ? "" : placeholder;
-    search.disabled = select.disabled;
+    search.disabled = disabledWithoutVisibility(select);
   }
   renderSelectionDetails(widget, [...select.selectedOptions]);
 }
@@ -284,6 +288,8 @@ function renderTags(widget: HTMLElement, select: HTMLSelectElement): void {
 export function syncSelectApi(widget: HTMLElement): void {
   const select = querySelect(widget);
   if (!select) return;
+  const field = widget.closest("[data-repeatable-field-item], [data-field]");
+  if (field) syncClearActions(field);
   if (isTagsWidget(widget)) {
     renderTags(widget, select);
     renderSelectApiOptions(widget);

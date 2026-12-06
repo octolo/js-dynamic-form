@@ -24,7 +24,7 @@
   --jdf-file-button: var(--jdf-theme-file-button);
   --jdf-border-width: 0;
   --jdf-focus-width: 0;
-  --jdf-radius: 0.25rem;
+  --jdf-radius: var(--jdf-custom-radius, 0.25rem);
   --jdf-padding-block: 0.5rem;
   --jdf-padding-inline: 0.75rem;
   --jdf-control-height: 2.75rem;
@@ -58,7 +58,7 @@
   --jdf-background: var(--jdf-background-small);
   --jdf-border-color: var(--jdf-border-color-small);
   --jdf-border-width: var(--jdf-border-width-small);
-  --jdf-radius: var(--jdf-radius-small);
+  --jdf-radius: var(--jdf-custom-radius, var(--jdf-radius-small));
   --jdf-padding-block: var(--jdf-padding-block-small);
   --jdf-padding-inline: var(--jdf-padding-inline-small);
   --jdf-control-height: var(--jdf-control-height-small);
@@ -70,7 +70,7 @@
   --jdf-background: var(--jdf-background-large);
   --jdf-border-color: var(--jdf-border-color-large);
   --jdf-border-width: var(--jdf-border-width-large);
-  --jdf-radius: var(--jdf-radius-large);
+  --jdf-radius: var(--jdf-custom-radius, var(--jdf-radius-large));
   --jdf-padding-block: var(--jdf-padding-block-large);
   --jdf-padding-inline: var(--jdf-padding-inline-large);
   --jdf-control-height: var(--jdf-control-height-large);
@@ -87,10 +87,91 @@
   font: inherit;
 }
 
+.jdf-form [data-field] select:not([multiple], .jdf-select-api-native, .jdf-dual-native):is(:not([size]), [size="0"], [size="1"]),
+.jdf-form [data-field] .jdf-control-frame.jdf-control-frame select:not([multiple], .jdf-select-api-native, .jdf-dual-native):is(:not([size]), [size="0"], [size="1"]),
+.jdf-form .jdf-invalid select[aria-invalid="true"]:not([multiple], .jdf-select-api-native, .jdf-dual-native):is(:not([size]), [size="0"], [size="1"]) {
+  appearance: none;
+  padding-inline-end: calc(var(--jdf-padding-inline) + 1rem);
+  background-image:
+    linear-gradient(45deg, transparent 40%, currentColor 40%, currentColor 60%, transparent 60%),
+    linear-gradient(-45deg, transparent 40%, currentColor 40%, currentColor 60%, transparent 60%);
+  background-repeat: no-repeat;
+  background-size: 0.3rem 0.3rem;
+  background-position:
+    var(--jdf-select-caret-first, right calc(var(--jdf-padding-inline) + 0.3rem)) center,
+    var(--jdf-select-caret-second, right var(--jdf-padding-inline)) center;
+}
+
+.jdf-form [data-field] select:dir(rtl) {
+  --jdf-select-caret-first: left var(--jdf-padding-inline);
+  --jdf-select-caret-second: left calc(var(--jdf-padding-inline) + 0.3rem);
+}
+
+@media (forced-colors: active) {
+  .jdf-form [data-field] select:not([multiple], .jdf-select-api-native, .jdf-dual-native):is(:not([size]), [size="0"], [size="1"]),
+  .jdf-form [data-field] .jdf-control-frame.jdf-control-frame select:not([multiple], .jdf-select-api-native, .jdf-dual-native):is(:not([size]), [size="0"], [size="1"]),
+  .jdf-form .jdf-invalid select[aria-invalid="true"]:not([multiple], .jdf-select-api-native, .jdf-dual-native):is(:not([size]), [size="0"], [size="1"]) {
+    appearance: auto;
+    padding-inline-end: var(--jdf-padding-inline);
+    background-image: none;
+  }
+}
+
 .jdf-form [data-field] :is(input, select, textarea):focus:not(.jdf-select-api-panel-search, .jdf-dropzone-input, .jdf-select-api-native),
 .jdf-form .jdf-select-api-button:focus {
   outline: 2px solid var(--jdf-focus-color);
   outline-offset: 2px;
+}
+
+.jdf-form .jdf-unit-mark {
+  border: var(--jdf-border-width) solid var(--jdf-border-color);
+  background: color-mix(in oklch, var(--jdf-focus-color) 12%, var(--jdf-background));
+  color: var(--jdf-muted);
+}
+
+.jdf-form [data-field] .jdf-unit-end > input {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.jdf-form .jdf-unit-end > .jdf-unit-mark {
+  border-left-width: 0;
+  border-radius: 0 var(--jdf-radius) var(--jdf-radius) 0;
+}
+
+.jdf-form [data-field] .jdf-unit-start > input {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.jdf-form .jdf-unit-start > .jdf-unit-mark {
+  border-right-width: 0;
+  border-radius: var(--jdf-radius) 0 0 var(--jdf-radius);
+}
+
+.jdf-form [data-field] .jdf-unit:focus-within {
+  border-radius: var(--jdf-radius);
+  outline: 2px solid var(--jdf-focus-color);
+  outline-offset: 2px;
+}
+
+.jdf-form [data-field] .jdf-unit:focus-within > input,
+.jdf-form [data-field] .jdf-control-frame .jdf-unit:focus-within {
+  outline: 0;
+}
+
+.jdf-form [data-field] .jdf-control-frame .jdf-unit-mark {
+  border: 0;
+  border-radius: 0;
+  background: color-mix(in oklch, var(--jdf-focus-color) 14%, transparent);
+}
+
+.jdf-form [data-field] .jdf-control-frame .jdf-unit-end > .jdf-unit-mark {
+  border-left: var(--jdf-border-width) solid var(--jdf-border-soft);
+}
+
+.jdf-form [data-field] .jdf-control-frame .jdf-unit-start > .jdf-unit-mark {
+  border-right: var(--jdf-border-width) solid var(--jdf-border-soft);
 }
 
 .jdf-form [data-field] input[type="button"],
@@ -126,7 +207,7 @@
   border: 0;
 }
 
-/* Invalid select-api, tags, repeatable radios and control frames use a tinted background. Underline keeps the danger border instead. */
+/* Invalid select-api, tags, repeatable radios and control frames use a tinted background. */
 .jdf-form .jdf-invalid .jdf-select-api-button,
 .jdf-form .jdf-invalid .jdf-tags-control {
   background: var(--jdf-danger-background);
@@ -191,6 +272,7 @@
 
 .jdf-form .jdf-password-toggle:hover {
   background: var(--jdf-hover);
+  color: var(--jdf-hover-text, inherit);
 }
 
 .jdf-form .jdf-phone-toggle {
@@ -203,6 +285,7 @@
 
 .jdf-form .jdf-phone-toggle:hover:not(:disabled) {
   background: var(--jdf-hover);
+  color: var(--jdf-hover-text, var(--jdf-color));
 }
 
 .jdf-form .jdf-phone-toggle:focus-visible {
@@ -222,17 +305,20 @@
   border: 0;
 }
 
-.jdf-form .jdf-repeatable-field-item:has(> .jdf-repeatable-field-control > .jdf-radio-options) {
-  border: 1px solid var(--jdf-border-soft);
+.jdf-form .jdf-repeatable-field-item:has(> .jdf-repeatable-field-control > .jdf-radio-options),
+.jdf-form .jdf-repeatable-field-item:has(> .jdf-combined > .jdf-combined-row > .jdf-combined-main > .jdf-radio-options) {
+  border: var(--jdf-border-width) solid var(--jdf-border-soft);
   border-radius: var(--jdf-radius);
   background: transparent;
 }
 
-.jdf-form .jdf-repeatable-field-item:has(> .jdf-repeatable-field-control > .jdf-radio-options):focus-within {
+.jdf-form .jdf-repeatable-field-item:has(> .jdf-repeatable-field-control > .jdf-radio-options):focus-within,
+.jdf-form .jdf-repeatable-field-item:has(> .jdf-combined > .jdf-combined-row > .jdf-combined-main > .jdf-radio-options):focus-within {
   border-color: var(--jdf-focus-color);
 }
 
-.jdf-form .jdf-invalid.jdf-repeatable-field-item:has(> .jdf-repeatable-field-control > .jdf-radio-options) {
+.jdf-form .jdf-invalid.jdf-repeatable-field-item:has(> .jdf-repeatable-field-control > .jdf-radio-options),
+.jdf-form .jdf-invalid.jdf-repeatable-field-item:has(> .jdf-combined > .jdf-combined-row > .jdf-combined-main > .jdf-radio-options) {
   border-color: var(--jdf-danger-border);
   background: var(--jdf-danger-background);
 }
@@ -262,11 +348,6 @@
   color: var(--jdf-color);
   font: inherit;
   cursor: pointer;
-}
-
-.jdf-form [data-repeatable-field-remove]:hover,
-.jdf-form [data-repeater-remove]:hover {
-  background: var(--jdf-hover);
 }
 
 .jdf-form fieldset {
@@ -312,11 +393,16 @@
   outline-offset: -2px;
 }
 
+.jdf-form .jdf-control-frame .jdf-control-frame:focus-within {
+  outline: 0;
+}
+
 .jdf-form [data-field] .jdf-control-frame :is(input, select, textarea):focus,
 .jdf-form [data-field] .jdf-control-frame .jdf-select-api-button:focus,
 .jdf-form [data-field] .jdf-control-frame .jdf-tags-control:focus-within,
 .jdf-form .jdf-control-frame .jdf-password-toggle:focus,
-.jdf-form .jdf-control-frame > [data-repeatable-field-remove]:focus {
+.jdf-form .jdf-control-frame > [data-repeatable-field-remove]:focus,
+.jdf-form .jdf-control-frame > .jdf-move > button:focus {
   outline: 0;
 }
 
@@ -370,6 +456,21 @@
   border-color: var(--jdf-border-soft);
 }
 
+.jdf-form [data-field] .jdf-multiselect > select[multiple] {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.jdf-form .jdf-multiselect:focus-within {
+  outline: 2px solid var(--jdf-focus-color);
+  outline-offset: 2px;
+}
+
+.jdf-form [data-field] .jdf-multiselect > select[multiple]:focus {
+  outline: 0;
+}
+
 .jdf-form .jdf-dual-control {
   background: var(--jdf-background);
   border-color: var(--jdf-border-soft);
@@ -395,6 +496,7 @@
 
 .jdf-form .jdf-invalid .jdf-dropzone,
 .jdf-form .jdf-invalid .jdf-dual,
+.jdf-form .jdf-invalid .jdf-multiselect,
 .jdf-form .jdf-invalid .jdf-dual-control,
 .jdf-form .jdf-invalid .jdf-dual select[data-widget-ui],
 .jdf-form .jdf-invalid .jdf-control-frame,
@@ -425,34 +527,19 @@
 .jdf-form .jdf-address-options > button:hover,
 .jdf-form .jdf-address-options > button[aria-selected="true"] {
   background: var(--jdf-hover);
+  color: var(--jdf-hover-text, inherit);
   font-weight: 650;
-}
-
-.jdf-form .jdf-address-search > button:hover {
-  background: var(--jdf-hover);
-}
-
-.jdf-form .jdf-address-group {
-  border-top-color: var(--jdf-border-soft);
 }
 
 .jdf-form .jdf-address-group-title,
 .jdf-form .jdf-address-group > summary {
+  border-bottom-color: var(--jdf-border-soft);
   color: var(--jdf-muted);
 }
 
-.jdf-form .jdf-address-search > button:focus-visible,
-.jdf-form .jdf-address-attribution:focus-visible,
 .jdf-form .jdf-address-group > summary:focus-visible {
   outline: 2px solid var(--jdf-focus-color);
   outline-offset: 2px;
-}
-
-.jdf-form .jdf-address-attribution {
-  border-right: var(--jdf-border-width) solid var(--jdf-border-soft);
-  border-radius: var(--jdf-radius) 0 0 var(--jdf-radius);
-  background: color-mix(in oklch, var(--jdf-focus-color) 10%, transparent);
-  color: var(--jdf-muted);
 }
 
 .jdf-form .jdf-invalid .jdf-address-search > input {

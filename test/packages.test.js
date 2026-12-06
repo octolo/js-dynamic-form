@@ -29,11 +29,13 @@ test("workspace ESM entries export the public API", async () => {
     "destroyForm",
     "escapeHtml",
     "formHTML",
+    "isValidRadius",
     "readForm",
     "renderForm",
     "resetFormConfiguration",
     "setFormErrors",
-    "validateForm"
+    "validateForm",
+    "writeForm"
   ]);
   const builder = await import("../packages/builder/dist/index.js");
   assert.equal(typeof builder.createFormBuilder, "function");
@@ -124,6 +126,7 @@ test("packed archives install, typecheck and export the public API", async (t) =
   resetFormConfiguration,
   setFormErrors,
   validateForm,
+  writeForm,
   type FormValue
 } from "@octolo/js-dynamic-form";
 import { createFormBuilder } from "@octolo/js-dynamic-form-builder";
@@ -143,6 +146,7 @@ void readForm;
 void setFormErrors;
 void clearFormErrors;
 void validateForm;
+void writeForm;
 void destroyForm;
 void createFormBuilder;
 void JSDynamicFormElement;
@@ -173,11 +177,13 @@ console.log(JSON.stringify({
       "destroyForm",
       "escapeHtml",
       "formHTML",
+      "isValidRadius",
       "readForm",
       "renderForm",
       "resetFormConfiguration",
       "setFormErrors",
-      "validateForm"
+      "validateForm",
+      "writeForm"
     ]);
     assert.equal(exported.builder, "function");
     assert.equal(exported.react, "function");

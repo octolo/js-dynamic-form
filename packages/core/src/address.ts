@@ -2,6 +2,7 @@ import { defaultAddressParts, resolveAddressApi } from "./address-providers.ts";
 import { bindAddressSession } from "./address-session.ts";
 import type { AddressField, AddressPartConfig, AddressValue, FormWidget, TemplateContext, WidgetContext } from "./types.ts";
 import { escapeHtml } from "./text.ts";
+import { addressAttribution } from "./tooltips.ts";
 
 function addressField(context: TemplateContext | WidgetContext): AddressField {
   if (context.field?.inputType === "address") return context.field;
@@ -70,25 +71,19 @@ export function renderAddress(context: TemplateContext): string {
   const disabled = field.disabled === true;
   const readonly = field.readonly === true;
   const expanded = field.details === "expanded";
-  const searchLabel = field.searchLabel || "Rechercher une adresse";
-  const detailsLabel = field.detailsLabel || "Détails de l’adresse";
-  const api = resolveAddressApi(field);
+  const searchLabel = field.searchLabel || context.labels?.searchAddress || "Rechercher une adresse";
+  resolveAddressApi(field);
   const groups = [...partGroups(parts)].map(([group, entries], index) =>
     groupMarkup(group, entries, value, disabled, readonly, index > 0)
   ).join("");
-  const attributionLabel = escapeHtml(api.attributionLabel);
-  const attribution = api.attributionLabel
-    ? api.attributionUrl
-      ? `<a class="jdf-address-attribution" href="${escapeHtml(api.attributionUrl)}" target="_blank" rel="noopener noreferrer" title="${attributionLabel}" aria-label="${attributionLabel}"><span aria-hidden="true">©</span></a>`
-      : `<span class="jdf-address-attribution" title="${attributionLabel}" role="img" aria-label="${attributionLabel}">©</span>`
-    : "";
-  const searchClass = `jdf-address-search${attribution ? " jdf-address-search-attributed" : ""}`;
+  const attribution = field.hideLabel ? addressAttribution(field) : "";
   const hiddenValue = escapeHtml(jsonValue(value));
   const searchValue = escapeHtml(typeof value.text === "string" ? value.text : "");
   const inputFlags = `${disabled ? " disabled" : ""}${readonly ? " readonly" : ""}`;
-  const toggleDisabled = disabled ? " disabled" : "";
+  const slots = context.renderServiceSlots?.();
+  if (!slots) throw new TypeError("Missing address service slots");
   const config = escapeHtml(JSON.stringify(field));
-  return `<span class="jdf-address" data-address data-address-config="${config}" data-address-required="${field.required ? "true" : "false"}"><input type="hidden"${context.attributes ?? ""} data-address-value value="${hiddenValue}"><span class="${searchClass}">${attribution}<input type="search" data-widget-ui data-address-search role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" placeholder="${escapeHtml(searchLabel)}" aria-label="${escapeHtml(searchLabel)}" value="${searchValue}"${inputFlags}><button type="button" data-address-toggle aria-expanded="${expanded ? "true" : "false"}" aria-label="${escapeHtml(detailsLabel)}"${toggleDisabled}><span class="jdf-address-caret" aria-hidden="true"></span></button></span><span class="jdf-address-results" data-address-results hidden><span class="jdf-address-status" data-address-status aria-live="polite"></span><span class="jdf-address-options" data-address-options role="listbox"></span></span><span class="jdf-address-details" data-address-details${expanded ? "" : " hidden"}>${groups}</span></span>`;
+  return `<span class="jdf-address" data-address data-address-config="${config}" data-address-required="${field.required ? "true" : "false"}">${attribution}<input type="hidden"${context.attributes ?? ""} data-address-value value="${hiddenValue}"><span class="jdf-address-search jdf-control-frame">${slots.left}<input type="search" data-widget-ui data-address-search role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" placeholder="${escapeHtml(searchLabel)}" aria-label="${escapeHtml(searchLabel)}" value="${searchValue}"${inputFlags}>${slots.right}</span><span class="jdf-address-results" data-address-results hidden><span class="jdf-address-status" data-address-status aria-live="polite"></span><span class="jdf-address-options" data-address-options role="listbox"></span></span><span class="jdf-address-details" data-address-details${expanded ? "" : " hidden"}>${groups}</span></span>`;
 }
 
 export function mountAddress(context: WidgetContext): () => void {
