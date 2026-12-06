@@ -33,7 +33,7 @@ export function syncTooltipText(form: HTMLElement): void {
     const text = tooltipTextColor(color);
     if (text) element.style.setProperty("--jdf-tooltip-text", text);
   };
-  paint(form);
+  if (form.style.getPropertyValue("--jdf-tooltip-color").trim()) paint(form);
   for (const node of form.querySelectorAll(".jdf-labelled")) {
     if (!(node instanceof HTMLElement) || !node.style.getPropertyValue("--jdf-tooltip-color").trim()) continue;
     paint(node);
