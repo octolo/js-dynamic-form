@@ -1,6 +1,8 @@
 import { spawn, spawnSync } from "node:child_process";
 import { access } from "node:fs/promises";
 
+const ciBrowserArgs = process.env.CI ? ["--no-sandbox", "--disable-dev-shm-usage"] : [];
+
 export async function browserPath() {
   const candidates = [
     process.env.CHROME_PATH,
@@ -27,6 +29,7 @@ export async function browserPath() {
 export function runBrowser(executable, fileUrl, { budget = 4000, timeout = 20000 } = {}) {
   return new Promise((resolveRun, rejectRun) => {
     const child = spawn(executable, [
+      ...ciBrowserArgs,
       "--headless=new",
       "--disable-gpu",
       "--allow-file-access-from-files",
@@ -46,8 +49,16 @@ export function runBrowser(executable, fileUrl, { budget = 4000, timeout = 20000
       child.kill();
       rejectRun(new Error(`browser timeout\n${stderr}`));
     }, timeout);
-    child.on("exit", () => {
+    child.on("error", (error) => {
       clearTimeout(timer);
+      rejectRun(error);
+    });
+    child.on("exit", (code, signal) => {
+      clearTimeout(timer);
+      if (code !== 0) {
+        rejectRun(new Error(`browser exited with code ${code}${signal ? ` (${signal})` : ""}\n${stderr}\n${stdout}`));
+        return;
+      }
       resolveRun(stdout);
     });
   });
@@ -167,6 +178,7 @@ function createClient(ws) {
 
 export async function withBrowser(executable, run) {
   const child = spawn(executable, [
+    ...ciBrowserArgs,
     "--headless=new",
     "--disable-gpu",
     "--allow-file-access-from-files",
