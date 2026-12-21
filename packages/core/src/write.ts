@@ -1,8 +1,8 @@
 import type { FormControl } from "./dom.ts";
 import type { FormValue, FormValues } from "./types.ts";
 import { childElements, controlsOf } from "./dom.ts";
-import { readOwn } from "./text.ts";
-import { findNamedField, nameFields, readFieldElement, syncClearActions } from "./values.ts";
+import { readOwn } from "./path.ts";
+import { findNamedField, nameFields, readFieldElement, syncClearActions } from "./read.ts";
 import {
   normalizeExclusiveServices,
   setItemCount,
@@ -13,7 +13,7 @@ import { mountSelectApis, syncSelectApi } from "./select-api.ts";
 import { syncTriggerFields } from "./trigger-field.ts";
 import { refreshErrors } from "./validation.ts";
 import { applyVisibility } from "./visibility.ts";
-import { mountPeriods } from "./extra-fields.ts";
+import { mountPeriods } from "./widgets/period.ts";
 import { mountWidgets } from "./widget-hosts.ts";
 
 function owns(values: FormValues, key: string): boolean {
@@ -81,6 +81,42 @@ function writePeriod(element: HTMLElement, value: FormValues): void {
   if (start instanceof HTMLInputElement) notify(start);
 }
 
+function writeCheckbox(element: HTMLElement, input: HTMLInputElement, value: FormValue): void {
+  if (value === null && element.dataset.widget === "checkbox-tristate") {
+    input.checked = false;
+    input.indeterminate = true;
+    return;
+  }
+  input.indeterminate = false;
+  input.checked = value === true;
+}
+
+function writeSelect(element: HTMLElement, input: HTMLSelectElement, value: FormValue): void {
+  if (input.multiple) {
+    const selected = new Set(Array.isArray(value) ? value.map(item => String(item)) : []);
+    for (const option of input.options) option.selected = selected.has(option.value);
+    if (element.querySelector("[data-dual-list]")) notify(input);
+  } else {
+    input.value = value == null ? "" : String(value);
+  }
+  const widget = element.querySelector("[data-select-api]");
+  if (widget instanceof HTMLElement) syncSelectApi(widget);
+}
+
+function writeRadio(inputs: FormControl[], value: FormValue): void {
+  const expected = value == null ? "" : String(value);
+  for (const control of inputs) {
+    if (control instanceof HTMLInputElement) control.checked = control.value === expected;
+  }
+}
+
+function writeTextControl(element: HTMLElement, input: FormControl, value: FormValue): void {
+  if (!(input instanceof HTMLInputElement) && !(input instanceof HTMLTextAreaElement)) return;
+  input.value = value == null ? "" : String(value);
+  paintOtp(element, input.value);
+  if (input.hasAttribute("data-format")) notify(input);
+}
+
 function writePrimary(element: HTMLElement, value: FormValue): void {
   const inputs = primaryControls(element);
   const input = inputs[0];
@@ -90,59 +126,38 @@ function writePrimary(element: HTMLElement, value: FormValue): void {
     return;
   }
   if (input instanceof HTMLInputElement && input.type === "radio") {
-    const expected = value == null ? "" : String(value);
-    for (const control of inputs) {
-      if (control instanceof HTMLInputElement) control.checked = control.value === expected;
-    }
+    writeRadio(inputs, value);
     return;
   }
   if (input instanceof HTMLInputElement && input.type === "checkbox") {
-    if (value === null && element.dataset.widget === "checkbox-tristate") {
-      input.checked = false;
-      input.indeterminate = true;
-    } else {
-      input.indeterminate = false;
-      input.checked = value === true;
-    }
-    return;
-  }
-  if (input instanceof HTMLSelectElement && input.multiple) {
-    const selected = new Set(Array.isArray(value) ? value.map(item => String(item)) : []);
-    for (const option of input.options) option.selected = selected.has(option.value);
-    const widget = element.querySelector("[data-select-api]");
-    if (widget instanceof HTMLElement) syncSelectApi(widget);
-    if (element.querySelector("[data-dual-list]")) notify(input);
+    writeCheckbox(element, input, value);
     return;
   }
   if (input instanceof HTMLSelectElement) {
-    input.value = value == null ? "" : String(value);
-    const widget = element.querySelector("[data-select-api]");
-    if (widget instanceof HTMLElement) syncSelectApi(widget);
+    writeSelect(element, input, value);
     return;
   }
-  if (input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement) {
-    input.value = value == null ? "" : String(value);
-    paintOtp(element, input.value);
-    if (input.hasAttribute("data-format")) notify(input);
-  }
+  writeTextControl(element, input, value);
 }
 
 function isRecord(value: FormValue): value is FormValues {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value) && !(value instanceof File);
 }
 
-export function writeFieldElement(element: HTMLElement, value: FormValue): void {
+function writeServices(element: HTMLElement, value: FormValue): FormValue {
   const services = controlsOf(element).filter((control): control is HTMLInputElement =>
     control instanceof HTMLInputElement && control.hasAttribute("data-field-service")
   );
   const period = element.querySelector(":scope [data-period]");
-  let primary = value;
-  if ((services.length || period) && isRecord(value)) {
-    const key = element.dataset.valueKey || "value";
-    primary = readOwn(value, key) as FormValue;
-    for (const service of services) service.checked = readOwn(value, service.dataset.fieldService || "") === true;
-    if (period) writePeriod(element, value);
-  }
+  if (!(services.length || period) || !isRecord(value)) return value;
+  const key = element.dataset.valueKey || "value";
+  for (const service of services) service.checked = readOwn(value, service.dataset.fieldService || "") === true;
+  if (period) writePeriod(element, value);
+  return readOwn(value, key) as FormValue;
+}
+
+export function writeFieldElement(element: HTMLElement, value: FormValue): void {
+  const primary = writeServices(element, value);
   if (element.dataset.widget === "address" && (primary === null || isRecord(primary))) {
     writeAddress(element, primary ?? {});
     return;
@@ -163,39 +178,63 @@ export function clearFieldElement(element: HTMLElement): void {
   control.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
+function ownedRows(values: FormValues, name: string): FormValue[] | undefined {
+  if (!owns(values, name)) return undefined;
+  const value = readOwn(values, name);
+  return Array.isArray(value) ? value : [];
+}
+
+function writeRepeatableField(form: HTMLFormElement, element: HTMLElement, values: FormValues): void {
+  const rows = ownedRows(values, element.dataset.repeatableField ?? "");
+  if (!rows) return;
+  const items = setItemCount(form, element, ":scope > [data-repeatable-field-items]", rows.length);
+  for (const [index, item] of items.entries()) writeFieldElement(item, rows[index] as FormValue);
+}
+
+function writeRepeaterRows(form: HTMLFormElement, element: HTMLElement, values: FormValues): void {
+  const rows = ownedRows(values, element.dataset.repeater ?? "");
+  if (!rows) return;
+  const items = setItemCount(form, element, ":scope > [data-repeater-items]", rows.length);
+  items.forEach((item, index) => {
+    const row = rows[index];
+    if (row && typeof row === "object" && !Array.isArray(row) && !(row instanceof File)) writeContainer(form, item, row);
+  });
+}
+
+function layoutContainer(element: HTMLElement): boolean {
+  return element.tagName === "FIELDSET" || element.hasAttribute("data-row") || element.hasAttribute("data-row-fields")
+    || element.hasAttribute("data-block") || element.hasAttribute("data-columns");
+}
+
 function writeContainer(form: HTMLFormElement, container: ParentNode, values: FormValues): void {
   for (const element of childElements(container)) {
     if (element.hasAttribute("data-repeatable-field")) {
-      const name = element.dataset.repeatableField ?? "";
-      if (!owns(values, name)) continue;
-      const value = readOwn(values, name);
-      const rows = Array.isArray(value) ? value : [];
-      const items = setItemCount(form, element, ":scope > [data-repeatable-field-items]", rows.length);
-      for (const [index, item] of items.entries()) writeFieldElement(item, rows[index] as FormValue);
+      writeRepeatableField(form, element, values);
       continue;
     }
     if (element.dataset.field) {
-      const name = element.dataset.field;
-      if (!owns(values, name)) continue;
-      writeFieldElement(element, readOwn(values, name) as FormValue);
+      if (owns(values, element.dataset.field)) writeFieldElement(element, readOwn(values, element.dataset.field) as FormValue);
       continue;
     }
     if (element.dataset.repeater) {
-      const name = element.dataset.repeater ?? "";
-      if (!owns(values, name)) continue;
-      const value = readOwn(values, name);
-      const rows = Array.isArray(value) ? value : [];
-      const items = setItemCount(form, element, ":scope > [data-repeater-items]", rows.length);
-      items.forEach((item, index) => {
-        const row = rows[index];
-        if (row && typeof row === "object" && !Array.isArray(row) && !(row instanceof File)) writeContainer(form, item, row);
-      });
+      writeRepeaterRows(form, element, values);
       continue;
     }
-    if (element.tagName === "FIELDSET" || element.hasAttribute("data-row") || element.hasAttribute("data-row-fields") || element.hasAttribute("data-block")) {
-      writeContainer(form, element, values);
-    }
+    if (layoutContainer(element)) writeContainer(form, element, values);
   }
+}
+
+function copyJob(host: HTMLElement, target: Element): { from: HTMLElement; to: HTMLElement } | undefined {
+  const fromName = host.dataset.copyFrom;
+  const toName = host.dataset.copyTo;
+  if (!fromName || !toName) return undefined;
+  const box = host.querySelector("input[type='checkbox']");
+  if (!(box instanceof HTMLInputElement) || !box.checked) return undefined;
+  const from = findNamedField(host, fromName);
+  const to = findNamedField(host, toName);
+  if (!from || !to) return undefined;
+  if (to.contains(target) || !(from.contains(target) || host.contains(target))) return undefined;
+  return { from, to };
 }
 
 export function syncCopies(form: HTMLFormElement, target: Element): void {
@@ -203,16 +242,8 @@ export function syncCopies(form: HTMLFormElement, target: Element): void {
   const jobs: Array<{ from: HTMLElement; to: HTMLElement }> = [];
   for (const host of form.querySelectorAll("[data-copy-from]")) {
     if (!(host instanceof HTMLElement)) continue;
-    const fromName = host.dataset.copyFrom;
-    const toName = host.dataset.copyTo;
-    if (!fromName || !toName) continue;
-    const box = host.querySelector("input[type='checkbox']");
-    if (!(box instanceof HTMLInputElement) || !box.checked) continue;
-    const from = findNamedField(host, fromName);
-    const to = findNamedField(host, toName);
-    if (!from || !to) continue;
-    if (to.contains(target) || !(from.contains(target) || host.contains(target))) continue;
-    jobs.push({ from, to });
+    const job = copyJob(host, target);
+    if (job) jobs.push(job);
   }
   if (!jobs.length) return;
   form.setAttribute("data-jdf-writing", "");

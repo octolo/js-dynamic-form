@@ -8,15 +8,15 @@ import { fileURLToPath } from "node:url";
 import * as esbuild from "esbuild";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
-import { DynamicForm } from "../packages/react/dist/index.js";
-import { browserPath, runBrowser } from "./browser.js";
+import { DynamicField, DynamicForm } from "../packages/react/dist/index.js";
+import { browserPath, runBrowser } from "./chrome.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 const harness = `
 import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { DynamicForm } from "@octolo/js-dynamic-form-react";
+import { DynamicField, DynamicForm } from "@octolo/js-dynamic-form-react";
 
 const nameConfig = { fields: [{ type: "field", inputType: "text", name: "name", label: "Nom", required: true }] };
 const emailConfig = { fields: [{ type: "field", inputType: "email", name: "email", label: "E-mail", required: true }] };
@@ -41,14 +41,24 @@ function Harness({ onReady }) {
     setFormRef: (formRef) => setState((current) => ({ ...current, formRef })),
     setCallbacks
   });
-  return <DynamicForm
-    config={state.config}
-    options={state.options}
-    className={state.className}
-    onChange={callbacks.onChange}
-    onSubmit={callbacks.onSubmit}
-    formRef={state.formRef}
-  />;
+  return <>
+    <DynamicForm
+      config={state.config}
+      options={state.options}
+      className={state.className}
+      onChange={callbacks.onChange}
+      onSubmit={callbacks.onSubmit}
+      formRef={state.formRef}
+    />
+    <DynamicField
+      field={{ type: "field", inputType: "text", name: "query", label: "Base" }}
+      type="search"
+      name="query"
+      label="Recherche"
+      placeholder="Rechercher"
+      onChange={(value) => { window.fieldChanged = value; }}
+    />
+  </>;
 }
 
 async function main() {
@@ -59,11 +69,17 @@ await act(async () => {
   root.render(<Harness onReady={(value) => { api = value; }} />);
 });
 const mountedForm = app.querySelector("form");
+const query = app.querySelector('[name="query"]');
+const fieldForm = query.form;
 const mounted = {
   className: app.querySelector(".host")?.className ?? "",
   name: Boolean(app.querySelector('[name="name"]')),
-  form: mountedForm?.tagName ?? ""
+  form: mountedForm?.tagName ?? "",
+  fieldType: query.type
 };
+query.value = "Ada";
+query.dispatchEvent(new Event("input", { bubbles: true }));
+const fieldChanged = window.fieldChanged;
 app.querySelector('[name="name"]').value = "Ada";
 app.querySelector('[name="name"]').dispatchEvent(new Event("input", { bubbles: true }));
 const changed = window.changed;
@@ -71,6 +87,7 @@ app.querySelector("form").requestSubmit();
 const submitted = window.submitted;
 await act(async () => { api.setClassName("renamed"); });
 const classNameStable = app.querySelector("form") === mountedForm && Boolean(app.querySelector(".renamed"));
+const fieldStable = app.querySelector('[name="query"]').form === fieldForm;
 await act(async () => {
   api.setCallbacks({
     onChange: (values) => { window.changed = { ...values, source: "next" }; },
@@ -93,7 +110,7 @@ await act(async () => { api.setOptions(nextOptions); });
 const optionsUpdated = app.querySelector("form") !== afterConfig;
 await act(async () => { root.unmount(); });
 document.querySelector("#out").textContent = JSON.stringify({
-  mounted, changed, submitted, classNameStable, callbackStable, refSwapped, objectSwapped, updated, optionsUpdated, removed: document.querySelector("form") === null
+  mounted, fieldChanged, changed, submitted, classNameStable, fieldStable, callbackStable, refSwapped, objectSwapped, updated, optionsUpdated, removed: document.querySelector("form") === null
 });
 }
 main().catch((error) => {
@@ -110,9 +127,17 @@ test("react package imports and renders without a DOM", async () => {
   assert.match(html, /<div/);
   assert.match(html, /class="host"/);
   assert.doesNotMatch(html, /<form/);
+  const fieldHtml = renderToString(createElement(DynamicField, {
+    type: "search",
+    name: "query",
+    label: "Recherche"
+  }));
+  assert.match(fieldHtml, /<div/);
+  assert.doesNotMatch(fieldHtml, /<form/);
+  assert.throws(() => renderToString(createElement(DynamicField, {})), /DynamicField requires a valid input type and name/);
   const source = await readFile(resolve(root, "packages/react/dist/index.js"), "utf8");
-  assert.match(source, /from "react"/);
-  assert.match(source, /from "@octolo\/js-dynamic-form"/);
+  assert.match(source, /from\s*"react"/);
+  assert.match(source, /from\s*"@octolo\/js-dynamic-form"/);
   assert.doesNotMatch(source, /react\.production/);
   assert.ok(source.length < 20000);
 });
@@ -147,6 +172,9 @@ test("react component mounts, updates and unmounts", async (t) => {
     assert.equal(result.mounted.className, "host");
     assert.equal(result.mounted.name, true);
     assert.equal(result.mounted.form, "FORM");
+    assert.equal(result.mounted.fieldType, "search");
+    assert.equal(result.fieldChanged, "Ada");
+    assert.equal(result.fieldStable, true);
     assert.deepEqual(result.changed, { name: "Ada" });
     assert.equal(result.submitted.type, "submit");
     assert.deepEqual(result.submitted.values, { name: "Ada" });

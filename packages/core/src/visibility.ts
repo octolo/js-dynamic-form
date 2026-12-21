@@ -1,6 +1,6 @@
 import type { FormValue, VisibilityRule } from "./types.ts";
 import { setVisibilityDisabled } from "./dom.ts";
-import { findNamedField, readFieldElement } from "./values.ts";
+import { findNamedField, readFieldElement } from "./read.ts";
 
 function ruleOf(node: HTMLElement): VisibilityRule | null {
   const raw = node.getAttribute("data-visible-when");

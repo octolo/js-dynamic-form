@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import test from "node:test";
-import { browserPath, runBrowser } from "./browser.js";
+import { browserPath, runBrowser } from "./chrome.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -168,6 +168,70 @@ test("conditional fields, fill, comparison, copy and reordering", async (t) => {
     assert.deepEqual(result.moved, ["Un", "Deux"]);
     assert.deepEqual(result.steps, ["Un", "Deux"]);
     assert.equal(result.autocomplete, "email");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("columns layout keeps form values readable and writable", async (t) => {
+  const executable = await browserPath();
+  if (!executable) {
+    t.skip("no Chrome, Chromium or Edge available");
+    return;
+  }
+  const directory = await mkdtemp(resolve(tmpdir(), "jdf-columns-"));
+  const file = resolve(directory, "columns.html");
+  const sourceUrl = pathToFileURL(resolve(root, "packages/core/dist/index.js")).href;
+  try {
+    await writeFile(file, `<!doctype html>
+<meta charset="utf-8">
+<div id="app"></div>
+<pre id="out"></pre>
+<script type="module">
+import { readForm, renderForm, writeForm } from "${sourceUrl}";
+try {
+  const form = renderForm(document.querySelector("#app"), {
+    fields: [
+      { type: "field", inputType: "checkbox", name: "enabled", label: "Enabled" },
+      {
+        type: "columns",
+        columns: 2,
+        visibleWhen: { field: "enabled", equals: true },
+        fields: [
+          { type: "field", inputType: "text", name: "first", label: "First" },
+          { type: "field", inputType: "email", name: "second", label: "Second" }
+        ]
+      }
+    ]
+  });
+  const columns = form.querySelector("[data-columns]");
+  const startsHidden = columns.hidden;
+  const startsWithoutValues = !Object.hasOwn(readForm(form), "first");
+  form.querySelector('[name="enabled"]').click();
+  writeForm(form, { first: "Ada", second: "ada@example.test" });
+  document.querySelector("#out").textContent = JSON.stringify({
+    error: null,
+    columns: columns.dataset.columns,
+    startsHidden,
+    startsWithoutValues,
+    shown: !columns.hidden,
+    values: readForm(form)
+  });
+} catch (error) {
+  document.querySelector("#out").textContent = JSON.stringify({ error: String(error) });
+}
+</script>`);
+    const stdout = await runBrowser(executable, pathToFileURL(file).href);
+    const match = stdout.match(/<pre id="out">([\s\S]*?)<\/pre>/);
+    assert.ok(match, stdout);
+    const result = JSON.parse(match[1]);
+    assert.equal(result.error, null);
+    assert.equal(result.columns, "2");
+    assert.equal(result.startsHidden, true);
+    assert.equal(result.startsWithoutValues, true);
+    assert.equal(result.shown, true);
+    assert.equal(result.values.first, "Ada");
+    assert.equal(result.values.second, "ada@example.test");
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

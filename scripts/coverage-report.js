@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { browserPath, withBrowser } from "../test/browser.js";
+import { browserPath, withBrowser } from "../test/chrome.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const testFiles = (await readdir(resolve(root, "test")))
@@ -21,7 +21,7 @@ function runNodeCoverage() {
       "--test-coverage-exclude=examples/**",
       "--test-coverage-exclude=coverage/**",
       "--test-coverage-exclude=test/**",
-      "--test-coverage-exclude=browser-tests/**",
+      "--test-coverage-exclude=test/browser/**",
       ...testFiles
     ], { cwd: root, stdio: ["ignore", "pipe", "pipe"] });
     let output = "";

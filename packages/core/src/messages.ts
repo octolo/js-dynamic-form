@@ -1,5 +1,5 @@
 import type { FormMessages } from "./types.ts";
-import { readOwn } from "./text.ts";
+import { readOwn } from "./path.ts";
 
 export const MESSAGE_KEYS = [
   "summary",

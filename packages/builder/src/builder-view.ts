@@ -87,10 +87,22 @@ export function tooltipInputs(node: EditableNode) {
   ].join("");
 }
 
+function pixelInputValue(value: string | undefined) {
+  if (!value) return "";
+  const pixels = /^(\d+(?:\.\d+)?)px$/.exec(value)?.[1];
+  if (pixels !== undefined) return pixels;
+  return /^(?:0+(?:\.0+)?|\d+(?:\.\d+)?)$/.test(value) ? value : "";
+}
+
 export function presentationInputs(node: EditableNode) {
+  const appearance = `<div class="jdfb-appearance-size">${
+    textInput("radius", "Arrondi (px)", pixelInputValue(node.radius), 'type="number" min="0" step="1" placeholder="Défaut"')
+  }${
+    textInput("borderWidth", "Bordure (px)", pixelInputValue(node.borderWidth), 'type="number" min="0" step="1" placeholder="Défaut"')
+  }</div>`;
   const classInput = textInput("class", "Classe CSS", node.class);
   const styleInput = textInput("style", "Style CSS", styleText(node.style));
-  return classInput + styleInput;
+  return appearance + classInput + styleInput;
 }
 
 
@@ -98,13 +110,41 @@ export function actionIcon(name: string, id: string | undefined, title: string, 
   return `<button type="button" class="jdfb-icon" data-${name}="${id}" title="${title}" aria-label="${title}">${symbol}</button>`;
 }
 
+export function stackedActions(label: string, buttons: string) {
+  return `<span class="jdfb-stack" role="group" aria-label="${label}">${buttons}</span>`;
+}
+
+export function editAddActions(id: string | undefined) {
+  return stackedActions("Modifier et ajouter", `${actionIcon("edit", id, "Modifier", "⚙")}${actionIcon("add", id, "Ajouter", "+")}`);
+}
+
+export function moveActions(id: string | undefined) {
+  return `<span class="jdfb-stack jdfb-move" role="group" aria-label="Déplacer">${actionIcon("up", id, "Monter", "▴")}${actionIcon("down", id, "Descendre", "▾")}</span>`;
+}
+
 export function nodeActions(id: string | undefined) {
-  return `<span class="jdfb-actions">${actionIcon("edit", id, "Modifier", "⚙")}${actionIcon("delete", id, "Supprimer", "×")}</span>`;
+  return `<span class="jdfb-actions">${editAddActions(id)}${moveActions(id)}${actionIcon("delete", id, "Supprimer", "×")}</span>`;
 }
 
 export function nestedActions(id: string | undefined, removable: boolean | undefined = true) {
-  const remove = removable ? actionIcon("delete", id, "Supprimer", "×") : "";
-  return `<span class="jdfb-actions">${actionIcon("add-field", id, "Ajouter un input", "▣")}${actionIcon("add-block", id, "Ajouter un bloc", "⧉")}${actionIcon("add-fieldset", id, "Ajouter un fieldset", "▤")}${actionIcon("add-form", id, "Ajouter un formulaire", "≡")}${actionIcon("add-row", id, "Ajouter une ligne", "▭")}${actionIcon("add-separator", id, "Ajouter un séparateur", "—")}${actionIcon("edit", id, "Modifier", "⚙")}${remove}</span>`;
+  if (!removable) return `<span class="jdfb-actions">${editAddActions(id)}</span>`;
+  return nodeActions(id);
+}
+
+export function addMenu() {
+  const kinds = [
+    ["field", "Input"],
+    ["block", "Bloc"],
+    ["columns", "Colonnes"],
+    ["fieldset", "Fieldset"],
+    ["form", "Formulaire"],
+    ["row", "Ligne"],
+    ["separator", "Séparateur"]
+  ];
+  const buttons = kinds.map(([kind, label]) =>
+    `<button type="button" data-add-${kind}>${label}</button>`
+  ).join("");
+  return `<div class="jdfb-add-menu" data-add-menu hidden>${buttons}</div>`;
 }
 
 export function fieldTypeLabel(type: string | undefined) {
@@ -138,6 +178,12 @@ export function renderBlockNode(node: EditableNode) {
   return `<div class="jdfb-block" data-node-id="${node._id}"><div class="jdfb-nested-header"><b class="jdfb-handle" draggable="true">☰</b>${componentHeading("", "bloc")}${nestedActions(node._id)}</div>${list}</div>`;
 }
 
+export function renderColumnsNode(node: EditableNode) {
+  const title = `${node.columns ?? 2} colonnes`;
+  const list = renderList(node.fields, node._id);
+  return `<div class="jdfb-nested" data-node-id="${node._id}"><div class="jdfb-nested-header"><b class="jdfb-handle" draggable="true">☰</b>${componentHeading(title, "colonnes")}${nestedActions(node._id)}</div>${list}</div>`;
+}
+
 export function renderFieldsetNode(node: EditableNode) {
   const list = renderList(node.fields, node._id);
   return `<div class="jdfb-nested" data-node-id="${node._id}"><div class="jdfb-nested-header"><b class="jdfb-handle" draggable="true">☰</b>${componentHeading(node.legend, "fieldset")}${nestedActions(node._id)}</div>${list}</div>`;
@@ -159,6 +205,7 @@ const structureViews = {
   separator: renderSeparatorNode,
   row: renderRowNode,
   block: renderBlockNode,
+  columns: renderColumnsNode,
   fieldset: renderFieldsetNode
 };
 
@@ -171,7 +218,7 @@ export function listClass(mode: string) {
 export function renderList(fields: EditableNode[] | undefined, owner: string | undefined, mode: string = "form") {
   const items = (fields ?? []).length
     ? (fields ?? []).map(renderStructureNode).join("")
-    : "<em>Ajoute un élément…</em>";
+    : `<button type="button" class="jdfb-empty-add" data-add="${escapeHtml(owner)}" aria-label="Ajouter">+</button>`;
   return `<div class="jdfb-list${listClass(mode)}" data-list="${owner}">${items}</div>`;
 }
 
@@ -237,5 +284,6 @@ export function builderShell(options: FormBuilderOptions, name: string) {
           </menu>
         </form>
       </dialog>
+      ${addMenu()}
     </div>`;
 }

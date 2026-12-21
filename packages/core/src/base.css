@@ -1,5 +1,6 @@
 .jdf-form {
   display: grid;
+  --jdf-border-width: var(--jdf-custom-border-width, 0);
   --jdf-success: #1a7f37;
   --jdf-danger: #cf222e;
   --jdf-warning: #9a6700;
@@ -16,7 +17,8 @@
   display: grid;
 }
 
-.jdf-form [data-field] > label {
+.jdf-form [data-field] > label,
+.jdf-form [data-field] > .jdf-field-label {
   display: grid;
 }
 
@@ -364,7 +366,9 @@
   opacity: 0.5;
 }
 
-.jdf-form .jdf-visually-hidden {
+.jdf-form .jdf-visually-hidden,
+.jdf-form [data-field] input.jdf-visually-hidden,
+.jdf-form [data-field] input.jdf-visually-hidden:focus {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -374,6 +378,11 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
   border: 0;
+  outline: 0;
+  box-shadow: none;
+  background: transparent;
+  color: transparent;
+  appearance: none;
 }
 
 .jdf-form .jdf-password-control {
@@ -425,6 +434,26 @@
 .jdf-form .jdf-row-fields > * {
   flex: 1 1 12rem;
   min-width: 0;
+}
+
+.jdf-form .jdf-columns,
+.jdf-form .jdf-row[data-columns] > .jdf-row-fields {
+  display: grid;
+  grid-template-columns: repeat(var(--jdf-columns), minmax(0, 1fr));
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.jdf-form .jdf-columns > *,
+.jdf-form .jdf-row[data-columns] > .jdf-row-fields > * {
+  min-width: 0;
+}
+
+@media (max-width: 40rem) {
+  .jdf-form .jdf-columns,
+  .jdf-form .jdf-row[data-columns] > .jdf-row-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .jdf-form .jdf-row.jdf-fit .jdf-row-fields > * {
@@ -560,13 +589,6 @@
   min-width: 0;
 }
 
-.jdf-form .jdf-item-actions {
-  display: flex;
-  gap: 0.25rem;
-  align-items: center;
-  flex: 0 0 auto;
-}
-
 .jdf-form .jdf-move {
   display: flex;
   flex: 0 0 auto;
@@ -647,196 +669,12 @@
   margin-left: -0.35rem;
 }
 
-.jdf-form .jdf-item-actions:not(.jdf-item-actions-corner) > .jdf-move + button {
-  margin-left: -0.25rem;
-}
-
-.jdf-form .jdf-repeatable-field-item:not([data-appearance="button"]):has(> .jdf-repeatable-field-control > .jdf-checkbox-option) > .jdf-move + button {
-  margin-left: -0.5rem;
-}
-
-.jdf-form .jdf-repeatable-action-host {
-  position: relative;
-  min-width: 0;
-}
-
-.jdf-form .jdf-item-actions-corner {
-  position: absolute;
-  z-index: 1;
-  right: 0.55rem;
-  bottom: 0.3rem;
-}
-
-.jdf-form .jdf-item-actions-corner > .jdf-move {
-  width: 1.4rem;
-  height: 1.4rem;
-}
-
-.jdf-form .jdf-item-actions-corner .jdf-move-caret {
-  width: 0.32rem;
-  height: 0.32rem;
-}
-
-.jdf-form .jdf-item-actions-corner > button {
-  width: auto;
-  min-height: 0;
-  height: auto;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--jdf-muted, currentColor);
-  font-size: 0.75em;
-}
-
-.jdf-form .jdf-repeatable-control-frame > .jdf-repeatable-field-control {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.jdf-form .jdf-repeatable-field-item:not([data-appearance="button"]):has(> .jdf-repeatable-field-control > .jdf-checkbox-option) {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  width: max-content;
-  max-width: 100%;
-  gap: 0.5rem;
-}
-
-.jdf-form .jdf-repeatable-field-item:not([data-appearance="button"]):has(> .jdf-repeatable-field-control > .jdf-checkbox-option) > [data-repeatable-field-remove] {
-  width: auto;
-  height: auto;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--jdf-muted, currentColor);
-  font: inherit;
-  line-height: 1;
-}
-
-.jdf-form .jdf-repeatable-field-item:not([data-appearance="button"]):has(> .jdf-repeatable-field-control > .jdf-checkbox-option) > [data-repeatable-field-remove]:hover {
-  background: transparent;
-  color: var(--jdf-focus-color, currentColor);
-}
-
-.jdf-form .jdf-repeatable-field-item:has(.jdf-repeatable-field-control > .jdf-address) {
-  align-items: start;
-}
-
-.jdf-form .jdf-repeatable-field-item:has(> .jdf-repeatable-corner-remove),
-.jdf-form .jdf-repeatable-field-item:has(> .jdf-item-actions-corner) {
-  position: relative;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.jdf-form .jdf-repeatable-field-item > .jdf-repeatable-corner-remove {
-  position: absolute;
-  z-index: 1;
-  right: 0.55rem;
-  bottom: 0.3rem;
-  width: auto;
-  min-height: 0;
-  height: auto;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--jdf-muted, currentColor);
-  font-size: 0.75em;
-  font-weight: 500;
-  line-height: 1.2;
-  text-decoration: none;
-}
-
-.jdf-form .jdf-repeatable-field-item > .jdf-repeatable-corner-remove:hover {
-  background: transparent;
-  color: var(--jdf-focus-color, currentColor);
-  text-decoration: underline;
-  text-underline-offset: 0.12em;
-}
-
-.jdf-form .jdf-repeatable-action-host .jdf-dual,
-.jdf-form .jdf-repeatable-action-host .jdf-dropzone {
-  padding-bottom: 2rem;
-}
-
-.jdf-form .jdf-repeatable-action-host > select[multiple],
-.jdf-form .jdf-repeatable-action-host > textarea,
-.jdf-form .jdf-repeatable-action-host .jdf-combined-main > select[multiple],
-.jdf-form .jdf-repeatable-action-host .jdf-combined-main > textarea {
-  padding-bottom: 1.85rem;
-}
-
-.jdf-form .jdf-repeatable-field-control > .jdf-checkbox-option {
-  min-height: var(--jdf-control-height);
-}
-
 .jdf-form .jdf-repeatable-field-item[data-appearance="button"] {
   position: relative;
 }
 
 .jdf-form .jdf-repeatable-field-item[data-appearance="button"] .jdf-checkbox-option {
   padding-right: 2.25rem;
-}
-
-.jdf-form .jdf-repeatable-field-item[data-appearance="button"] > .jdf-repeatable-action-host {
-  display: grid;
-}
-
-.jdf-form .jdf-repeatable-field-item[data-appearance="button"] > .jdf-repeatable-action-host > [data-repeatable-field-remove] {
-  position: absolute;
-  z-index: 1;
-  top: 50%;
-  right: 0.65rem;
-  width: auto;
-  height: auto;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--jdf-on-accent, #fff);
-  font: inherit;
-  line-height: 1;
-  transform: translateY(-50%);
-}
-
-.jdf-form .jdf-repeatable-field-item[data-appearance="button"] > .jdf-repeatable-action-host > [data-repeatable-field-remove]:hover {
-  background: transparent;
-  color: var(--jdf-on-accent, #fff);
-  opacity: 0.8;
-}
-
-.jdf-form .jdf-repeatable-field-item[data-appearance="button"]:has(input:checked) > .jdf-repeatable-action-host > [data-repeatable-field-remove]:hover {
-  color: var(--jdf-on-accent, #fff);
-  opacity: 0.8;
-}
-
-.jdf-form .jdf-repeatable-action-host:has(> .jdf-radio-options) {
-  padding: 0.75rem 0.75rem 2.1rem;
-}
-
-.jdf-form .jdf-repeatable-field-item:not([data-appearance="button"]):has(> .jdf-repeatable-field-control > .jdf-checkbox-option):has(> .jdf-period) {
-  display: grid;
-  grid-template-columns: auto auto auto;
-  align-items: center;
-  justify-content: start;
-  width: max-content;
-  max-width: 100%;
-  gap: 0.5rem;
-}
-
-.jdf-form .jdf-repeatable-field-item:not([data-appearance="button"]):has(> .jdf-repeatable-field-control > .jdf-checkbox-option) > .jdf-period {
-  grid-column: 1 / -1;
-}
-
-.jdf-form .jdf-repeatable-field-control {
-  display: grid;
-  gap: 0.5rem;
 }
 
 .jdf-form fieldset,
@@ -909,7 +747,7 @@
   border-bottom: 1px solid var(--jdf-border-color);
 }
 
-.jdf-form .jdf-row.jdf-row.border:focus-within {
+.jdf-form .jdf-row.border:focus-within {
   border-bottom-width: 2px;
   border-bottom-color: var(--jdf-focus-color);
 }
@@ -1014,6 +852,18 @@
   display: grid;
   gap: 0.35rem;
   position: relative;
+}
+
+.jdf-form .jdf-select-api-control {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+}
+
+.jdf-form .jdf-select-api-control > :is(.jdf-select-api-button, .jdf-tags-control) {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .jdf-form .jdf-select-api-anchor {
@@ -1149,6 +999,33 @@
   white-space: normal;
 }
 
+.jdf-form .jdf-select-api:is([data-truncate="all"], [data-truncate="choice"]) .jdf-select-api-button {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.jdf-form .jdf-select-api:is([data-truncate="all"], [data-truncate="choice"]) .jdf-select-api-button [data-select-api-value] {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+.jdf-form .jdf-select-api:is([data-truncate="all"], [data-truncate="choice"]) .jdf-select-api-button :is(.jdf-select-api-title, .jdf-select-api-hint),
+.jdf-form .jdf-select-api:is([data-truncate="all"], [data-truncate="choice"]) .jdf-tag > span,
+.jdf-form .jdf-select-api:is([data-truncate="all"], [data-truncate="choice"]) .jdf-select-api-details > span,
+.jdf-form .jdf-select-api:is([data-truncate="all"], [data-truncate="list"]) .jdf-select-api-options button,
+.jdf-form .jdf-select-api:is([data-truncate="all"], [data-truncate="list"]) .jdf-select-api-options :is(.jdf-select-api-title, .jdf-select-api-hint) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.jdf-form .jdf-select-api:is([data-truncate="all"], [data-truncate="choice"]) .jdf-select-api-details > span {
+  min-width: 0;
+}
+
 .jdf-form .jdf-tags-control {
   display: flex;
   flex-wrap: wrap;
@@ -1233,7 +1110,6 @@
 
 .jdf-form .jdf-invalid > label,
 .jdf-form .jdf-invalid .jdf-password-control,
-.jdf-form .jdf-invalid .jdf-repeatable-field-control,
 .jdf-form .jdf-invalid .jdf-select-api {
   position: relative;
 }
@@ -1249,8 +1125,7 @@
   pointer-events: none;
 }
 
-.jdf-form .jdf-password-control > .jdf-error-mark,
-.jdf-form .jdf-repeatable-field-control > .jdf-error-mark {
+.jdf-form .jdf-password-control > .jdf-error-mark {
   top: 50%;
   bottom: auto;
   transform: translateY(-50%);
@@ -1462,6 +1337,17 @@
   cursor: pointer;
 }
 
+.jdf-form .jdf-dropzone.jdf-list-surface {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+}
+
+.jdf-form .jdf-dropzone.jdf-list-surface > .jdf-dropzone-surface {
+  flex: 1 1 12rem;
+}
+
 .jdf-form [data-field] input.jdf-dropzone-input[data-dropzone-input] {
   position: absolute;
   width: 1px;
@@ -1539,31 +1425,21 @@
   align-self: stretch;
 }
 
-.jdf-form .jdf-list-surface > .jdf-combined-services:empty {
-  display: none;
-}
-
 .jdf-form .jdf-multiselect {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  display: flex;
   min-width: 0;
   border: var(--jdf-border-width, 0) solid var(--jdf-border-color, currentColor);
   border-radius: var(--jdf-custom-radius, var(--jdf-radius, 0.25rem));
   background: var(--jdf-background, canvas);
 }
 
-.jdf-form .jdf-multiselect > .jdf-combined-services-left {
-  grid-column: 1;
-}
-
 .jdf-form .jdf-multiselect > select[multiple] {
-  grid-column: 2;
+  flex: 1 1 auto;
   width: 100%;
   min-width: 0;
-}
-
-.jdf-form .jdf-multiselect > .jdf-combined-services-right {
-  grid-column: 3;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 
 .jdf-form .jdf-dual.jdf-list-surface {
@@ -2074,7 +1950,8 @@
 .jdf-form .jdf-date-range > input[type="date"],
 .jdf-form .jdf-interval > input[type="time"],
 .jdf-form .jdf-interval > input[type="datetime-local"],
-.jdf-form .jdf-autocomplete > input {
+.jdf-form .jdf-autocomplete > input,
+.jdf-form .jdf-autocomplete.jdf-control-frame > input {
   flex: 1 1 0;
   min-width: 0;
   width: 100%;
@@ -2084,8 +1961,7 @@
   gap: 0.35rem;
 }
 
-/* The repeated class stays ahead of theme control padding. */
-.jdf-form [data-field] input.jdf-otp-box.jdf-otp-box {
+.jdf-form [data-field] input.jdf-otp-box {
   width: 2.25rem;
   flex: 0 0 2.25rem;
   padding-inline: 0;
@@ -2166,11 +2042,16 @@
 
 .jdf-form .jdf-phone {
   position: relative;
+  z-index: 1;
   display: flex;
   align-items: stretch;
-  gap: 0.35rem;
+  gap: 0;
   width: 100%;
   min-width: 0;
+}
+
+.jdf-form .jdf-phone:has(.jdf-phone-menu:not([hidden])) {
+  z-index: 6;
 }
 
 .jdf-form [data-field] .jdf-phone > input {
@@ -2197,10 +2078,12 @@
 }
 
 .jdf-form .jdf-phone-flag {
+  display: inline-grid;
+  place-items: center;
   width: 1.25rem;
-  height: 0.9375rem;
-  object-fit: cover;
   flex: 0 0 auto;
+  font-size: 1rem;
+  line-height: 1;
 }
 
 .jdf-form .jdf-phone-menu {
@@ -2228,6 +2111,10 @@
   position: sticky;
   top: 0;
   z-index: 1;
+  box-sizing: border-box;
+  width: calc(100% - 0.7rem);
+  margin: 0.35rem;
+  background: var(--jdf-background, canvas);
 }
 
 .jdf-form .jdf-phone-option {
@@ -2321,10 +2208,6 @@
   height: 1.75rem;
 }
 
-.jdf-form .jdf-repeatable-action-host > .jdf-trigger .jdf-trigger-frame {
-  padding-bottom: 1.9rem;
-}
-
 .jdf-form .jdf-trigger-frame > small {
   color: color-mix(in oklch, var(--jdf-color, currentColor) 68%, transparent);
   font-size: 0.75rem;
@@ -2409,47 +2292,22 @@
   transform: none;
 }
 
-.jdf-form [data-field] input.jdf-trigger-value.jdf-trigger-value,
-.jdf-form [data-field] input.jdf-trigger-value.jdf-trigger-value:focus {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  border: 0;
-  outline: 0;
-  box-shadow: none;
-  background: transparent;
-  color: transparent;
-  appearance: none;
-}
-
-.jdf-form .jdf-control-frame .jdf-control-frame,
-.jdf-form [data-field] .jdf-control-frame.jdf-control-frame > :is(input, select, textarea),
-.jdf-form [data-field] .jdf-control-frame.jdf-control-frame > .jdf-repeatable-field-control > :is(input, select, textarea),
-.jdf-form [data-field] .jdf-control-frame.jdf-control-frame .jdf-combined-main > :is(input, select, textarea),
-.jdf-form [data-field] .jdf-control-frame.jdf-control-frame .jdf-unit > input,
-.jdf-form [data-field] .jdf-control-frame.jdf-control-frame .jdf-password-control > input,
-.jdf-form [data-field] .jdf-control-frame.jdf-control-frame .jdf-select-api-button,
-.jdf-form [data-field] .jdf-control-frame.jdf-control-frame .jdf-tags-control,
-.jdf-form [data-field] .jdf-control-frame.jdf-control-frame .jdf-address-search > input {
+.jdf-form .jdf-control-frame :is(input, select, textarea):not(.jdf-otp-box, .jdf-phone-search) {
   border: 0;
   border-radius: 0;
   outline: 0;
   box-shadow: none;
-  background: transparent;
+  background-color: transparent;
 }
 
 .jdf-form [data-field][data-jdf-hidden],
 .jdf-form [data-repeater][data-jdf-hidden],
 .jdf-form [data-row][data-jdf-hidden],
 .jdf-form [data-block][data-jdf-hidden],
+.jdf-form [data-columns][data-jdf-hidden],
 .jdf-form [data-separator][data-jdf-hidden],
 .jdf-form fieldset[data-jdf-hidden],
 .jdf-form [data-repeater-item][data-jdf-hidden],
-.jdf-form.jdf-form .jdf-repeatable-field-item[data-jdf-hidden]:not([data-jdf-shown]) {
+.jdf-form .jdf-repeatable-field-item[data-jdf-hidden]:not([data-jdf-shown]) {
   display: none;
 }

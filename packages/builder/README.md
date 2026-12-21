@@ -45,10 +45,16 @@ montre les sous-titres sur deux lignes et sous le champ, y compris en mode
 étiquettes.
 
 La structure commence par le formulaire de départ. Il ne peut pas être supprimé.
-Son en-tête, comme celui d’une ligne, d’un bloc ou d’un formulaire imbriqué,
-ajoute un input, un bloc, un fieldset, un formulaire, une ligne ou un séparateur.
+Chaque ligne propose quatre actions : ajouter, modifier, déplacer et supprimer.
+Le bouton + ouvre le choix d’un input, d’un bloc, de colonnes, d’un fieldset,
+d’un formulaire, d’une ligne ou d’un séparateur. Sur le formulaire racine et
+dans une zone imbriquée, l’ajout se fait à l’intérieur. Sur un input ou un
+séparateur, l’ajout se fait juste après. Les flèches montent ou descendent
+l’élément parmi ses voisins.
 Ces zones s’imbriquent sans limite. Le texte d’un séparateur est facultatif
 et peut être à gauche, au milieu ou à droite.
+Les colonnes sont disponibles comme zone imbriquée ; leur nombre se règle
+dans l’éditeur et la grille s’adapte aux petits écrans avec le CSS du cœur.
 
 Le préréglage `form/fieldset.html` montre plusieurs groupes avec légende,
 dont un contenant une ligne. Un fieldset est éditable comme les autres zones.
@@ -105,11 +111,25 @@ rayons par défaut. La valeur initiale se définit par `formOptions: { radius: "
 Utilisez `builder.getRadius()` et `builder.setRadius("4px")` pour la lire ou
 la modifier ; `builder.setRadius()` rétablit le défaut. L'événement
 `formbuilder:radiuschange` contient la valeur, ou `null` lors de la réinitialisation.
-Le rayon est une option de rendu, distincte du JSON retourné par `getConfig()`.
+Le champ « Bordure » règle l'épaisseur en pixels, à côté de l'arrondi.
+`builder.getBorderWidth()` et `builder.setBorderWidth("1px")` font de même ;
+`formOptions: { borderWidth: "1px" }` fixe la valeur initiale. L'événement
+`formbuilder:borderwidthchange` suit le même schéma.
+Le rayon et la bordure sont des options de rendu, distinctes du JSON retourné par `getConfig()`.
+Dans l’éditeur d’un élément, « Arrondi (px) » et « Bordure (px) » sont des champs
+numériques côte à côte. Une valeur vide conserve l’apparence courante ; une valeur
+renseignée n’applique l’override qu’à cet élément.
 
-Dans le dépôt, les pages de `presets/` peuvent être ouvertes directement sans
-serveur. `form/` contient les exemples, dont un formulaire avec tous les
-inputs. `inputs/` contient une page par type, avec les options qui changent
-son affichage. Les scripts classiques utilisés sont régénérés depuis la racine
-avec `npm run build`. Le CSS du cœur et celui du constructeur restent des
-imports explicites.
+Dans le dépôt, `presets/index.html` ouvre le navigateur unifié. Le sélecteur
+de composant distingue les formulaires et les inputs ; le sélecteur de
+préréglage charge la configuration correspondante. Les panneaux Builder,
+Playground et Code se combinent comme dans js-overlay. Le panneau Code
+propose JavaScript, HTML et FormData. Le sélecteur de
+framework génère les exemples Vanilla, React et Vue à partir de la
+configuration courante. Les options globales appliquent le thème, la taille,
+le rayon, la bordure, un preset de couleurs, ainsi que les réglages de champs :
+label, aide, infobulle, effaçable, répétable, période, unicode, désactivé et
+obligatoire. `preview: false` réutilise l’éditeur de structure sans monter
+l’aperçu interne, lorsque le Playground s’en charge.
+Les scripts classiques sont régénérés depuis la racine avec `npm run build`.
+Le CSS du cœur et celui du constructeur restent des imports explicites.

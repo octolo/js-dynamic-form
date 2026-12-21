@@ -41,7 +41,9 @@ export function cloneConfig<T>(config: T): T {
 export function presentation(node: EditableNode) {
   return {
     ...(node.class ? { class: node.class } : {}),
-    ...(node.style ? { style: node.style } : {})
+    ...(node.style ? { style: node.style } : {}),
+    ...(node.radius ? { radius: node.radius } : {}),
+    ...(node.borderWidth ? { borderWidth: node.borderWidth } : {})
   };
 }
 
@@ -71,12 +73,27 @@ export function optionalValue(data: FormData, name: string) {
   return value || undefined;
 }
 
+function assignPixelLength(node: EditableNode, data: FormData, name: "radius" | "borderWidth") {
+  const raw = String(data.get(name) ?? "").trim();
+  if (!raw) {
+    Reflect.deleteProperty(node, name);
+    return;
+  }
+  const pixels = Number(raw);
+  if (!Number.isFinite(pixels) || pixels < 0) {
+    throw new TypeError(`Invalid ${name}: ${raw}`);
+  }
+  writeOwn(node, name, `${pixels}px`);
+}
+
 export function assignPresentation(node: EditableNode, data: FormData) {
   for (const property of ["class", "style"]) {
     const value = optionalValue(data, property);
     if (value === undefined) Reflect.deleteProperty(node, property);
     else writeOwn(node, property, value);
   }
+  assignPixelLength(node, data, "radius");
+  assignPixelLength(node, data, "borderWidth");
 }
 
 export function assignTooltip(node: EditableNode, data: FormData) {
@@ -122,6 +139,57 @@ export function getList(config: EditableConfig, owner: string | null | undefined
   const list = node?.type === "repeater" ? node.form?.fields : node?.fields;
   if (!list) throw new TypeError("Missing list");
   return list;
+}
+
+export function canOwnChildren(node: EditableNode | null | undefined) {
+  return Boolean(node && node.type !== "field" && node.type !== "separator");
+}
+
+export function listOwner(config: EditableConfig, id: string | null | undefined): string | null {
+  if (!id) return null;
+  const walk = (fields: EditableNode[] | undefined, owner: string): string | null => {
+    for (const node of fields ?? []) {
+      if (node._id === id) return owner;
+      const found = walk(childFields(node), node._id ?? "");
+      if (found) return found;
+    }
+    return null;
+  };
+  return walk(config.fields, "root");
+}
+
+export function insertNode(list: EditableNode[], node: EditableNode, afterId?: string | null) {
+  if (!afterId) {
+    list.push(node);
+    return;
+  }
+  const index = list.findIndex(item => item._id === afterId);
+  if (index < 0) list.push(node);
+  else list.splice(index + 1, 0, node);
+}
+
+function findLocation(id: string | null | undefined, fields: EditableNode[] | undefined): { list: EditableNode[]; index: number } | null {
+  if (!id || !fields) return null;
+  const index = fields.findIndex(node => node._id === id);
+  if (index >= 0) return { list: fields, index };
+  for (const node of fields) {
+    const found = findLocation(id, childFields(node));
+    if (found) return found;
+  }
+  return null;
+}
+
+export function moveNode(id: string | null | undefined, fields: EditableNode[], direction: -1 | 1) {
+  const found = findLocation(id, fields);
+  if (!found) return false;
+  const target = found.index + direction;
+  if (target < 0 || target >= found.list.length) return false;
+  const current = found.list[found.index];
+  const swap = found.list[target];
+  if (!current || !swap) return false;
+  found.list[found.index] = swap;
+  found.list[target] = current;
+  return true;
 }
 
 export function removeNode(id: string | null | undefined, fields: EditableNode[] | undefined): EditableNode | null {
@@ -189,6 +257,20 @@ export function cleanBlock(node: EditableNode) {
   };
 }
 
+export function cleanColumns(node: EditableNode): FormNode {
+  const columns = node.columns;
+  if (typeof columns !== "number" || !Number.isSafeInteger(columns) || columns < 1) {
+    throw new TypeError("columns must be a positive safe integer");
+  }
+  return {
+    type: "columns",
+    columns,
+    ...presentation(node),
+    ...conditionProps(node),
+    fields: cleanNodes(node.fields)
+  };
+}
+
 export function cleanFieldset(node: EditableNode) {
   return {
     type: "fieldset",
@@ -215,7 +297,7 @@ export function cleanSeparator(node: EditableNode) {
 export const COMMON_FIELD_KEYS = new Set([
   "type", "inputType", "name", "widget", "label", "help", "placeholder", "required", "disabled", "readonly", "clearable",
   "hideLabel", "hideHelp", "hideTooltip", "messages", "repeatable", "valueKey", "services", "period", "minItems", "maxItems",
-  "addLabel", "removeLabel", "value", "class", "style", "tooltip", "tooltipColor", "tooltipDelay"
+  "addLabel", "removeLabel", "value", "class", "style", "radius", "borderWidth", "tooltip", "tooltipColor", "tooltipDelay"
 ]);
 
 export const TYPE_FIELD_KEYS = {
@@ -242,7 +324,7 @@ export const TYPE_FIELD_KEYS = {
   textarea: ["rows", "minLength", "maxLength"],
   checkbox: ["checkboxLabel", "hideCheckboxLabel", "stateLabels", "stateColors", "stateIcons", "appearance", "tristate", "checked"],
   select: ["options", "size", "multiple", "appearance", "availableLabel", "selectedLabel", "availableSearchLabel", "selectedSearchLabel", "addAllLabel", "searchable"],
-  selectapi: ["appearance", "tagColor", "freeValue", "limit", "options", "url", "listPath", "valuePath", "displayPath", "hintPath", "optionDisplay", "selectedDisplay", "search", "searchParam"],
+  selectapi: ["appearance", "tagColor", "freeValue", "limit", "options", "url", "listPath", "valuePath", "displayPath", "hintPath", "optionDisplay", "selectedDisplay", "truncate", "search", "searchParam"],
   address: ["url", "searchParam", "resultsPath", "displayPaths", "mappings", "params", "parts", "minLength", "debounce", "limit", "details", "searchLabel", "detailsLabel", "attributionLabel", "attributionUrl"],
   trigger: ["previewLines", "moreLabel", "lessLabel", "emptyLabel"],
   button: [],
@@ -284,6 +366,7 @@ export const nodeCleaners = {
   repeater: cleanRepeater,
   row: cleanRow,
   block: cleanBlock,
+  columns: cleanColumns,
   fieldset: cleanFieldset,
   separator: cleanSeparator
 };
@@ -296,17 +379,21 @@ export function assignOptional(node: EditableNode, data: FormData, properties: r
   }
 }
 
+function clearRepeatable(node: EditableNode): void {
+  delete node.minItems;
+  delete node.maxItems;
+  delete node.valueKey;
+  delete node.services;
+  if (node.appearance !== "dual-list" && node.appearance !== "dropzone" && node.appearance !== "tags") {
+    delete node.addLabel;
+    delete node.removeLabel;
+  }
+  if (node.appearance === "tags") delete node.addLabel;
+}
+
 export function saveRepeatable(node: EditableNode, data: FormData) {
   if (!node.repeatable) {
-    delete node.minItems;
-    delete node.maxItems;
-    delete node.valueKey;
-    delete node.services;
-    if (node.appearance !== "dual-list" && node.appearance !== "dropzone" && node.appearance !== "tags") {
-      delete node.addLabel;
-      delete node.removeLabel;
-    }
-    if (node.appearance === "tags") delete node.addLabel;
+    clearRepeatable(node);
     return;
   }
   node.minItems = Number.parseInt(String(data.get("minItems") || ""), 10) || 0;
@@ -366,33 +453,47 @@ export function saveTagValues(node: EditableNode, data: FormData) {
 
 const TEXT_FORMATS = new Set(["phone", "currency", "percent", "iban"]);
 
-export function saveAdvancedText(node: EditableNode, data: FormData) {
-  const textual = node.inputType === "text" || node.inputType === "search" || node.inputType === "tel";
+function saveTextFormat(node: EditableNode, data: FormData): void {
   const unitField = node.inputType === "number";
   const formatted = ((node.inputType === "text" || node.inputType === "tel") && node.appearance !== "autocomplete" && node.appearance !== "otp") || unitField;
   const format = data.get("format");
   const unitFormat = format === "currency" || format === "percent";
   if (formatted && typeof format === "string" && TEXT_FORMATS.has(format) && (!unitField || unitFormat)) node.format = format;
   else delete node.format;
+}
+
+function savePhoneCountry(node: EditableNode, data: FormData): void {
+  const country = optionalValue(data, "country");
+  if (node.format !== "phone" || !country || !/^[a-zA-Z]{2}$/.test(country)) {
+    delete node.country;
+    return;
+  }
+  const iso = country.toUpperCase();
+  node.country = iso === "UK" ? "GB" : iso;
+}
+
+function saveOtp(node: EditableNode, data: FormData): void {
+  if (node.inputType !== "text" || node.appearance !== "otp") {
+    delete node.length;
+    delete node.mode;
+    return;
+  }
+  const length = optionalValue(data, "otpLength");
+  if (length) node.length = Number(length);
+  else delete node.length;
+  node.mode = data.get("mode") === "text" ? "text" : "numeric";
+}
+
+export function saveAdvancedText(node: EditableNode, data: FormData) {
+  const textual = node.inputType === "text" || node.inputType === "search" || node.inputType === "tel";
+  saveTextFormat(node, data);
   const currency = optionalValue(data, "currency");
   if (node.format === "currency" && currency) node.currency = currency;
   else delete node.currency;
-  const country = optionalValue(data, "country");
-  if (node.format === "phone" && country && /^[a-zA-Z]{2}$/.test(country)) {
-    const iso = country.toUpperCase();
-    node.country = iso === "UK" ? "GB" : iso;
-  } else delete node.country;
+  savePhoneCountry(node, data);
   if (textual && node.appearance === "autocomplete" && data.has("freeValue")) node.freeValue = true;
   else if (node.inputType !== "selectapi") delete node.freeValue;
-  if (node.inputType === "text" && node.appearance === "otp") {
-    const length = optionalValue(data, "otpLength");
-    if (length) node.length = Number(length);
-    else delete node.length;
-    node.mode = data.get("mode") === "text" ? "text" : "numeric";
-  } else {
-    delete node.length;
-    delete node.mode;
-  }
+  saveOtp(node, data);
 }
 
 export function savePeriod(node: EditableNode, data: FormData) {
@@ -487,6 +588,17 @@ export function saveSwitchColors(node: EditableNode, data: FormData) {
   else delete node.stateColors;
 }
 
+function readStateIcon(data: FormData, state: "true" | "false" | "null") {
+  const prefix = `${state}Icon`;
+  const iconClass = optionalValue(data, `${prefix}Class`);
+  const text = optionalValue(data, `${prefix}Text`);
+  if (!iconClass && !text) return undefined;
+  return {
+    ...(iconClass ? { class: iconClass } : {}),
+    ...(text ? { text } : {})
+  };
+}
+
 export function saveIconConfig(node: EditableNode, data: FormData) {
   if (node.inputType !== "checkbox" || node.appearance !== "icon") {
     delete node.hideCheckboxLabel;
@@ -497,16 +609,20 @@ export function saveIconConfig(node: EditableNode, data: FormData) {
   const icons: NonNullable<EditableNode["stateIcons"]> = {};
   for (const state of ["true", "false", "null"] as const) {
     if (state === "null" && !node.tristate) continue;
-    const prefix = `${state}Icon`;
-    const iconClass = optionalValue(data, `${prefix}Class`);
-    const text = optionalValue(data, `${prefix}Text`);
-    if (iconClass || text) icons[state] = {
-      ...(iconClass ? { class: iconClass } : {}),
-      ...(text ? { text } : {})
-    };
+    const icon = readStateIcon(data, state);
+    if (icon) icons[state] = icon;
   }
   if (icons.true || icons.false || icons.null) node.stateIcons = icons;
   else delete node.stateIcons;
+}
+
+function saveCheckedState(node: EditableNode, data: FormData): void {
+  if (node.inputType !== "checkbox" || !node.tristate) {
+    node.checked = data.has("checked");
+    return;
+  }
+  const state = data.get("checkedState");
+  node.checked = state === "true" ? true : state === "false" ? false : null;
 }
 
 export function saveChoiceState(node: EditableNode, data: FormData) {
@@ -515,11 +631,7 @@ export function saveChoiceState(node: EditableNode, data: FormData) {
   else delete node.appearance;
   if (node.inputType === "checkbox" && data.has("tristate")) node.tristate = true;
   else delete node.tristate;
-  if (node.inputType === "checkbox" && node.tristate) {
-    const state = data.get("checkedState");
-    node.checked = state === "true" ? true : state === "false" ? false : null;
-  } else if (node.inputType === "checkbox") node.checked = data.has("checked");
-  else node.checked = data.has("checked");
+  saveCheckedState(node, data);
   if (node.inputType === "file" && node.appearance === "dropzone") node.showFileList = data.has("showFileList");
   else delete node.showFileList;
   if (node.inputType === "select" && node.appearance === "dual-list" && data.has("searchable")) node.searchable = true;
@@ -556,10 +668,25 @@ export function saveAddressConfig(node: EditableNode, data: FormData) {
   else node.value = initial as NonNullable<EditableNode["value"]>;
   const details = data.get("details");
   node.details = details === "expanded" || details === "collapsed" ? details : "after-select";
+  saveAddressLimits(node, data);
+}
+
+function saveAddressLimits(node: EditableNode, data: FormData): void {
   for (const property of ["minLength", "debounce", "limit"] as const) {
     const value = optionalValue(data, property);
     if (value !== undefined) writeOwn(node, property, Number(value));
   }
+}
+
+function saveSelectApiDisplay(node: EditableNode, data: FormData): void {
+  if (node.inputType === "selectapi" && data.get("optionDisplay") === "stacked") node.optionDisplay = "stacked";
+  else delete node.optionDisplay;
+  const selectedDisplay = data.get("selectedDisplay");
+  if (node.inputType === "selectapi" && (selectedDisplay === "stacked" || selectedDisplay === "below")) node.selectedDisplay = selectedDisplay;
+  else delete node.selectedDisplay;
+  const truncate = data.get("truncate");
+  if (node.inputType === "selectapi" && (truncate === "all" || truncate === "choice" || truncate === "list")) node.truncate = truncate;
+  else delete node.truncate;
 }
 
 export function saveField(node: EditableNode, data: FormData) {
@@ -590,11 +717,7 @@ export function saveField(node: EditableNode, data: FormData) {
   saveTagValues(node, data);
   saveTagColor(node, data);
   saveTagLimit(node, data);
-  if (node.inputType === "selectapi" && data.get("optionDisplay") === "stacked") node.optionDisplay = "stacked";
-  else delete node.optionDisplay;
-  const selectedDisplay = data.get("selectedDisplay");
-  if (node.inputType === "selectapi" && (selectedDisplay === "stacked" || selectedDisplay === "below")) node.selectedDisplay = selectedDisplay;
-  else delete node.selectedDisplay;
+  saveSelectApiDisplay(node, data);
   saveAdvancedText(node, data);
   saveDateRange(node, data);
   savePeriod(node, data);
@@ -625,6 +748,15 @@ export function saveBlock(node: EditableNode, data: FormData) {
   assignPresentation(node, data);
 }
 
+export function saveColumns(node: EditableNode, data: FormData) {
+  const columns = Number(data.get("columns"));
+  if (!Number.isSafeInteger(columns) || columns < 1) {
+    throw new TypeError("columns must be a positive safe integer");
+  }
+  node.columns = columns;
+  assignPresentation(node, data);
+}
+
 export function saveFieldset(node: EditableNode, data: FormData) {
   node.legend = fieldText(data, "legend");
   assignTooltip(node, data);
@@ -652,6 +784,7 @@ export const nodeSavers = {
   row: saveRow,
   separator: saveSeparator,
   block: saveBlock,
+  columns: saveColumns,
   fieldset: saveFieldset,
   repeater: saveRepeater
 };

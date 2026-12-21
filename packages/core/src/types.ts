@@ -55,14 +55,17 @@ export interface CheckboxIcon {
   text?: string;
 }
 
-export interface FieldService {
-  type: "checkbox";
+interface FieldServiceBase {
   name: string;
   title: string;
   help?: string;
   position?: "left" | "right";
   /** Vertical alignment when services are stacked beside a tall control. */
   verticalPosition?: "top" | "bottom";
+}
+
+export interface FieldCheckboxService extends FieldServiceBase {
+  type: "checkbox";
   checked?: boolean;
   exclusive?: boolean;
   required?: boolean;
@@ -70,6 +73,23 @@ export interface FieldService {
     true?: CheckboxIcon;
     false?: CheckboxIcon;
   };
+}
+
+export interface FieldButtonService extends FieldServiceBase {
+  type: "button";
+  icon?: CheckboxIcon;
+  checked?: never;
+  exclusive?: never;
+  required?: never;
+  stateIcons?: never;
+}
+
+export type FieldService = FieldCheckboxService | FieldButtonService;
+
+export interface FieldServiceActionDetail {
+  name: string;
+  action: string;
+  value: FormValue;
 }
 
 export interface FieldPeriod {
@@ -124,11 +144,25 @@ export interface FormWidget {
 }
 
 export type ColorScheme = "auto" | "light" | "dark";
+export type FormTheme = "none" | "default" | "glass";
+export type FormSize = "small" | "normal" | "large";
 
 export interface FormOptions {
+  /** Visual theme selected by `data-jdf-theme`; default: `default`. */
+  theme?: FormTheme;
+  /** Control size. Default: `normal`. */
+  size?: FormSize;
   colorScheme?: ColorScheme;
   /** Non-negative CSS length or percentage for control corners. */
   radius?: string;
+  /** Non-negative CSS length for control borders. Theme default is none. */
+  borderWidth?: string;
+  /** Hex color applied to control surfaces. */
+  themeColor?: string;
+  /** Hex color applied to labels and supporting text. */
+  themeTextColor?: string;
+  /** Hex color applied to tooltip icons. */
+  tooltipColor?: string;
   templates?: FormTemplates;
   messages?: Partial<FormMessages>;
   labels?: Partial<FormLabels>;
@@ -156,6 +190,10 @@ export interface ValidationOptions {
 interface NodePresentation {
   class?: string;
   style?: StyleConfig;
+  /** Non-negative CSS length for this node’s control corners. */
+  radius?: string;
+  /** Non-negative CSS length for this node’s control borders. */
+  borderWidth?: string;
   visibleWhen?: VisibilityRule;
 }
 
@@ -376,6 +414,8 @@ export interface SelectApiField extends Omit<FieldCommon, "value"> {
   hintPath?: string;
   optionDisplay?: "inline" | "stacked";
   selectedDisplay?: "inline" | "stacked" | "below";
+  /** Clip overflowing title and subtitle text. `all` covers the selection and the open list. */
+  truncate?: "all" | "choice" | "list";
   search?: boolean;
   searchParam?: string;
 }
@@ -503,6 +543,13 @@ export interface BlockConfig extends NodePresentation {
   fields?: FormNode[];
 }
 
+export interface ColumnsConfig extends NodePresentation {
+  type: "columns";
+  /** Number of equal-width grid columns. */
+  columns: number;
+  fields?: FormNode[];
+}
+
 export interface FieldsetConfig extends NodePresentation, TooltipConfig {
   type: "fieldset";
   legend?: string;
@@ -529,6 +576,7 @@ export type FormNode =
   | FieldConfig
   | RowConfig
   | BlockConfig
+  | ColumnsConfig
   | SeparatorConfig
   | RepeaterConfig
   | FieldsetConfig;

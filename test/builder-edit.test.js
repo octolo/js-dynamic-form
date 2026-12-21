@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { browserPath, runBrowser } from "./browser.js";
+import { browserPath, runBrowser } from "./chrome.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -32,6 +32,7 @@ try {
   });
   const names = () => api.getConfig().fields.map(field => field.name);
   const before = names();
+  document.querySelector('[data-add="root"]').click();
   document.querySelector("[data-add-field]").click();
   const dialog = document.querySelector("[data-dialog]");
   dialog.querySelector('[name="label"]').value = "Ville";
@@ -113,6 +114,28 @@ try {
   const radiusAfterRedraw = radiusPreview();
   radiusApi.setRadius();
   const radiusReset = [radiusApi.getRadius() ?? null, radiusInput.value, radiusPreview()];
+  const borderInput = radiusHost.querySelector("[data-theme-select]").shadowRoot.querySelector('[name="borderWidth"]');
+  const borderPreview = () => radiusHost.querySelector("[data-preview] form").style.getPropertyValue("--jdf-custom-border-width");
+  borderInput.value = "2";
+  borderInput.dispatchEvent(new Event("change", { bubbles: true }));
+  const borderChanged = [radiusApi.getBorderWidth(), borderPreview()];
+  radiusHost.querySelector("[data-builder] .jdfb-item [data-edit]").click();
+  const fieldDialog = radiusHost.querySelector("[data-dialog]");
+  const fieldRadius = fieldDialog.querySelector('[name="radius"]');
+  const fieldBorder = fieldDialog.querySelector('[name="borderWidth"]');
+  const fieldOverrideTypes = [fieldRadius.type, fieldBorder.type];
+  fieldDialog.querySelector('[name="label"]').value = "Rayon";
+  fieldRadius.value = "8";
+  fieldBorder.value = "2";
+  fieldDialog.querySelector('[value="save"]').click();
+  const fieldOverride = radiusApi.getConfig().fields[0];
+  const fieldPreview = radiusHost.querySelector("[data-preview] [data-field]");
+  const fieldOverridePreview = [
+    fieldOverride.radius,
+    fieldOverride.borderWidth,
+    fieldPreview.style.getPropertyValue("--jdf-custom-radius"),
+    fieldPreview.style.getPropertyValue("--jdf-border-width")
+  ];
   sizeInput.value = "small";
   sizeInput.dispatchEvent(new Event("change", { bubbles: true }));
   const radiusResetAfterRedraw = radiusPreview();
@@ -135,7 +158,8 @@ try {
   fieldsetDialog.querySelector('[value="save"]').click();
   const fieldsetEdited = fieldsetApi.getConfig().fields[0];
   const fieldsetStyle = fieldsetHost.querySelector("[data-preview] fieldset.address").style.padding;
-  fieldsetNode().querySelector(":scope > .jdfb-nested-header [data-add-field]").click();
+  fieldsetNode().querySelector(":scope > .jdfb-nested-header [data-add]").click();
+  fieldsetHost.querySelector("[data-add-field]").click();
   fieldsetDialog.querySelector('[name="label"]').value = "Rue";
   fieldsetDialog.querySelector('[name="name"]').value = "street";
   fieldsetDialog.querySelector('[value="save"]').click();
@@ -146,7 +170,8 @@ try {
   const fieldsetChildSize = fieldsetApi.getConfig().fields[0].fields[0].class;
   fieldsetHost.querySelector("[data-reset-form]").click();
   const fieldsetCleared = fieldsetApi.getConfig().fields[0].fields[0].value ?? null;
-  fieldsetHost.querySelector('[data-add-fieldset="root"]').click();
+  fieldsetHost.querySelector('[data-add="root"]').click();
+  fieldsetHost.querySelector("[data-add-fieldset]").click();
   const fieldsetAdded = fieldsetApi.getConfig().fields.at(-1);
   fieldsetApi.destroy();
   const optionTheme = document.querySelector("#builder [data-theme-select]").shadowRoot;
@@ -203,7 +228,7 @@ try {
     advancedPreview: advancedPreview instanceof HTMLFormElement,
     optionDisplay: displayConfig.optionDisplay,
     selectedDisplay: displayConfig.selectedDisplay,
-    radiusInitial, radiusChanged, radiusInvalid, radiusApiInvalid, radiusAfterRedraw, radiusReset, radiusResetAfterRedraw, radiusEvents,
+    radiusInitial, radiusChanged, radiusInvalid, radiusApiInvalid, radiusAfterRedraw, radiusReset, radiusResetAfterRedraw, radiusEvents, borderChanged, fieldOverrideTypes, fieldOverridePreview,
     fieldsetInitial, fieldsetPreview, fieldsetEdited, fieldsetStyle, fieldsetChildren, fieldsetChildSize, fieldsetCleared, fieldsetAdded,
     optionOn, optionPreview, optionOff, unicodeOn, unicodePreview, unicodeOff,
     releasedRepeatable: releasedField.repeatable ?? null,
@@ -264,6 +289,9 @@ test("builder adds, edits, deletes, moves and destroys", async (t) => {
     assert.deepEqual(result.radiusReset, [null, "", ""]);
     assert.equal(result.radiusResetAfterRedraw, "");
     assert.deepEqual(result.radiusEvents, ["7px", null]);
+    assert.deepEqual(result.borderChanged, ["2px", "2px"]);
+    assert.deepEqual(result.fieldOverrideTypes, ["number", "number"]);
+    assert.deepEqual(result.fieldOverridePreview, ["8px", "2px", "8px", "2px"]);
     assert.equal(result.fieldsetInitial.legend, "Adresse");
     assert.equal(result.fieldsetInitial.tooltip, "Livraison");
     assert.equal(result.fieldsetInitial.fields[0].name, "city");
@@ -302,6 +330,69 @@ test("builder adds, edits, deletes, moves and destroys", async (t) => {
     assert.equal(result.present, true);
     assert.equal(result.repeated, true);
     assert.equal(result.detached, true);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("builder creates and edits columns layouts", async (t) => {
+  const executable = await browserPath();
+  if (!executable) {
+    t.skip("no Chrome, Chromium or Edge available");
+    return;
+  }
+  const directory = await mkdtemp(resolve(tmpdir(), "jdf-builder-columns-"));
+  const file = resolve(directory, "columns.html");
+  const core = pathToFileURL(resolve(root, "packages/core/browser/js-dynamic-form.js")).href;
+  const builder = pathToFileURL(resolve(root, "packages/builder/browser/js-dynamic-form-builder.js")).href;
+  try {
+    await writeFile(file, `<!doctype html><meta charset="utf-8"><div id="builder"></div><pre id="out"></pre>
+<script src="${core}"></script><script src="${builder}"></script><script>
+try {
+  const host = document.querySelector("#builder");
+  const api = JSDynamicFormBuilder.createFormBuilder(host, { fields: [] });
+  host.querySelector('[data-add="root"]').click();
+  host.querySelector("[data-add-columns]").click();
+  const dialog = host.querySelector("[data-dialog]");
+  const defaultCount = dialog.querySelector('[name="columns"]').value;
+  dialog.querySelector('[name="columns"]').value = "3";
+  dialog.querySelector('[name="class"]').value = "comparison";
+  dialog.querySelector('[value="save"]').click();
+  const columnsNode = () => host.querySelector("[data-builder] .jdfb-root > [data-list] > [data-node-id]");
+  columnsNode().querySelector(":scope > .jdfb-nested-header [data-add]").click();
+  host.querySelector("[data-add-field]").click();
+  dialog.querySelector('[name="label"]').value = "Nom";
+  dialog.querySelector('[name="name"]').value = "name";
+  dialog.querySelector('[value="save"]').click();
+  const config = api.getConfig().fields[0];
+  const preview = host.querySelector("[data-preview] [data-columns]");
+  document.querySelector("#out").textContent = JSON.stringify({
+    error: null,
+    defaultCount,
+    type: config.type,
+    columns: config.columns,
+    className: config.class,
+    fieldName: config.fields[0].name,
+    previewColumns: preview.dataset.columns,
+    previewClass: preview.className
+  });
+  api.destroy();
+} catch (error) {
+  document.querySelector("#out").textContent = JSON.stringify({ error: String(error), stack: error.stack });
+}
+</script>`);
+    const stdout = await runBrowser(executable, pathToFileURL(file).href);
+    const match = stdout.match(/<pre id="out">([\s\S]*?)<\/pre>/);
+    assert.ok(match, stdout);
+    const result = JSON.parse(match[1]);
+    assert.equal(result.error, null, result.stack || result.error);
+    assert.equal(result.defaultCount, "2");
+    assert.equal(result.type, "columns");
+    assert.equal(result.columns, 3);
+    assert.equal(result.className, "comparison");
+    assert.equal(result.fieldName, "name");
+    assert.equal(result.previewColumns, "3");
+    assert.match(result.previewClass, /comparison/);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -373,29 +464,16 @@ test("builder presets open", async (t) => {
     t.skip("no Chrome, Chromium or Edge available");
     return;
   }
-  const pages = [];
-  async function collect(directory) {
-    for (const entry of await readdir(directory, { withFileTypes: true })) {
-      const path = resolve(directory, entry.name);
-      if (entry.isDirectory()) await collect(path);
-      else if (entry.name.endsWith(".html")) pages.push(path);
-    }
-  }
-  await collect(resolve(root, "packages/builder/presets"));
-  assert.ok(pages.length >= 30);
-  for (const page of pages) {
-    const stdout = await runBrowser(executable, pathToFileURL(page).href);
-    if (page.endsWith("/index.html") || page.endsWith("\\index.html")) {
-      assert.match(stdout, /Préréglages/);
-      assert.match(stdout, /all-inputs\.html/);
-      continue;
-    }
-    assert.match(stdout, /data-builder/, page);
-    assert.match(stdout, /Aperçu/, page);
-    assert.doesNotMatch(stdout, /Unknown form preset/, page);
-    if (page.endsWith("/fieldset.html")) {
-      assert.match(stdout, /<legend>Adresse<\/legend>/);
-      assert.match(stdout, /<legend>Préférences<\/legend>/);
-    }
-  }
+  const demo = resolve(root, "packages/builder/presets/index.html");
+  const stdout = await runBrowser(executable, pathToFileURL(demo).href);
+  assert.match(stdout, /js-dynamic-form/);
+  assert.match(stdout, /data-builder/);
+  assert.match(stdout, /Playground/);
+  assert.doesNotMatch(stdout, /Demo initialization failed/);
+  const fieldset = await runBrowser(
+    executable,
+    `${pathToFileURL(demo).href}#form/fieldset`
+  );
+  assert.match(fieldset, /<legend>Adresse<\/legend>/);
+  assert.match(fieldset, /<legend>Préférences<\/legend>/);
 });

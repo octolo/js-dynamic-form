@@ -6,14 +6,20 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "node scripts/build-browser.js && npm run build:examples",
+    "audit": "node scripts/audit.js",
+    "dev": "vite",
+    "build": "node scripts/build-browser.js && node scripts/build-presets.js && npm run build:examples",
+    "demo:static": "npm run build && python3 -m http.server 8766",
     "build:examples": "vite build examples/react && vite build examples/vue",
     "dev:react": "node scripts/build-browser.js && vite examples/react",
     "dev:vue": "node scripts/build-browser.js && vite examples/vue",
     "typecheck": "tsc -p tsconfig.typecheck.json --noEmit && tsc -p examples/react/tsconfig.json --noEmit",
     "lint": "biome lint .",
+    "lint:complexity": "biome lint packages scripts examples --config-path=biome.audit.json --only=complexity/noExcessiveCognitiveComplexity",
     "pretest": "npm run build",
     "test": "node --test test/*.test.js",
+    "test:unit": "node --test test/*.test.js",
+    "test:unit:coverage": "node --experimental-test-coverage --test test/*.test.js",
     "test:browser": "playwright test",
     "coverage": "node scripts/coverage-report.js",
     "pack:check": "npm pack --dry-run --workspaces"

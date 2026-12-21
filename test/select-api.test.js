@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import test from "node:test";
-import { browserPath, runBrowser } from "./browser.js";
+import { browserPath, runBrowser } from "./chrome.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -34,7 +34,9 @@ const form = renderForm(document.querySelector("#app"), { fields: [
   { ...common, name: "stack", label: "Stack", selectedDisplay: "stacked", value: "ada" },
   { ...common, name: "below", label: "Below", selectedDisplay: "below" },
   { ...common, name: "tagsStack", label: "Tags Stack", appearance: "tags", selectedDisplay: "stacked", value: ["ada"] },
-  { ...common, name: "tags", label: "Tags", appearance: "tags", selectedDisplay: "below", search: true, searchParam: "q" }
+  { ...common, name: "tags", label: "Tags", appearance: "tags", selectedDisplay: "below", search: true, searchParam: "q" },
+  { ...common, name: "choice", label: "Choice", selectedDisplay: "stacked", truncate: "choice", value: "ada" },
+  { ...common, name: "list", label: "List", selectedDisplay: "stacked", truncate: "list", value: "ada" }
 ] });
 const get = (name) => form.querySelector('[data-field="' + name + '"] [data-select-api]');
 const stack = get("stack"), below = get("below"), tags = get("tags"), tagsStack = get("tagsStack");
@@ -42,7 +44,8 @@ const wait = async (widget) => {
   const start = Date.now();
   while (widget.dataset.selectApiState === "loading" && Date.now() - start < 2000) await new Promise(resolve => setTimeout(resolve, 20));
 };
-await Promise.all([wait(stack), wait(below), wait(tags), wait(tagsStack)]);
+const choice = get("choice"), list = get("list");
+await Promise.all([wait(stack), wait(below), wait(tags), wait(tagsStack), wait(choice), wait(list)]);
 stack.querySelector("[data-select-api-toggle]").click();
 const option = stack.querySelector('[data-select-api-option="ada"]');
 const listTitle = option.querySelector(".jdf-select-api-title");
@@ -87,8 +90,24 @@ await wait(tags);
 const tagsAfter = [...tags.querySelectorAll("[data-select-api-details] > span")].map(node => node.textContent);
 tags.querySelector('[data-select-api-remove="ada"]').click();
 const tagsRemoved = tags.querySelector("[data-select-api-details]").textContent;
+const measureClip = (widget) => {
+  const toggle = widget.querySelector("[data-select-api-toggle]");
+  toggle.click();
+  const value = widget.querySelector("[data-select-api-value]");
+  const valueHint = value.querySelector(".jdf-select-api-hint");
+  const option = widget.querySelector('[data-select-api-option="ada"]');
+  const optionHint = option.querySelector(".jdf-select-api-hint");
+  const state = {
+    value: valueHint.scrollWidth > valueHint.clientWidth && value.title.startsWith("Ada —"),
+    list: optionHint.scrollWidth > optionHint.clientWidth && option.title.startsWith("Ada —")
+  };
+  toggle.click();
+  return state;
+};
+const choiceClip = measureClip(choice);
+const listClip = measureClip(list);
 document.querySelector("#out").textContent = JSON.stringify({
-  listLines, selectedLines, tagLines, hintFits, stackedName, belowName, belowValue, belowHint, belowPosition, panelGap, noHint, tagsBefore, tagsAfter, tagsRemoved,
+  listLines, selectedLines, tagLines, hintFits, choiceClip, listClip, stackedName, belowName, belowValue, belowHint, belowPosition, panelGap, noHint, tagsBefore, tagsAfter, tagsRemoved,
   describedInitially, describedWithError, describedAfterClear,
   values: readForm(form)
 });
@@ -117,6 +136,8 @@ test("selectapi displays structured hints and preserves them across remote searc
     assert.equal(result.selectedLines, true);
     assert.equal(result.tagLines, true);
     assert.equal(result.hintFits, true);
+    assert.deepEqual(result.choiceClip, { value: true, list: false });
+    assert.deepEqual(result.listClip, { value: false, list: true });
     assert.match(result.stackedName, /^Stack : Ada : Ada explique/);
     assert.equal(result.belowName, "Below : Ada");
     assert.equal(result.belowValue, "Ada");
@@ -133,7 +154,7 @@ test("selectapi displays structured hints and preserves them across remote searc
     ]);
     assert.deepEqual(result.tagsAfter, result.tagsBefore);
     assert.equal(result.tagsRemoved, "Grace : Deuxième description");
-    assert.deepEqual(result.values, { stack: "ada", below: "none", tagsStack: ["ada"], tags: ["grace"] });
+    assert.deepEqual(result.values, { stack: "ada", below: "none", tagsStack: ["ada"], tags: ["grace"], choice: "ada", list: "ada" });
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -184,7 +205,7 @@ const spacing = (container) => {
   return details.getBoundingClientRect().top - surface.getBoundingClientRect().bottom;
 };
 const measure = (item) => {
-  const frame = item.querySelector(".jdf-repeatable-control-frame");
+  const frame = item.querySelector(".jdf-select-api-control, .jdf-repeatable-control-frame");
   const details = item.querySelector(":scope > [data-select-api-details]");
   const widget = item.querySelector("[data-select-api]");
   const surface = widget.querySelector("[data-select-api-toggle], [data-select-api-search]");

@@ -24,13 +24,13 @@ paquet. Le guide des champs, des erreurs et des templates est dans
 Le CSS n’est jamais injecté. Chaque page ou application le charge elle-même :
 
 ```js
-import "@octolo/js-dynamic-form/base.css";
-import "@octolo/js-dynamic-form/themes/default.css";
-// ou "@octolo/js-dynamic-form/themes/glass.css"
+import "@octolo/js-dynamic-form/style.css";
 ```
 
-`@octolo/js-dynamic-form/style.css` importe la structure et le thème par défaut.
-Le rayon des champs se règle indépendamment avec l’option `radius` de `renderForm`.
+`style.css` importe la structure, le thème par défaut et Glass. Le thème se
+choisit avec `{ theme: "glass" }` ; `none` retire le thème. Le rayon et
+l’épaisseur de bordure des champs se règlent avec les options `radius` et
+`borderWidth` de `renderForm`, ou sur un nœud pour un override local.
 
 La configuration, les styles, les templates, les widgets et les URL distantes
 sont des entrées de confiance. Le détail est dans
@@ -47,7 +47,28 @@ npm run build
 npm test
 npx playwright install chromium firefox webkit
 npm run test:browser
+npm run pack:check
+make audit
 ```
+
+`make audit` (ou `npm run audit`) enchaîne le contrôle des espaces Git, le
+lint, TypeScript avec les déclarations inutilisées, la complexité cognitive
+Biome (limite 15), un build, les tests Node avec le rapport de couverture
+expérimental, les tests Playwright, les dry-run de paquets et `npm audit`.
+Installez les dépendances et les navigateurs Playwright avant de le lancer.
+Utilisez Node 24, comme pour les builds CI.
+
+L’audit continue après un échec et affiche un résumé final. Il renvoie un
+statut non nul si un contrôle échoue. Les tests et le contrôle des paquets
+sont ignorés si le build échoue, pour ne pas réutiliser d’anciens bundles.
+Le build régénère les bundles navigateur, les données de préréglages et les
+exemples. L’audit des dépendances exige l’accès au registre npm configuré
+et signale aussi les dépendances de développement ; il n’applique aucun
+correctif.
+
+La couverture est informative et porte sur les tests Node. Le contrôle de
+complexité échoue sur les violations existantes sans modifier les sources.
+Sa configuration d’audit ne change pas la commande de lint habituelle.
 
 Le développement et le build nécessitent Node.js 20.19+ ou 22.12+.
 Le paquet cœur reste compatible avec Node.js 18 et plus.
@@ -60,18 +81,21 @@ la suite navigateur.
 `npm run build` produit, dans l’ordre, le cœur, le constructeur, le Web
 Component, React et Vue, puis les applications Vite React et Vue.
 
-Les démos suivantes s’ouvrent directement, sans serveur :
+La page de préréglages s’ouvre directement, sans serveur :
 
-- `examples/vanilla/index.html`
-- `examples/web-component/index.html`
 - `packages/builder/presets/index.html`
+
+Elle reprend le même navigateur que js-overlay : choix du composant, du
+préréglage et du framework (Vanilla, React, Vue), panneaux Builder /
+Playground / Code, et options globales avec presets de style.
 
 `packages/core/browser`, `packages/builder/browser` et
 `packages/web-component/browser` ne sont pas ignorés. Lorsqu’ils sont présents,
-l’exemple vanilla, l’exemple Web Component et les préréglages du constructeur
-fonctionnent en `file://` sans nouveau build.
+l’exemple vanilla, l’exemple Web Component et les préréglages fonctionnent en
+`file://` sans nouveau build.
 
-React et Vue sont de petites applications Vite. Elles se lancent avec
+Le serveur de développement de la démo se lance avec `npm run dev`.
+React et Vue restent aussi disponibles comme applications Vite via
 `npm run dev:react` et `npm run dev:vue`. Le détail est dans
 [`examples/README.md`](examples/README.md).
 
@@ -113,8 +137,8 @@ La version stable du tag doit correspondre à celle des cinq paquets et ne pas
 | --- | --- |
 | [`@octolo/js-dynamic-form`](packages/core/README.md) | Rendu, validation, valeurs |
 | [`@octolo/js-dynamic-form-builder`](packages/builder/README.md) | Constructeur visuel |
-| [`@octolo/js-dynamic-form-web-component`](packages/web-component/README.md) | `<js-dynamic-form>` |
-| [`@octolo/js-dynamic-form-react`](packages/react/README.md) | Composant React |
+| [`@octolo/js-dynamic-form-web-component`](packages/web-component/README.md) | `<js-dynamic-form>`, `<js-dynamic-field>` |
+| [`@octolo/js-dynamic-form-react`](packages/react/README.md) | `DynamicForm`, `DynamicField` |
 | [`@octolo/js-dynamic-form-vue`](packages/vue/README.md) | Composant Vue |
 
 React et Vue sont des `peerDependencies`. Ils ne sont pas inclus dans les

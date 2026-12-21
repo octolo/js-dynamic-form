@@ -1,5 +1,5 @@
 import { contrastColor } from "./colors.ts";
-import { safeColor, safeHttpUrl } from "./html.ts";
+import { safeColor, safeHttpUrl } from "./markup.ts";
 import { escapeHtml } from "./text.ts";
 
 let tooltipSerial = 0;

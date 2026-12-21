@@ -17,9 +17,11 @@ compilation n’est demandée au projet qui consomme la librairie.
 
 La configuration est une entrée de confiance. `class`, `style`, les templates
 et les widgets produisent du HTML, du CSS ou du code exécuté par la page. Les
-champs liste API et adresse appellent `fetch` sur l’URL indiquée. Une URL
-relative part avec les cookies de la page. Ne passez pas une configuration
-écrite par un visiteur sans la contrôler au préalable.
+styles refusent `url()` et le positionnement de calque. Les champs liste API
+et adresse appellent `fetch` sur l’URL indiquée. Une URL relative part avec
+les cookies de la page. Une URL `blob:` est acceptée si elle pointe vers
+`http:`, `https:`, `file:` ou l’origine opaque `null` des pages `file://`. Ne passez pas une configuration écrite par un
+visiteur sans la contrôler au préalable.
 
 ```js
 import { createField, destroyForm, readForm, renderForm, validateForm } from "@octolo/js-dynamic-form";
@@ -66,32 +68,47 @@ form.addEventListener("submit", (event) => {
 });
 ```
 
+### Mise en page en colonnes
+
+Le nœud `columns` dispose ses champs dans une grille de colonnes de même
+largeur. La grille devient une colonne sous 40 rem, uniquement avec CSS.
+Comme pour `row` et `block`, les noms et valeurs des champs restent à plat
+dans le résultat de `readForm`.
+
+```js
+{
+  type: "columns",
+  columns: 2,
+  fields: [
+    { type: "field", inputType: "text", name: "firstName", label: "Prénom" },
+    { type: "field", inputType: "email", name: "email", label: "E-mail" }
+  ]
+}
+```
+
 Le CSS n’est pas injecté. Le chargement reste explicite. Le CSS de structure
 est requis. Il assure la disposition des lignes et des contrôles adaptés comme
 le mot de passe, les radios et les checkbox :
 
 ```js
-import "@octolo/js-dynamic-form/base.css";
+import "@octolo/js-dynamic-form/style.css";
 ```
 
-Le thème est facultatif et remplaçable :
-
-```js
-import "@octolo/js-dynamic-form/themes/default.css";
-// ou "@octolo/js-dynamic-form/themes/glass.css"
-```
-
-`@octolo/js-dynamic-form/style.css` importe la structure et le thème par défaut.
-Glass reprend ces règles et donne aux contrôles un fond translucide, un flou
-et un rayon plus doux. Un nouveau thème peut modifier couleurs, espacements,
-tailles et bordures sans réimplémenter la structure.
+`style.css` importe la structure, le thème par défaut et Glass. Le thème se
+choisit avec l’option `theme` (`default`, `glass` ou `none`), qui pose
+`data-jdf-theme` sur le formulaire. Glass donne aux contrôles un fond
+translucide, un flou et un rayon plus doux, sur le modèle des surfaces de
+js-overlay. Le formulaire reste transparent : le thème colore les champs, pas
+le canevas. `none` laisse la structure sans thème. La taille se règle avec
+`size` (`small`, `normal`, `large`). Les couleurs d’apparence se passent
+avec `themeColor`, `themeTextColor` et `tooltipColor`.
 
 Le thème visuel est distinct du mode de couleur.
 `auto` est le mode par défaut : il suit `prefers-color-scheme`. `light` et
 `dark` le remplacent. Le CSS réagit au changement du système, sans JavaScript.
 
 ```js
-renderForm(document.querySelector("#app"), config, { colorScheme: "dark" });
+renderForm(document.querySelector("#app"), config, { theme: "glass", colorScheme: "dark" });
 ```
 
 Le formulaire reçoit `data-jdf-color-scheme`. `auto` laisse `color-scheme: light dark`.
@@ -106,15 +123,21 @@ success, danger, warning et info à une couleur de fond personnalisée. Ces deux
 fonctions ne suivent pas la préférence du système. Une variable CSS posée sur
 le formulaire reste prioritaire sur la palette automatique.
 
-L'option `radius` définit le rayon des contrôles indépendamment du thème :
+L'option `radius` définit le rayon des contrôles indépendamment du thème.
+L'option `borderWidth` définit l'épaisseur de bordure de la même façon.
+Sans ces options, le thème garde ses rayons par défaut et n'affiche pas de bordure.
+Un champ, une ligne ou un autre nœud peut aussi porter `radius` et `borderWidth`
+pour ne modifier que cet élément.
 
 ```js
-renderForm(document.querySelector("#app"), config, { radius: "2px" });
+renderForm(document.querySelector("#app"), config, { radius: "2px", borderWidth: "1px" });
 ```
 
 Elle accepte une seule longueur CSS positive ou nulle, par exemple `0`,
 `4px`, `0.25rem` ou `50%`. Les valeurs invalides déclenchent une `TypeError`.
 `isValidRadius(value)` permet de vérifier une valeur avant de l'utiliser.
+Les templates personnalisés reçoivent `FieldView` et `NodeView`, des vues
+partielles de la configuration du champ ou du nœud.
 Sans cette option, les rayons par défaut varient selon la taille du champ.
 Les thèmes personnalisés peuvent utiliser `--jdf-custom-radius` pour la prendre en charge.
 Les surfaces extérieures des listes, zones de dépôt et cartes trigger suivent
@@ -299,7 +322,10 @@ Pour une liste provenant d’une API, `displayPath` désigne le titre et
 par un tiret. `optionDisplay: "stacked"` les affiche sur deux lignes dans la
 liste. `selectedDisplay` règle séparément la sélection : `"inline"` (défaut),
 `"stacked"` pour deux lignes dans le champ, ou `"below"` pour le titre dans le
-champ et le sous-titre en dessous. En mode étiquettes, les sous-titres affichés
+champ et le sous-titre en dessous. `truncate` coupe le texte trop long au lieu
+de le faire passer à la ligne. `"all"` coupe le choix actif et la liste,
+`"choice"` seulement la valeur sélectionnée, `"list"` seulement la liste
+ouverte. Le texte complet reste disponible au survol de la zone coupée. En mode étiquettes, les sous-titres affichés
 sous le champ sont précédés du titre de chaque sélection. Ces options ne
 changent pas les valeurs renvoyées ; sans `hintPath`, seul le titre est affiché.
 
@@ -308,7 +334,7 @@ changent pas les valeurs renvoyées ; sans `hintPath`, seul le titre est affich�
   type: "field", inputType: "selectapi", name: "person", label: "Personne",
   url: "/api/people", listPath: "results", valuePath: "id",
   displayPath: "name", hintPath: "email",
-  optionDisplay: "stacked", selectedDisplay: "below"
+  optionDisplay: "stacked", selectedDisplay: "below", truncate: "choice"
 }
 ```
 
@@ -331,7 +357,7 @@ affichent une saisie lisible et `readForm` renvoie la valeur canonique.
 Pour `currency` et `percent`, `unitPosition: "left"` ou `"right"` choisit
 le côté du symbole ; sans cette option, le placement habituel est conservé.
 `format: "phone"` ajoute un sélecteur de pays cherchable (ISO 3166-1 alpha-2,
-drapeau `https://flagcdn.com/fr.svg`) et normalise le numéro en E.164 : avec
+drapeau emoji) et normalise le numéro en E.164 : avec
 FR +33, `06 12 34 56 78` devient `+33612345678`. `country` fixe le pays par
 défaut, `FR` sinon. Les autres formats renvoient un montant décimal, un
 pourcentage décimal, ou un IBAN en majuscules sans espaces. `date-range`, `time-range` et
@@ -561,6 +587,29 @@ En disposition verticale, `removeVerticalPosition` et `orderVerticalPosition`
 acceptent `"top"` ou `"bottom"`. Par défaut, les boutons d'ordre sont en haut
 et la suppression en bas. Ces options permettent aussi d'empiler les actions
 d'un `repeater` sur le côté choisi.
+
+### Native service actions
+
+Any field, including Select API, can expose a native button in its left or right
+service slot. Button services use `icon: { text, class }`, the same positioning
+options as checkbox services, and the field's disabled state:
+
+```js
+services: [{
+  type: "button",
+  name: "refresh",
+  title: "Refresh",
+  position: "left",
+  icon: { text: "↻" }
+}]
+```
+
+Activation emits the bubbling, composed `jdf-service-action` event from the
+button. Its `FieldServiceActionDetail` contains `name` (the field name), `action`
+(the service name), and `value` (the current field or repeatable item value).
+The application handles the action; button services do not submit the form,
+change values, or turn scalar values into objects. Destroying the form removes
+the action listener.
 
 Un champ répétable peut conserver une ligne simple tout en ajoutant des
 services iconiques à gauche ou à droite du contrôle. `valueKey` nomme la

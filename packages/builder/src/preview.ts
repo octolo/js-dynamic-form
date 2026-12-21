@@ -1,9 +1,9 @@
-import { contrastColor, destroyForm, readForm, renderForm, setFormErrors, validateForm } from "@octolo/js-dynamic-form";
+import { destroyForm, readForm, renderForm, setFormErrors, validateForm } from "@octolo/js-dynamic-form";
 import type { FormConfig, FormNode } from "@octolo/js-dynamic-form";
 import { cloneConfig, publishedConfig, writeOwn } from "./model.ts";
 import type { BuilderView, EditableNode, ErrorPreset } from "./types.ts";
 import { clicked } from "./builder-view.ts";
-import { applySemanticPalette, defaultThemeRoot } from "./theme-bar.ts";
+import { defaultThemeRoot, selectedTheme } from "./theme-bar.ts";
 
 export const EXTERNAL_ERROR_PRESETS = [
   { id: "email-taken", label: "E-mail déjà utilisé", message: "Cette adresse e-mail est déjà utilisée.", type: "email" },
@@ -96,7 +96,7 @@ const VALUE_BUTTONS = new Set(["button", "submit", "reset", "image"]);
 
 export function nodeHasValue(node: EditableNode) {
   if (node.type === "repeater") return nodesHaveValue(node.form?.fields);
-  if (node.type === "row" || node.type === "block" || node.type === "fieldset") return nodesHaveValue(node.fields);
+  if (node.type === "row" || node.type === "block" || node.type === "columns" || node.type === "fieldset") return nodesHaveValue(node.fields);
   if (node.type && node.type !== "field") return false;
   if (node.inputType != null && VALUE_BUTTONS.has(node.inputType)) return false;
   if (node.value != null && String(node.value) !== "") return true;
@@ -149,7 +149,7 @@ export function clearStoredValue(node: EditableNode) {
     clearStoredValues(node.form?.fields);
     return;
   }
-  if (node.type === "row" || node.type === "block" || node.type === "fieldset") {
+  if (node.type === "row" || node.type === "block" || node.type === "columns" || node.type === "fieldset") {
     clearStoredValues(node.fields);
     return;
   }
@@ -214,7 +214,7 @@ export function bindErrorPanel(view: BuilderView): () => void {
   };
 }
 
-export function fileName(key: string, value: unknown) {
+export function fileName(_key: string, value: unknown) {
   if (typeof File !== "undefined" && value instanceof File) return value.name;
   return value;
 }
@@ -241,6 +241,14 @@ export function revealTooltip(node: PreviewNode) {
   if (help) node.tooltip = help;
 }
 
+function warnInvalidDualList(node: PreviewNode, issues: string[]): void {
+  if (node.type !== "field") return;
+  if (node.inputType !== "select" || node.appearance !== "dual-list" || node.multiple) return;
+  const label = node.label || node.name || "Champ";
+  issues.push(`${label} : la double liste nécessite une sélection multiple. Affichage natif.`);
+  delete node.appearance;
+}
+
 export function normalizePreview(config: FormConfig): { config: FormConfig; issues: string[] } {
   const issues: string[] = [];
   const copy = JSON.parse(JSON.stringify(config)) as FormConfig;
@@ -252,12 +260,7 @@ export function normalizePreview(config: FormConfig): { config: FormConfig; issu
       revealTooltip(node);
       if (Array.isArray(node.fields)) visit(node.fields);
       if (node.type === "repeater" && Array.isArray(node.form?.fields)) visit(node.form.fields);
-      if (node.type !== "field") continue;
-      const label = node.label || node.name || "Champ";
-      if (node.inputType === "select" && node.appearance === "dual-list" && !node.multiple) {
-        issues.push(`${label} : la double liste nécessite une sélection multiple. Affichage natif.`);
-        delete node.appearance;
-      }
+      warnInvalidDualList(node, issues);
     }
   };
   visit((copy.fields ?? []) as PreviewNode[]);
@@ -270,25 +273,22 @@ export function mountPreview(view: BuilderView, publicConfig: FormConfig = clone
   const formOptions = { ...view.options.formOptions };
   if (view.radius === undefined) delete formOptions.radius;
   else formOptions.radius = view.radius;
+  if (view.borderWidth === undefined) delete formOptions.borderWidth;
+  else formOptions.borderWidth = view.borderWidth;
+  const theme = selectedTheme(view.options);
   const previewForm = renderForm(view.preview, normalized.config, {
     ...formOptions,
-    colorScheme: view.colors.colorScheme
+    colorScheme: view.colors.colorScheme,
+    ...(theme === "none" || theme === "default" || theme === "glass" ? { theme } : {}),
+    ...(view.colors.themeColorCustom ? { themeColor: view.colors.themeColor } : {}),
+    ...(view.colors.themeTextCustom ? { themeTextColor: view.colors.themeTextColor } : {}),
+    ...(view.colors.tooltipColorCustom ? { tooltipColor: view.colors.tooltipColor } : {})
   });
   if (normalized.issues.length) {
     const note = document.createElement("p");
     note.dataset.configError = "";
     note.textContent = normalized.issues.join(" ");
     view.preview.prepend(note);
-  }
-  if (view.colors.themeColorCustom) {
-    previewForm.style.setProperty("--jdf-theme-color", view.colors.themeColor);
-    previewForm.style.setProperty("--jdf-theme-contrast", view.colors.themeContrast ?? contrastColor(view.colors.themeColor));
-    applySemanticPalette(previewForm, view.colors.themeColor);
-  }
-  if (view.colors.themeTextCustom) previewForm.style.setProperty("--jdf-content-color", view.colors.themeTextColor);
-  if (view.colors.tooltipColorCustom) {
-    previewForm.style.setProperty("--jdf-tooltip-color", view.colors.tooltipColor);
-    previewForm.style.setProperty("--jdf-tooltip-text", contrastColor(view.colors.tooltipColor));
   }
   for (const [property, value] of Object.entries(view.palette)) {
     previewForm.style.setProperty(property, value);

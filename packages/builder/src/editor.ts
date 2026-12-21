@@ -1,6 +1,10 @@
 import { escapeHtml } from "@octolo/js-dynamic-form";
 import {
+  canOwnChildren,
   fieldText,
+  insertNode,
+  listOwner,
+  moveNode,
   nodeSavers,
   readOwn,
   saveField,
@@ -94,34 +98,44 @@ export function selectedOption(value: string, current: string | undefined, label
   return `<option value="${value}"${current === value ? " selected" : ""}>${label}</option>`;
 }
 
+function advancedAppearance(node: EditableNode): string {
+  return node.appearance === "autocomplete" || node.appearance === "otp" ? node.appearance : "";
+}
+
+function autocompleteForm(node: EditableNode, appearance: string): string {
+  if (appearance !== "autocomplete") return "";
+  return [
+    `<label>Options (valeur|label|selected)<textarea name="options" rows="5" placeholder="paris|Paris|selected&#10;lyon|Lyon">${escapeHtml(optionLines(node))}</textarea></label>`,
+    checkboxInput("freeValue", "Autoriser une valeur libre", node.freeValue)
+  ].join("");
+}
+
+function otpForm(node: EditableNode, appearance: string): string {
+  if (appearance !== "otp") return "";
+  return [
+    textInput("otpLength", "Nombre de cases", node.length || 6, 'type="number" min="4" max="8"'),
+    `<label>Mode<select name="mode">${selectedOption("numeric", node.mode || "numeric", "Chiffres")}${selectedOption("text", node.mode, "Texte")}</select></label>`
+  ].join("");
+}
+
+function formatForm(node: EditableNode, canFormat: boolean, appearance: string): string {
+  if (!canFormat || appearance) return "";
+  return [
+    `<label>Format<select name="format" data-format><option value="">Aucun</option>${selectedOption("phone", node.format, "Téléphone")}${selectedOption("currency", node.format, "Montant")}${selectedOption("percent", node.format, "Pourcentage")}${selectedOption("iban", node.format, "IBAN")}</select></label>`,
+    node.format === "phone" ? textInput("country", "Pays ISO", node.country || "", 'placeholder="FR" maxlength="2" autocapitalize="characters"') : "",
+    node.format === "currency" ? textInput("currency", "Devise", node.currency || "EUR", 'placeholder="EUR"') : ""
+  ].join("");
+}
+
 export function advancedTextForm(node: EditableNode, type: string) {
   const canAutocomplete = type === "text" || type === "search";
   const canFormat = type === "text" || type === "tel";
   if (!canAutocomplete && !canFormat) return "";
-  const appearance = node.appearance === "autocomplete" || node.appearance === "otp" ? node.appearance : "";
+  const appearance = advancedAppearance(node);
   const appearanceSelect = canAutocomplete
     ? `<label>Apparence<select name="appearance" data-appearance><option value="">Standard</option>${selectedOption("autocomplete", appearance, "Autocomplétion")}${type === "text" ? selectedOption("otp", appearance, "Code") : ""}</select></label>`
     : "";
-  const autocomplete = appearance === "autocomplete"
-    ? [
-      `<label>Options (valeur|label|selected)<textarea name="options" rows="5" placeholder="paris|Paris|selected&#10;lyon|Lyon">${escapeHtml(optionLines(node))}</textarea></label>`,
-      checkboxInput("freeValue", "Autoriser une valeur libre", node.freeValue)
-    ].join("")
-    : "";
-  const otp = appearance === "otp"
-    ? [
-      textInput("otpLength", "Nombre de cases", node.length || 6, 'type="number" min="4" max="8"'),
-      `<label>Mode<select name="mode">${selectedOption("numeric", node.mode || "numeric", "Chiffres")}${selectedOption("text", node.mode, "Texte")}</select></label>`
-    ].join("")
-    : "";
-  const format = canFormat && !appearance
-    ? [
-      `<label>Format<select name="format" data-format><option value="">Aucun</option>${selectedOption("phone", node.format, "Téléphone")}${selectedOption("currency", node.format, "Montant")}${selectedOption("percent", node.format, "Pourcentage")}${selectedOption("iban", node.format, "IBAN")}</select></label>`,
-      node.format === "phone" ? textInput("country", "Pays ISO", node.country || "", 'placeholder="FR" maxlength="2" autocapitalize="characters"') : "",
-      node.format === "currency" ? textInput("currency", "Devise", node.currency || "EUR", 'placeholder="EUR"') : ""
-    ].join("")
-    : "";
-  return [appearanceSelect, autocomplete, otp, format].join("");
+  return [appearanceSelect, autocompleteForm(node, appearance), otpForm(node, appearance), formatForm(node, canFormat, appearance)].join("");
 }
 
 export function textFieldForm(node: EditableNode, type: string) {
@@ -209,17 +223,19 @@ export function optionLines(node: EditableNode) {
   }).join("\n");
 }
 
-export function choiceFieldForm(node: EditableNode, type: string) {
-  const multiple = type === "select"
-    ? checkboxInput("multiple", "Sélection multiple", node.multiple, "data-multiple")
-    : "";
-  const invalidDual = type === "select" && node.appearance === "dual-list" && !node.multiple;
-  const radioButton = type === "radio" && node.appearance === "button";
-  const appearance = type === "radio"
-    ? `<label>Apparence<select name="appearance" data-appearance><option value="native"${radioButton ? "" : " selected"}>Native</option><option value="button"${radioButton ? " selected" : ""}>Bouton</option></select></label>`
-    : type !== "select" ? "" : `<label>Apparence<select name="appearance" data-appearance><option value="native"${node.appearance === "dual-list" && node.multiple ? "" : " selected"}>Native</option>${node.multiple ? `<option value="dual-list"${node.appearance === "dual-list" ? " selected" : ""}>Deux listes</option>` : ""}</select></label>`;
-  const warning = invalidDual ? `<p data-config-error>La double liste nécessite une sélection multiple. L’aperçu utilise la liste native.</p>` : "";
-  const dual = type === "select" && node.multiple && node.appearance === "dual-list" ? [
+function choiceAppearance(node: EditableNode, type: string): string {
+  if (type === "radio") {
+    const radioButton = node.appearance === "button";
+    return `<label>Apparence<select name="appearance" data-appearance><option value="native"${radioButton ? "" : " selected"}>Native</option><option value="button"${radioButton ? " selected" : ""}>Bouton</option></select></label>`;
+  }
+  if (type !== "select") return "";
+  const dual = node.appearance === "dual-list" && node.multiple;
+  return `<label>Apparence<select name="appearance" data-appearance><option value="native"${dual ? "" : " selected"}>Native</option>${node.multiple ? `<option value="dual-list"${node.appearance === "dual-list" ? " selected" : ""}>Deux listes</option>` : ""}</select></label>`;
+}
+
+function dualListForm(node: EditableNode, type: string): string {
+  if (type !== "select" || !node.multiple || node.appearance !== "dual-list") return "";
+  return [
     checkboxInput("searchable", "Recherche", node.searchable),
     textInput("availableLabel", "Liste disponible", node.availableLabel || "Disponibles"),
     textInput("selectedLabel", "Liste sélectionnée", node.selectedLabel || "Sélectionnés"),
@@ -227,13 +243,21 @@ export function choiceFieldForm(node: EditableNode, type: string) {
     textInput("selectedSearchLabel", "Recherche sélectionnée", node.selectedSearchLabel || ""),
     textInput("dualAddAllLabel", "Tout vers la droite", node.addAllLabel || "Tout vers la droite"),
     textInput("dualRemoveAllLabel", "Tout vers la gauche", node.removeAllLabel || "Tout vers la gauche")
-  ].join("") : "";
+  ].join("");
+}
+
+export function choiceFieldForm(node: EditableNode, type: string) {
+  const multiple = type === "select"
+    ? checkboxInput("multiple", "Sélection multiple", node.multiple, "data-multiple")
+    : "";
+  const invalidDual = type === "select" && node.appearance === "dual-list" && !node.multiple;
+  const warning = invalidDual ? `<p data-config-error>La double liste nécessite une sélection multiple. L’aperçu utilise la liste native.</p>` : "";
   return [
     warning,
     `<label>Options (valeur|label|selected)<textarea name="options" rows="6" placeholder="fr|France|selected&#10;be|Belgique">${escapeHtml(optionLines(node))}</textarea></label>`,
     multiple,
-    appearance,
-    dual
+    choiceAppearance(node, type),
+    dualListForm(node, type)
   ].join("");
 }
 
@@ -243,12 +267,24 @@ export function tagValueLines(node: EditableNode): string {
   return "";
 }
 
+function selectApiTagFields(node: EditableNode, tags: boolean): string[] {
+  if (!tags) return [textInput("value", "Valeur initiale", node.value)];
+  return [
+    `<label>Options locales (valeur|label|selected)<textarea name="options" rows="6" placeholder="design|Design|selected&#10;api|API">${escapeHtml(optionLines(node))}</textarea></label>`,
+    `<p>Sans URL, les options locales sont utilisées. Avec une URL, la liste vient de l’API.</p>`,
+    textInput("tagColor", "Couleur des étiquettes", node.tagColor, 'placeholder="#7c3aed, vide = contraste automatique"'),
+    checkboxInput("freeValue", "Autoriser une valeur libre", node.freeValue),
+    textInput("tagLimit", "Nombre maximum", node.limit, 'type="number" min="1" placeholder="Illimité"'),
+    `<label>Valeurs initiales<textarea name="tagValues" rows="3" placeholder="Une valeur par ligne">${escapeHtml(tagValueLines(node))}</textarea></label>`
+  ];
+}
+
 export function selectApiFieldForm(node: EditableNode) {
   const tags = node.appearance === "tags";
+  const tagFields = selectApiTagFields(node, tags);
   return [
     `<label>Apparence<select name="appearance" data-appearance><option value="native"${tags ? "" : " selected"}>Liste</option><option value="tags"${tags ? " selected" : ""}>Étiquettes</option></select></label>`,
-    tags ? `<label>Options locales (valeur|label|selected)<textarea name="options" rows="6" placeholder="design|Design|selected&#10;api|API">${escapeHtml(optionLines(node))}</textarea></label>` : "",
-    tags ? `<p>Sans URL, les options locales sont utilisées. Avec une URL, la liste vient de l’API.</p>` : "",
+    ...tagFields.slice(0, 2),
     textInput("url", "URL de l’API", node.url, 'placeholder="https://dummyjson.com/users/search"'),
     checkboxInput("search", "Recherche", node.search),
     textInput("searchParam", "Paramètre de recherche", node.searchParam, 'placeholder="q, vide = recherche locale"'),
@@ -258,13 +294,9 @@ export function selectApiFieldForm(node: EditableNode) {
     textInput("hintPath", "Chemin de distinction", node.hintPath, 'placeholder="data.email, facultatif"'),
     `<label>Affichage des choix<select name="optionDisplay"><option value="inline"${node.optionDisplay !== "stacked" ? " selected" : ""}>Sur une ligne</option><option value="stacked"${node.optionDisplay === "stacked" ? " selected" : ""}>Titre et sous-titre sur deux lignes</option></select></label>`,
     `<label>Affichage de la sélection<select name="selectedDisplay"><option value="inline"${!node.selectedDisplay || node.selectedDisplay === "inline" ? " selected" : ""}>Sur une ligne</option><option value="stacked"${node.selectedDisplay === "stacked" ? " selected" : ""}>Titre et sous-titre sur deux lignes</option><option value="below"${node.selectedDisplay === "below" ? " selected" : ""}>Sous-titre sous le champ</option></select></label>`,
+    `<label>Troncature<select name="truncate"><option value=""${!node.truncate ? " selected" : ""}>Aucune</option><option value="all"${node.truncate === "all" ? " selected" : ""}>Choix et liste</option><option value="choice"${node.truncate === "choice" ? " selected" : ""}>Choix actif</option><option value="list"${node.truncate === "list" ? " selected" : ""}>Liste ouverte</option></select></label>`,
     textInput("placeholder", "Placeholder", node.placeholder),
-    tags ? textInput("tagColor", "Couleur des étiquettes", node.tagColor, 'placeholder="#7c3aed, vide = contraste automatique"') : "",
-    tags ? checkboxInput("freeValue", "Autoriser une valeur libre", node.freeValue) : "",
-    tags ? textInput("tagLimit", "Nombre maximum", node.limit, 'type="number" min="1" placeholder="Illimité"') : "",
-    tags
-      ? `<label>Valeurs initiales<textarea name="tagValues" rows="3" placeholder="Une valeur par ligne">${escapeHtml(tagValueLines(node))}</textarea></label>`
-      : textInput("value", "Valeur initiale", node.value)
+    ...tagFields.slice(tags ? 2 : 0)
   ].join("");
 }
 
@@ -312,16 +344,21 @@ export function fileFieldForm(node: EditableNode) {
   ].join("");
 }
 
-export function checkboxFieldForm(node: EditableNode) {
-  const tristate = node.tristate === true;
-  const appearance = node.appearance === "switch" || node.appearance === "button" || node.appearance === "icon"
+function checkboxAppearance(node: EditableNode): string {
+  return node.appearance === "switch" || node.appearance === "button" || node.appearance === "icon"
     ? node.appearance
     : "checkbox";
+}
+
+function checkboxInitial(node: EditableNode, tristate: boolean): string {
+  if (!tristate) return checkboxInput("checked", "Cochée par défaut", node.checked === true);
   const checkedState = node.checked === true ? "true" : node.checked === false ? "false" : "null";
-  const initial = tristate
-    ? `<label>État initial<select name="checkedState"><option value="null"${checkedState === "null" ? " selected" : ""}>Neutre</option><option value="true"${checkedState === "true" ? " selected" : ""}>Actif</option><option value="false"${checkedState === "false" ? " selected" : ""}>Inactif</option></select></label>`
-    : checkboxInput("checked", "Cochée par défaut", node.checked === true);
-  const icons = appearance === "icon" ? [
+  return `<label>État initial<select name="checkedState"><option value="null"${checkedState === "null" ? " selected" : ""}>Neutre</option><option value="true"${checkedState === "true" ? " selected" : ""}>Actif</option><option value="false"${checkedState === "false" ? " selected" : ""}>Inactif</option></select></label>`;
+}
+
+function checkboxIcons(node: EditableNode, appearance: string, tristate: boolean): string {
+  if (appearance !== "icon") return "";
+  return [
     checkboxInput("hideCheckboxLabel", "Masquer visuellement le texte", node.hideCheckboxLabel),
     textInput("trueIconClass", "Classe de l’icône active", node.stateIcons?.true?.class, 'placeholder="fa-solid fa-star"'),
     textInput("trueIconText", "Texte de l’icône active", node.stateIcons?.true?.text, 'placeholder="star"'),
@@ -329,19 +366,31 @@ export function checkboxFieldForm(node: EditableNode) {
     textInput("falseIconText", "Texte de l’icône inactive", node.stateIcons?.false?.text, 'placeholder="star_border"'),
     tristate ? textInput("nullIconClass", "Classe de l’icône neutre", node.stateIcons?.null?.class) : "",
     tristate ? textInput("nullIconText", "Texte de l’icône neutre", node.stateIcons?.null?.text) : ""
-  ].join("") : "";
+  ].join("");
+}
+
+function checkboxStateFields(node: EditableNode, appearance: string, tristate: boolean): string[] {
+  const colored = appearance === "switch" || appearance === "button";
+  return [
+    appearance === "button" ? textInput("trueLabel", "Texte actif", node.stateLabels?.true, 'placeholder="Actif"') : "",
+    appearance === "button" ? textInput("falseLabel", "Texte inactif", node.stateLabels?.false, 'placeholder="Inactif"') : "",
+    appearance === "button" && tristate ? textInput("nullLabel", "Texte neutre", node.stateLabels?.null, 'placeholder="Neutre"') : "",
+    colored ? textInput("falseColor", "Couleur inactive", node.stateColors?.false, 'placeholder="#cf222e"') : "",
+    colored && tristate ? textInput("nullColor", "Couleur neutre", node.stateColors?.null, 'placeholder="#949494"') : "",
+    colored ? textInput("trueColor", "Couleur active", node.stateColors?.true, 'placeholder="#1a7f37"') : ""
+  ];
+}
+
+export function checkboxFieldForm(node: EditableNode) {
+  const tristate = node.tristate === true;
+  const appearance = checkboxAppearance(node);
   return [
     `<label>Apparence<select name="appearance" data-appearance><option value="checkbox"${appearance === "checkbox" ? " selected" : ""}>Case</option><option value="switch"${appearance === "switch" ? " selected" : ""}>Interrupteur</option><option value="button"${appearance === "button" ? " selected" : ""}>Bouton</option><option value="icon"${appearance === "icon" ? " selected" : ""}>Icône</option></select></label>`,
     checkboxInput("tristate", "Trois états", tristate, "data-tristate"),
     textInput("checkboxLabel", "Texte à côté de la case", node.checkboxLabel || node.label, "required"),
-    appearance === "button" ? textInput("trueLabel", "Texte actif", node.stateLabels?.true, 'placeholder="Actif"') : "",
-    appearance === "button" ? textInput("falseLabel", "Texte inactif", node.stateLabels?.false, 'placeholder="Inactif"') : "",
-    appearance === "button" && tristate ? textInput("nullLabel", "Texte neutre", node.stateLabels?.null, 'placeholder="Neutre"') : "",
-    appearance === "switch" || appearance === "button" ? textInput("falseColor", "Couleur inactive", node.stateColors?.false, 'placeholder="#cf222e"') : "",
-    (appearance === "switch" || appearance === "button") && tristate ? textInput("nullColor", "Couleur neutre", node.stateColors?.null, 'placeholder="#949494"') : "",
-    appearance === "switch" || appearance === "button" ? textInput("trueColor", "Couleur active", node.stateColors?.true, 'placeholder="#1a7f37"') : "",
-    icons,
-    initial,
+    ...checkboxStateFields(node, appearance, tristate),
+    checkboxIcons(node, appearance, tristate),
+    checkboxInitial(node, tristate),
     textInput("value", "Valeur HTML", node.value || "on")
   ].join("");
 }
@@ -443,7 +492,7 @@ export function editorTitle(session: EditSession, isNew: boolean, createLabel: s
 }
 
 export function openSeparatorEditor(session: EditSession, node: EditableNode, owner: string | null | undefined, isNew: boolean) {
-  session.editing = { node, owner, isNew };
+  session.editing = { node, owner, isNew, ...(session.insert?.afterId ? { afterId: session.insert.afterId } : {}) };
   editorTitle(session, isNew, "Ajouter un séparateur", "Modifier le séparateur");
   const title = textInput("label", "Texte", node.label, 'placeholder="Facultatif"');
   const align = node.align === "left" || node.align === "right" ? node.align : "center";
@@ -467,6 +516,23 @@ export function openBlockEditor(session: EditSession, node: EditableNode) {
   session.dialog.showModal();
 }
 
+export function openColumnsEditor(
+  session: EditSession,
+  node: EditableNode,
+  owner: string | null | undefined,
+  isNew: boolean
+) {
+  session.editing = { node, owner, isNew, ...(session.insert?.afterId ? { afterId: session.insert.afterId } : {}) };
+  editorTitle(session, isNew, "Ajouter des colonnes", "Modifier les colonnes");
+  session.editorFields.innerHTML = textInput(
+    "columns",
+    "Nombre de colonnes",
+    node.columns ?? 2,
+    'type="number" min="1" step="1" required'
+  ) + presentationInputs(node);
+  session.dialog.showModal();
+}
+
 export function openFieldsetEditor(session: EditSession, node: EditableNode) {
   session.editing = { node, isNew: false };
   editorTitle(session, false, "", "Modifier le fieldset");
@@ -474,8 +540,52 @@ export function openFieldsetEditor(session: EditSession, node: EditableNode) {
   session.dialog.showModal();
 }
 
+function currentInsert(session: EditSession) {
+  return session.insert ?? { owner: "root" };
+}
+
+function addMenu(session: EditSession) {
+  const menu = session.container.querySelector("[data-add-menu]");
+  if (!(menu instanceof HTMLElement)) throw new TypeError("Missing add menu");
+  return menu;
+}
+
+export function hideAddMenu(session: EditSession) {
+  addMenu(session).hidden = true;
+}
+
+export function closeAddMenu(session: EditSession) {
+  hideAddMenu(session);
+  session.insert = null;
+}
+
+export function openAddMenu(session: EditSession, button: HTMLElement, api: BuilderApi) {
+  const id = button.dataset.add;
+  if (!id) return;
+  if (id === "root") session.insert = { owner: "root" };
+  else {
+    const node = api.findNode(id);
+    if (canOwnChildren(node)) session.insert = { owner: id };
+    else {
+      const owner = listOwner(api.config, id);
+      if (!owner) return;
+      session.insert = { owner, afterId: id };
+    }
+  }
+  const menu = addMenu(session);
+  const root = session.container.querySelector(".jdfb");
+  if (!(root instanceof HTMLElement)) throw new TypeError("Missing builder root");
+  menu.hidden = false;
+  const rootRect = root.getBoundingClientRect();
+  const buttonRect = button.getBoundingClientRect();
+  menu.style.top = `${buttonRect.bottom - rootRect.top}px`;
+  menu.style.left = `${Math.max(0, buttonRect.right - rootRect.left - menu.offsetWidth)}px`;
+  const first = menu.querySelector("button");
+  if (first instanceof HTMLElement) first.focus();
+}
+
 export function openFieldEditor(session: EditSession, node: EditableNode, owner: string | null | undefined, isNew: boolean) {
-  session.editing = { node, owner, isNew };
+  session.editing = { node, owner, isNew, ...(session.insert?.afterId ? { afterId: session.insert.afterId } : {}) };
   editorTitle(session, isNew, "Ajouter un input", "Modifier l’input");
   session.editorFields.innerHTML = commonFieldInputs(node);
   updateRepeatableOptions(session.editorFields);
@@ -527,7 +637,7 @@ export function repeaterEditor(node: EditableNode) {
 }
 
 export function openFormEditor(session: EditSession, node: EditableNode, owner: string | null | undefined, isNew: boolean) {
-  session.editing = { node, owner, isNew };
+  session.editing = { node, owner, isNew, ...(session.insert?.afterId ? { afterId: session.insert.afterId } : {}) };
   editorTitle(session, isNew, "Ajouter un formulaire", "Modifier le formulaire");
   session.editorFields.innerHTML = repeaterEditor(node);
   session.dialog.showModal();
@@ -545,6 +655,7 @@ export function openEditor(session: EditSession, node: EditableNode | null) {
   if (node.type === "field") return openFieldEditor(session, node, null, false);
   if (node.type === "row") return openRowEditor(session, node);
   if (node.type === "block") return openBlockEditor(session, node);
+  if (node.type === "columns") return openColumnsEditor(session, node, null, false);
   if (node.type === "fieldset") return openFieldsetEditor(session, node);
   if (node.type === "separator") return openSeparatorEditor(session, node, null, false);
   return openFormEditor(session, node, null, false);
@@ -570,7 +681,8 @@ export function submitEditor(event: SubmitEvent, session: EditSession, api: Buil
     ? save as (node: EditableNode, formData: FormData) => void
     : saveRepeater;
   apply(editing.node, data);
-  if (editing.isNew) api.getList(editing.owner).push(editing.node);
+  if (editing.isNew) insertNode(api.getList(editing.owner), editing.node, editing.afterId);
+  session.insert = null;
   session.dialog.close();
   api.render();
 }
@@ -610,12 +722,21 @@ export function createBlock(id: string) {
   return { _id: id, type: "block", fields: [] };
 }
 
+export function createColumns(id: string) {
+  return { _id: id, type: "columns", columns: 2, fields: [] };
+}
+
 export function createFieldset(id: string) {
   return { _id: id, type: "fieldset", legend: "", fields: [] };
 }
 
-export function addEmptyNode(api: BuilderApi, owner: string | null | undefined, create: (id: string) => EditableNode) {
-  api.getList(owner).push(create(api.nextNodeId()));
+export function addEmptyNode(
+  api: BuilderApi,
+  owner: string | null | undefined,
+  create: (id: string) => EditableNode,
+  afterId?: string | null
+) {
+  insertNode(api.getList(owner), create(api.nextNodeId()), afterId);
   api.render();
 }
 
@@ -626,19 +747,61 @@ export function removeClickedNode(event: MouseEvent, api: BuilderApi) {
   api.render();
 }
 
+function addFromMenu(session: EditSession, open: (owner: string) => void) {
+  const target = currentInsert(session);
+  hideAddMenu(session);
+  open(target.owner);
+}
+
 export function onBuilderClick(event: MouseEvent, session: EditSession, api: BuilderApi) {
+  const add = clicked(event, "[data-add]");
+  if (add) return openAddMenu(session, add, api);
   const addField = clicked(event, "[data-add-field]");
-  if (addField) return openFieldEditor(session, createField(api.nextNodeId()), addField.dataset.addField, true);
+  if (addField) return addFromMenu(session, (owner) => openFieldEditor(session, createField(api.nextNodeId()), owner, true));
   const addForm = clicked(event, "[data-add-form]");
-  if (addForm) return openFormEditor(session, createRepeater(api.nextNodeId()), addForm.dataset.addForm, true);
+  if (addForm) return addFromMenu(session, (owner) => openFormEditor(session, createRepeater(api.nextNodeId()), owner, true));
   const addRow = clicked(event, "[data-add-row]");
-  if (addRow) return addEmptyNode(api, addRow.dataset.addRow, createRow);
+  if (addRow) {
+    return addFromMenu(session, (owner) => {
+      addEmptyNode(api, owner, createRow, session.insert?.afterId);
+      session.insert = null;
+    });
+  }
   const addBlock = clicked(event, "[data-add-block]");
-  if (addBlock) return addEmptyNode(api, addBlock.dataset.addBlock, createBlock);
+  if (addBlock) {
+    return addFromMenu(session, (owner) => {
+      addEmptyNode(api, owner, createBlock, session.insert?.afterId);
+      session.insert = null;
+    });
+  }
+  const addColumns = clicked(event, "[data-add-columns]");
+  if (addColumns) {
+    return addFromMenu(session, (owner) => openColumnsEditor(session, createColumns(api.nextNodeId()), owner, true));
+  }
   const addFieldset = clicked(event, "[data-add-fieldset]");
-  if (addFieldset) return addEmptyNode(api, addFieldset.dataset.addFieldset, createFieldset);
+  if (addFieldset) {
+    return addFromMenu(session, (owner) => {
+      addEmptyNode(api, owner, createFieldset, session.insert?.afterId);
+      session.insert = null;
+    });
+  }
   const addSeparator = clicked(event, "[data-add-separator]");
-  if (addSeparator) return openSeparatorEditor(session, createSeparator(api.nextNodeId()), addSeparator.dataset.addSeparator, true);
+  if (addSeparator) {
+    return addFromMenu(session, (owner) => openSeparatorEditor(session, createSeparator(api.nextNodeId()), owner, true));
+  }
+  if (!clicked(event, "[data-add-menu]")) closeAddMenu(session);
+  const up = clicked(event, "[data-up]");
+  if (up) {
+    moveNode(up.dataset.up, api.config.fields, -1);
+    api.render();
+    return;
+  }
+  const down = clicked(event, "[data-down]");
+  if (down) {
+    moveNode(down.dataset.down, api.config.fields, 1);
+    api.render();
+    return;
+  }
   const edit = clicked(event, "[data-edit]");
   if (edit?.dataset.edit === "root") return openRootEditor(session, api.config);
   if (edit) return openEditor(session, api.findNode(edit.dataset.edit));
@@ -649,10 +812,20 @@ export function onBuilderClick(event: MouseEvent, session: EditSession, api: Bui
 export function bindEditor(view: { builder: HTMLElement }, session: EditSession, api: BuilderApi): () => void {
   const onClick = (event: MouseEvent) => onBuilderClick(event, session, api);
   const onSubmit = (event: SubmitEvent) => submitEditor(event, session, api);
-  view.builder.addEventListener("click", onClick);
+  const onKey = (event: KeyboardEvent) => {
+    if (event.key === "Escape") closeAddMenu(session);
+  };
+  const onClose = () => {
+    session.insert = null;
+  };
+  session.container.addEventListener("click", onClick);
   session.editorForm.addEventListener("submit", onSubmit);
+  session.dialog.addEventListener("close", onClose);
+  session.container.addEventListener("keydown", onKey);
   return () => {
-    view.builder.removeEventListener("click", onClick);
+    session.container.removeEventListener("click", onClick);
     session.editorForm.removeEventListener("submit", onSubmit);
+    session.dialog.removeEventListener("close", onClose);
+    session.container.removeEventListener("keydown", onKey);
   };
 }

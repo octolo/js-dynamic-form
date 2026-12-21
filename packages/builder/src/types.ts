@@ -24,6 +24,8 @@ export interface FormBuilderTheme {
 export interface FormBuilderOptions {
   structureTitle?: string;
   structureTitleHref?: string;
+  /** When false, the builder edits structure only. The demo Playground owns rendering. */
+  preview?: boolean;
   themes?: readonly FormBuilderTheme[];
   theme?: string;
   colorScheme?: ColorScheme;
@@ -37,6 +39,7 @@ export interface FormBuilderOptions {
   onThemeTextColorChange?: (color: string) => void;
   onTooltipColorChange?: (color: string) => void;
   onRadiusChange?: (radius: string | undefined) => void;
+  onBorderWidthChange?: (borderWidth: string | undefined) => void;
   onPaletteChange?: (palette: FormPalette) => void;
 }
 
@@ -46,7 +49,19 @@ export interface FormBuilder {
   getConfig(): FormConfig;
   getRadius(): string | undefined;
   setRadius(radius?: string): void;
+  getBorderWidth(): string | undefined;
+  setBorderWidth(borderWidth?: string): void;
   getPalette(): FormPalette;
+  setBorderClass(enabled: boolean): void;
+  setLabelsVisible(visible: boolean): void;
+  setHelpVisible(visible: boolean): void;
+  setTooltipsVisible(visible: boolean): void;
+  setInputsDisabled(enabled: boolean): void;
+  setInputsRequired(enabled: boolean): void;
+  setClearable(enabled: boolean): void;
+  setRepeatable(enabled: boolean): void;
+  setFieldPeriod(enabled: boolean): void;
+  setUnicodeServices(enabled: boolean): void;
   destroy(): void;
 }
 
@@ -143,6 +158,8 @@ export interface EditableNode {
   };
   class?: string;
   style?: string | Record<string, string | number>;
+  radius?: string;
+  borderWidth?: string;
   align?: string;
   options?: EditableOption[];
   url?: string;
@@ -152,6 +169,7 @@ export interface EditableNode {
   hintPath?: string;
   optionDisplay?: "inline" | "stacked";
   selectedDisplay?: "inline" | "stacked" | "below";
+  truncate?: "all" | "choice" | "list";
   searchParam?: string;
   tagColor?: string;
   resultsPath?: string;
@@ -171,6 +189,7 @@ export interface EditableNode {
   visibleWhen?: VisibilityRule;
   copy?: CopyRule;
   fields?: EditableNode[];
+  columns?: number;
   form?: EditableForm;
 }
 
@@ -179,6 +198,8 @@ export interface EditableConfig {
   fields: EditableNode[];
   class?: string;
   style?: string | Record<string, string | number>;
+  radius?: string;
+  borderWidth?: string;
   messages?: Partial<FormMessages>;
   labels?: Partial<FormLabels>;
 }
@@ -197,12 +218,19 @@ export interface ThemeColors {
 export interface EditTarget {
   node?: EditableNode;
   owner?: string | null | undefined;
+  afterId?: string;
   isNew?: boolean;
   root?: boolean;
 }
 
+export interface InsertTarget {
+  owner: string;
+  afterId?: string;
+}
+
 export interface EditSession {
   editing: EditTarget | null;
+  insert: InsertTarget | null;
   dialog: HTMLDialogElement;
   editorForm: HTMLFormElement;
   editorFields: HTMLElement;
@@ -214,6 +242,7 @@ export interface BuilderView {
   options: FormBuilderOptions;
   colors: ThemeColors;
   radius: string | undefined;
+  borderWidth: string | undefined;
   palette: FormPalette;
   container: HTMLElement;
   builder: HTMLElement;
@@ -237,6 +266,7 @@ export interface BuilderApi {
   setBorderClass: (enabled: boolean) => void;
   setSizeClass: (size: string) => void;
   setRadius: (radius?: string) => void;
+  setBorderWidth: (borderWidth?: string) => void;
   setLabelsVisible: (visible: boolean) => void;
   setHelpVisible: (visible: boolean) => void;
   setTooltipsVisible: (visible: boolean) => void;

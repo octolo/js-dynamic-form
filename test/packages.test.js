@@ -6,7 +6,7 @@ import { dirname, resolve } from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { browserPath, runBrowser } from "./browser.js";
+import { browserPath, runBrowser } from "./chrome.js";
 
 const exec = promisify(execFile);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -48,8 +48,8 @@ test("workspace ESM entries export the public API", async () => {
   const vueSource = await readFile(resolve(root, "packages/vue/dist/index.js"), "utf8");
   assert.doesNotMatch(reactSource, /react\.production/);
   assert.doesNotMatch(vueSource, /vue\.runtime/);
-  assert.match(reactSource, /from "react"/);
-  assert.match(vueSource, /from "vue"/);
+  assert.match(reactSource, /from\s*"react"/);
+  assert.match(vueSource, /from\s*"vue"/);
 });
 
 test("packed archives install, typecheck and export the public API", async (t) => {
@@ -130,8 +130,8 @@ test("packed archives install, typecheck and export the public API", async (t) =
   type FormValue
 } from "@octolo/js-dynamic-form";
 import { createFormBuilder } from "@octolo/js-dynamic-form-builder";
-import { JSDynamicFormElement } from "@octolo/js-dynamic-form-web-component";
-import { DynamicForm as ReactForm } from "@octolo/js-dynamic-form-react";
+import { JSDynamicFieldElement, JSDynamicFormElement } from "@octolo/js-dynamic-form-web-component";
+import { DynamicField as ReactField, DynamicForm as ReactForm } from "@octolo/js-dynamic-form-react";
 import { DynamicField as VueField, DynamicForm as VueForm } from "@octolo/js-dynamic-form-vue";
 
 const empty: FormValue = null;
@@ -150,7 +150,9 @@ void writeForm;
 void destroyForm;
 void createFormBuilder;
 void JSDynamicFormElement;
+void JSDynamicFieldElement;
 void ReactForm;
+void ReactField;
 void VueForm;
 void VueField;
 `);
@@ -163,6 +165,7 @@ console.log(JSON.stringify({
   core: Object.keys(core).sort(),
   builder: typeof builder.createFormBuilder,
   react: typeof react.DynamicForm,
+  reactField: typeof react.DynamicField,
   vue: typeof vue.DynamicForm
 }));
 `);
@@ -187,6 +190,7 @@ console.log(JSON.stringify({
     ]);
     assert.equal(exported.builder, "function");
     assert.equal(exported.react, "function");
+    assert.equal(exported.reactField, "function");
     assert.equal(exported.vue, "object");
 
     const executable = await browserPath();
@@ -200,13 +204,18 @@ console.log(JSON.stringify({
     await writeFile(page, `<!doctype html><pre id="out"></pre>
 <script type="importmap">${JSON.stringify({ imports: { "@octolo/js-dynamic-form": coreUrl } })}</script>
 <script type="module">
-import { JSDynamicFormElement } from "${elementUrl}";
+import { JSDynamicFieldElement, JSDynamicFormElement } from "${elementUrl}";
 const host = document.createElement("js-dynamic-form");
 document.body.append(host);
 host.config = { fields: [{ type: "field", inputType: "text", name: "name", label: "Nom" }] };
+const field = document.createElement("js-dynamic-field");
+document.body.append(field);
+field.field = { type: "field", inputType: "search", name: "query", label: "Recherche" };
 document.querySelector("#out").textContent = JSON.stringify({
   defined: customElements.get("js-dynamic-form") === JSDynamicFormElement,
-  configured: host.querySelector("form") instanceof HTMLFormElement
+  configured: host.querySelector("form") instanceof HTMLFormElement,
+  fieldDefined: customElements.get("js-dynamic-field") === JSDynamicFieldElement,
+  fieldReady: field.querySelector('[name="query"]') instanceof HTMLInputElement
 });
 </script>`);
     const dumped = await runBrowser(executable, pathToFileURL(page).href);
@@ -215,6 +224,8 @@ document.querySelector("#out").textContent = JSON.stringify({
     const element = JSON.parse(match[1]);
     assert.equal(element.defined, true);
     assert.equal(element.configured, true);
+    assert.equal(element.fieldDefined, true);
+    assert.equal(element.fieldReady, true);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

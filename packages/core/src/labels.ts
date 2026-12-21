@@ -1,5 +1,5 @@
 import type { FormConfig, FormLabels, FormOptions } from "./types.ts";
-import { readOwn } from "./text.ts";
+import { readOwn } from "./path.ts";
 
 export const LABEL_KEYS = [
   "search",

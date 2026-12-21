@@ -45,13 +45,25 @@ test("builder saves selectapi display settings and clears them for other types",
   data.set("name", "person");
   data.set("optionDisplay", "stacked");
   data.set("selectedDisplay", "below");
+  data.set("truncate", "choice");
   saveField(node, data);
   assert.equal(cleanField(node).optionDisplay, "stacked");
   assert.equal(cleanField(node).selectedDisplay, "below");
+  assert.equal(cleanField(node).truncate, "choice");
+  data.set("truncate", "list");
+  saveField(node, data);
+  assert.equal(cleanField(node).truncate, "list");
+  data.set("truncate", "all");
+  saveField(node, data);
+  assert.equal(cleanField(node).truncate, "all");
+  data.set("truncate", "on");
+  saveField(node, data);
+  assert.equal(cleanField(node).truncate, undefined);
   data.set("inputType", "text");
   saveField(node, data);
   assert.equal(cleanField(node).optionDisplay, undefined);
   assert.equal(cleanField(node).selectedDisplay, undefined);
+  assert.equal(cleanField(node).truncate, undefined);
 });
 
 test("builder saves the clearable option without changing absent controls", async () => {

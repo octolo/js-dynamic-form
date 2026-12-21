@@ -4,7 +4,7 @@ import { configureForm, resetFormConfiguration } from "./config.ts";
 import { escapeHtml } from "./text.ts";
 import { mountTriggerFields } from "./trigger-field.ts";
 import { bindFormEvents } from "./form-events.ts";
-import { formHTML, renderFormMarkup } from "./render-html.ts";
+import { formHTML, renderFormMarkup } from "./render.ts";
 import {
   normalizeExclusiveServices,
   updateRepeatableField,
@@ -12,11 +12,11 @@ import {
 } from "./repeatable.ts";
 import { mountSelectApis, releaseSelectApi } from "./select-api.ts";
 import { closeTooltips, syncTooltipDismiss, syncTooltipText } from "./tooltips.ts";
-import { nameFields, readContainer, syncClearActions } from "./values.ts";
+import { nameFields, readContainer, syncClearActions } from "./read.ts";
 import { applyVisibility } from "./visibility.ts";
 import { applyCheckedCopies, writeForm as writeIntoForm } from "./write.ts";
 import { ensureErrorUi, errorState, formStates, rememberForm } from "./validation.ts";
-import { mountPeriods, releasePeriods } from "./extra-fields.ts";
+import { mountPeriods, releasePeriods } from "./widgets/period.ts";
 import { mountWidgets, releaseWidgets } from "./widget-hosts.ts";
 
 export { contrastColor, createSemanticPalette };
@@ -25,7 +25,7 @@ export type { SemanticPalette } from "./colors.ts";
 export { configureForm, resetFormConfiguration };
 export { clearFormErrors, setFormErrors, validateForm } from "./validation.ts";
 export { formHTML };
-export { isValidRadius } from "./radius.ts";
+export { isValidRadius } from "./css-length.ts";
 
 export type {
   FieldInstance,
@@ -45,8 +45,12 @@ export type {
   CopyRule,
   ColorField,
   ColorScheme,
+  ColumnsConfig,
   FieldConfig,
   FieldService,
+  FieldButtonService,
+  FieldCheckboxService,
+  FieldServiceActionDetail,
   FieldOption,
   FieldPeriod,
   TriggerField,
@@ -61,7 +65,9 @@ export type {
   FormMessages,
   FormNode,
   FormOptions,
+  FormSize,
   FormTemplates,
+  FormTheme,
   FormValue,
   FormValues,
   FormWidget,

@@ -23,6 +23,22 @@ export function releaseWidgets(form: HTMLFormElement, root: ParentNode = form): 
   for (const host of widgetHosts(root)) releaseWidget(state, host);
 }
 
+function widgetControl(host: HTMLElement) {
+  return controlsOf(host).find(candidate =>
+    !candidate.hasAttribute("data-widget-ui")
+    && !candidate.hasAttribute("data-select-api-search")
+    && !candidate.hasAttribute("data-field-service")
+    && !candidate.hasAttribute("data-period-value")
+  ) ?? null;
+}
+
+function widgetField(fields: FormState["widgetFields"], rawField: string | undefined) {
+  const fieldIndex = rawField == null ? Number.NaN : Number(rawField);
+  const field = Number.isInteger(fieldIndex) && fieldIndex >= 0 ? fields[fieldIndex] : undefined;
+  if (!field) throw new TypeError(`Missing widget field ${rawField ?? ""}`.trim());
+  return field;
+}
+
 export function mountWidgets(form: HTMLFormElement, root: ParentNode = form): void {
   const state = errorState(form);
   for (const host of widgetHosts(root)) {
@@ -30,16 +46,8 @@ export function mountWidgets(form: HTMLFormElement, root: ParentNode = form): vo
     const name = host.dataset.widget ?? "";
     const widget = state.widgets[name];
     if (!widget) throw new TypeError(`Missing widget ${name}`);
-    const control = controlsOf(host).find(candidate =>
-      !candidate.hasAttribute("data-widget-ui")
-      && !candidate.hasAttribute("data-select-api-search")
-      && !candidate.hasAttribute("data-field-service")
-      && !candidate.hasAttribute("data-period-value")
-    ) ?? null;
-    const rawField = host.dataset.widgetField;
-    const fieldIndex = rawField == null ? Number.NaN : Number(rawField);
-    const field = Number.isInteger(fieldIndex) && fieldIndex >= 0 ? state.widgetFields[fieldIndex] : undefined;
-    if (!field) throw new TypeError(`Missing widget field ${rawField ?? ""}`.trim());
+    const control = widgetControl(host);
+    const field = widgetField(state.widgetFields, host.dataset.widgetField);
     const context: WidgetContext = {
       field,
       host,

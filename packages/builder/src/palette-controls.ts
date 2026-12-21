@@ -86,41 +86,38 @@ export function bindPalette(view: BuilderView, form: HTMLFormElement) {
     }
   }
 
-  function update(): void {
-    const preview = view.preview.querySelector(".jdf-form");
-    if (!(preview instanceof HTMLElement)) return;
-    const primaryValue = selected.get("palettePrimary") || "";
-    const secondaryValue = selected.get("paletteSecondary") || "";
-    const primary = parseHexColor(primaryValue);
-    const secondary = parseHexColor(secondaryValue);
-    const base = primary ?? secondary;
-    const backgroundValue = selected.get("paletteBackground") || primaryValue || secondaryValue;
-    const palette: FormPalette = {};
-    for (const property of Object.keys(view.palette)) preview.style.removeProperty(property);
-    if (view.colors.themeColorCustom) {
-      preview.style.setProperty("--jdf-theme-color", view.colors.themeColor);
-      preview.style.setProperty("--jdf-theme-contrast", view.colors.themeContrast ?? "#000000");
-      for (const [property, value] of Object.entries(createSemanticPalette(view.colors.themeColor))) {
-        preview.style.setProperty(property, value);
-      }
+  function paintCustomTheme(preview: HTMLElement): void {
+    if (!view.colors.themeColorCustom) return;
+    preview.style.setProperty("--jdf-theme-color", view.colors.themeColor);
+    preview.style.setProperty("--jdf-theme-contrast", view.colors.themeContrast ?? "#000000");
+    for (const [property, value] of Object.entries(createSemanticPalette(view.colors.themeColor))) {
+      preview.style.setProperty(property, value);
     }
-    if (backgroundValue) {
-      const background = parseHexColor(backgroundValue);
-      if (!background) throw new TypeError(`Invalid palette color: ${backgroundValue}`);
-      palette["--jdf-theme-color"] = backgroundValue;
-      palette["--jdf-theme-contrast"] = contrastColor(hex(background));
-      Object.assign(palette, createSemanticPalette(hex(background)));
-      if (base) {
-        const text = secondary ?? base;
-        const surface = secondary ? mixColor(base, secondary, 0.7) : base;
-        palette["--jdf-theme-border"] = selected.get("paletteBorder") || contrastingColor(surface, background, 3);
-        palette["--jdf-theme-text"] = selected.get("paletteText") || contrastingColor(text, background);
-        palette["--jdf-theme-hover"] = selected.get("paletteHover") || contrastingColor(surface, background, 1.5);
-        const hover = parseHexColor(palette["--jdf-theme-hover"]);
-        if (!hover) throw new TypeError("Invalid palette hover color");
-        palette["--jdf-hover-text"] = selected.get("paletteHoverText") || contrastingColor(text, hover);
-      }
-    }
+  }
+
+  function paintContrastPalette(
+    palette: FormPalette,
+    backgroundValue: string,
+    base: ReturnType<typeof parseHexColor>,
+    secondary: ReturnType<typeof parseHexColor>
+  ): void {
+    const background = parseHexColor(backgroundValue);
+    if (!background) throw new TypeError(`Invalid palette color: ${backgroundValue}`);
+    palette["--jdf-theme-color"] = backgroundValue;
+    palette["--jdf-theme-contrast"] = contrastColor(hex(background));
+    Object.assign(palette, createSemanticPalette(hex(background)));
+    if (!base) return;
+    const text = secondary ?? base;
+    const surface = secondary ? mixColor(base, secondary, 0.7) : base;
+    palette["--jdf-theme-border"] = selected.get("paletteBorder") || contrastingColor(surface, background, 3);
+    palette["--jdf-theme-text"] = selected.get("paletteText") || contrastingColor(text, background);
+    palette["--jdf-theme-hover"] = selected.get("paletteHover") || contrastingColor(surface, background, 1.5);
+    const hover = parseHexColor(palette["--jdf-theme-hover"]);
+    if (!hover) throw new TypeError("Invalid palette hover color");
+    palette["--jdf-hover-text"] = selected.get("paletteHoverText") || contrastingColor(text, hover);
+  }
+
+  function applyPaletteOverrides(palette: FormPalette): void {
     const overrides = [
       ["paletteBorder", "--jdf-theme-border"],
       ["paletteText", "--jdf-theme-text"],
@@ -131,6 +128,21 @@ export function bindPalette(view: BuilderView, form: HTMLFormElement) {
       const value = selected.get(name);
       if (value) palette[property] = value;
     }
+  }
+
+  function update(): void {
+    const preview = view.preview.querySelector(".jdf-form");
+    if (!(preview instanceof HTMLElement)) return;
+    const primaryValue = selected.get("palettePrimary") || "";
+    const secondaryValue = selected.get("paletteSecondary") || "";
+    const primary = parseHexColor(primaryValue);
+    const secondary = parseHexColor(secondaryValue);
+    const backgroundValue = selected.get("paletteBackground") || primaryValue || secondaryValue;
+    const palette: FormPalette = {};
+    for (const property of Object.keys(view.palette)) preview.style.removeProperty(property);
+    paintCustomTheme(preview);
+    if (backgroundValue) paintContrastPalette(palette, backgroundValue, primary ?? secondary, secondary);
+    applyPaletteOverrides(palette);
     for (const [property, value] of Object.entries(palette)) preview.style.setProperty(property, value);
     view.palette = palette;
     refresh();

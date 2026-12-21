@@ -10,18 +10,32 @@ import { bindErrorPanel, mountPreview } from "./preview.ts";
 import { bindThemeBar, explicitColor, hexColor, normalizeColorScheme } from "./theme-bar.ts";
 
 export type { FormBuilder, FormBuilderOptions, FormBuilderTheme, FormPalette } from "./types.ts";
+export {
+  appearanceColorPreset,
+  appearanceColorPresets,
+  appearancePresetRadiusPx,
+  matchAppearanceColorPreset
+} from "./appearance-presets.ts";
+export type { AppearanceColorPreset } from "./appearance-presets.ts";
 
 let instanceNumber = 0;
 
 function renderBuilder(view: BuilderView): void {
   const publicConfig = cloneConfig(publishedConfig(view.config));
   view.builder.innerHTML = renderRoot(view.config);
+  const addMenu = view.container.querySelector("[data-add-menu]");
+  if (addMenu instanceof HTMLElement) addMenu.hidden = true;
   const previewName = view.container.querySelector("[data-preview-name]");
   if (previewName) previewName.textContent = view.config.name;
   view.output.textContent = JSON.stringify(publicConfig, null, 2);
-  mountPreview(view, publicConfig);
-  view.refreshPalette?.();
-  view.container.dispatchEvent(new CustomEvent("formbuilder:change", { detail: publicConfig }));
+  if (view.options.preview !== false) {
+    mountPreview(view, publicConfig);
+    view.refreshPalette?.();
+  }
+  view.container.dispatchEvent(new CustomEvent("formbuilder:change", {
+    bubbles: true,
+    detail: publicConfig
+  }));
 }
 
 /**
@@ -31,6 +45,9 @@ function renderBuilder(view: BuilderView): void {
 export function createFormBuilder(container: HTMLElement, initialConfig: FormConfig = {}, options: FormBuilderOptions = {}): FormBuilder {
   if (options.formOptions?.radius !== undefined && !isValidRadius(options.formOptions.radius)) {
     throw new TypeError(`Invalid CSS radius: ${options.formOptions.radius}`);
+  }
+  if (options.formOptions?.borderWidth !== undefined && !isValidRadius(options.formOptions.borderWidth)) {
+    throw new TypeError(`Invalid CSS border width: ${options.formOptions.borderWidth}`);
   }
   const uid = `jdfb-${++instanceNumber}`;
   let idNumber = 1;
@@ -59,6 +76,7 @@ export function createFormBuilder(container: HTMLElement, initialConfig: FormCon
     options,
     colors,
     radius: options.formOptions?.radius,
+    borderWidth: options.formOptions?.borderWidth,
     palette: {},
     container,
     builder: queryElement(container, "[data-builder]"),
@@ -69,6 +87,7 @@ export function createFormBuilder(container: HTMLElement, initialConfig: FormCon
   };
   const session = {
     editing: null,
+    insert: null,
     dialog,
     editorForm,
     editorFields: queryElement(container, "[data-editor-fields]"),
@@ -92,6 +111,25 @@ export function createFormBuilder(container: HTMLElement, initialConfig: FormCon
     options.onRadiusChange?.(radius);
     container.dispatchEvent(new CustomEvent("formbuilder:radiuschange", { detail: radius ?? null }));
   };
+  const setBorderWidth = (borderWidth?: string) => {
+    if (borderWidth !== undefined && !isValidRadius(borderWidth)) {
+      throw new TypeError(`Invalid CSS border width: ${borderWidth}`);
+    }
+    view.borderWidth = borderWidth;
+    const previewForm = view.preview.querySelector(".jdf-form");
+    if (previewForm instanceof HTMLElement) {
+      if (borderWidth === undefined) previewForm.style.removeProperty("--jdf-custom-border-width");
+      else previewForm.style.setProperty("--jdf-custom-border-width", borderWidth);
+    }
+    const input = view.container.querySelector("[data-theme-select]")?.shadowRoot?.querySelector('input[name="borderWidth"]');
+    if (input instanceof HTMLInputElement) {
+      const pixels = borderWidth ? /^(\d+(?:\.\d+)?)px$/.exec(borderWidth)?.[1] : undefined;
+      input.value = pixels ?? "";
+      input.setCustomValidity("");
+    }
+    options.onBorderWidthChange?.(borderWidth);
+    container.dispatchEvent(new CustomEvent("formbuilder:borderwidthchange", { detail: borderWidth ?? null }));
+  };
   const api = {
     config,
     findNode: (id: string | null | undefined) => findNode(id, config.fields),
@@ -102,6 +140,7 @@ export function createFormBuilder(container: HTMLElement, initialConfig: FormCon
     setBorderClass: (enabled: boolean) => setBorderClass(config, render, enabled),
     setSizeClass: (size: string) => setSizeClass(config, render, size),
     setRadius,
+    setBorderWidth,
     setLabelsVisible: (visible: boolean) => setLabelsVisible(config, render, visible),
     setHelpVisible: (visible: boolean) => setHelpVisible(config, render, visible),
     setTooltipsVisible: (visible: boolean) => setTooltipsVisible(config, render, visible),
@@ -116,8 +155,7 @@ export function createFormBuilder(container: HTMLElement, initialConfig: FormCon
   const cleanups = [
     bindEditor(view, session, api),
     bindDrag(view.builder, api),
-    bindThemeBar(view, api),
-    bindErrorPanel(view)
+    ...(options.preview === false ? [] : [bindThemeBar(view, api), bindErrorPanel(view)])
   ];
   view.checkBuiltIn = false;
   render();
@@ -128,8 +166,20 @@ export function createFormBuilder(container: HTMLElement, initialConfig: FormCon
       return cloneConfig(publishedConfig(config));
     },
     getRadius: () => view.radius,
+    getBorderWidth: () => view.borderWidth,
     getPalette: () => ({ ...view.palette }),
     setRadius,
+    setBorderWidth,
+    setBorderClass: api.setBorderClass,
+    setLabelsVisible: api.setLabelsVisible,
+    setHelpVisible: api.setHelpVisible,
+    setTooltipsVisible: api.setTooltipsVisible,
+    setInputsDisabled: api.setInputsDisabled,
+    setInputsRequired: api.setInputsRequired,
+    setClearable: api.setClearable,
+    setRepeatable: api.setRepeatable,
+    setFieldPeriod: api.setFieldPeriod,
+    setUnicodeServices: api.setUnicodeServices,
     destroy() {
       if (destroyed) return;
       destroyed = true;

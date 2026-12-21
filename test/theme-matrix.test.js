@@ -4,11 +4,12 @@ import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { browserPath, withBrowser } from "./browser.js";
+import { browserPath, withBrowser } from "./chrome.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const baseCss = pathToFileURL(resolve(root, "packages/core/src/base.css")).href;
 const defaultCss = pathToFileURL(resolve(root, "packages/core/src/themes/default.css")).href;
+const glassCss = pathToFileURL(resolve(root, "packages/core/src/themes/glass.css")).href;
 const coreScript = pathToFileURL(resolve(root, "packages/core/browser/js-dynamic-form.js")).href;
 
 const sample = `(async () => {
@@ -55,7 +56,7 @@ const sample = `(async () => {
     const repeatTags = repeat.querySelector(".jdf-tags-control");
     const repeatSearch = repeat.querySelector("[data-select-api-search]");
     const password = field("secret");
-    const passwordFrame = password.querySelector(".jdf-combined-row");
+    const passwordFrame = password.querySelector(".jdf-password-control");
     const passwordInput = password.querySelector('input[type="password"]');
     const passwordToggle = password.querySelector("[data-password-toggle]");
     const address = field("place").querySelector("[data-address-search]");
@@ -69,11 +70,11 @@ const sample = `(async () => {
     const smallForm = document.querySelector("#small form");
     const largeForm = document.querySelector("#large form");
     return {
-      text: focusPair(text, text.closest(".jdf-control-frame"), text),
+      text: focusPair(text, text, null),
       textHeight: snap(text).height,
-      classic: focusPair(classicButton, classic.querySelector(".jdf-control-frame"), classicButton),
+      classic: focusPair(classicButton, classicButton, null),
       panelHeight,
-      tags: focusPair(tagsSearch, tags.querySelector(".jdf-control-frame"), tagsSearch),
+      tags: focusPair(tagsSearch, tagsControl, tagsSearch),
       repeatTags: focusPair(repeatSearch, repeatFrame, repeatTags),
       repeatSearch: focusPair(repeatSearch, repeatSearch, null),
       password: focusPair(passwordInput, passwordFrame, passwordInput),
@@ -95,14 +96,7 @@ const sample = `(async () => {
     };
   }
   async function use(theme) {
-    const link = document.querySelector("#form-theme");
-    const next = link.href.replace(/themes\\/[^/]+\\.css$/, "themes/" + theme + ".css");
-    if (link.href !== next) {
-      await new Promise((resolve) => {
-        link.addEventListener("load", () => resolve(), { once: true });
-        link.href = next;
-      });
-    }
+    for (const form of document.querySelectorAll("form")) form.dataset.jdfTheme = theme;
     return read();
   }
   const themes = { default: await use("default") };
@@ -131,7 +125,8 @@ function page() {
   return `<!doctype html>
 <meta charset="utf-8">
 <link rel="stylesheet" href="${baseCss}">
-<link id="form-theme" rel="stylesheet" href="${defaultCss}">
+<link rel="stylesheet" href="${defaultCss}">
+<link rel="stylesheet" href="${glassCss}">
 <div id="small"></div>
 <div id="large"></div>
 <div id="app"></div>

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { pathValue } from "../packages/core/dist/text.js";
+import { pathValue } from "../packages/core/dist/path.js";
 
 test("pathValue reads own properties and array indexes", () => {
   const source = { items: [{ city: "Paris" }], text: "owned" };

@@ -42,6 +42,27 @@ tant que `config` est `undefined`.
 Retirer l’élément détruit le formulaire rendu. La configuration affectée est
 conservée et le formulaire est recréé si l’élément revient dans le document.
 
+`<js-dynamic-field>` monte un champ seul. `field` reçoit la configuration du
+champ, `formOptions` les options globales de rendu. `fieldchange` émet la
+valeur du champ, et `value` la relit. Affecter la même référence ne recrée pas
+le champ. Une configuration invalide lève une `TypeError` et laisse l’élément
+inchangé. Le champ possède son propre `<form>` : placez l’élément dans un
+conteneur quelconque, pas dans un autre formulaire.
+
+```html
+<js-dynamic-field id="search"></js-dynamic-field>
+<script type="module">
+  const search = document.querySelector("#search");
+  search.field = {
+    type: "field",
+    inputType: "search",
+    name: "query",
+    label: "Recherche"
+  };
+  search.addEventListener("fieldchange", (event) => console.log(event.detail));
+</script>
+```
+
 Une page `file://` peut charger `@octolo/js-dynamic-form/browser.js`, puis
 `@octolo/js-dynamic-form-web-component/browser.js`. L’exemple du dépôt est
 `examples/web-component/index.html`.

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { browserPath, withBrowser } from "./browser.js";
+import { browserPath, withBrowser } from "./chrome.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const baseCss = pathToFileURL(resolve(root, "packages/core/src/base.css")).href;
@@ -98,14 +98,14 @@ test("themes follow the system and an explicit color scheme", async (t) => {
       assert.equal(light.auto.scheme, "light dark");
       assert.equal(light.light.background, light.auto.background);
       assert.equal(light.dark.background, "rgb(64, 61, 57)");
-      assert.equal(light.dark.canvas, "rgb(26, 25, 22)");
+      assert.equal(light.dark.canvas, "rgba(0, 0, 0, 0)");
       assert.equal(light.dark.text, "rgb(243, 239, 232)");
       assert.equal(light.dark.error, "rgb(255, 180, 176)");
       assert.equal(light.dark.scheme, "dark");
       assert.equal(light.light.scheme, "light");
       assert.notEqual(light.auto.border, light.dark.border);
       assert.equal(dark.auto.background, "rgb(64, 61, 57)");
-      assert.equal(dark.auto.canvas, "rgb(26, 25, 22)");
+      assert.equal(dark.auto.canvas, "rgba(0, 0, 0, 0)");
       assert.equal(dark.auto.text, "rgb(243, 239, 232)");
       assert.equal(dark.auto.error, "rgb(255, 180, 176)");
       assert.equal(dark.auto.success, "#56d364");
@@ -263,7 +263,7 @@ test("builder palette preserves existing colors and updates generated contrast",
         const preview = () => container.querySelector("[data-preview] form");
         const snap = () => ({
           palette: builder.getPalette(),
-          background: getComputedStyle(preview().querySelector('[name="name"]').closest(".jdf-control-frame")).backgroundColor,
+          background: getComputedStyle(preview().querySelector('[name="name"]')).backgroundColor,
           label: getComputedStyle(preview().querySelector("label")).color,
           json: JSON.parse(container.querySelector("[data-palette-json]").textContent),
           style: preview().getAttribute("style")
@@ -305,7 +305,7 @@ test("builder palette preserves existing colors and updates generated contrast",
         const config = builder.getConfig();
         const replay = JSDynamicForm.renderForm(document.querySelector("#replay"),
           { ...config, style: builder.getPalette() }, { colorScheme: "dark" });
-        const replayBackground = getComputedStyle(replay.querySelector('[name="name"]').closest(".jdf-control-frame")).backgroundColor;
+        const replayBackground = getComputedStyle(replay.querySelector('[name="name"]')).backgroundColor;
         const secondaryContainer = document.querySelector("#secondary");
         const secondaryBuilder = JSDynamicFormBuilder.createFormBuilder(secondaryContainer, {
           fields: [{ type: "field", inputType: "text", name: "name", label: "Nom" }]

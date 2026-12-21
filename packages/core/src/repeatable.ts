@@ -1,10 +1,10 @@
 import { mustButton, mustElement } from "./dom.ts";
 import { syncTriggerFields } from "./trigger-field.ts";
 import { mountSelectApis } from "./select-api.ts";
-import { nameFields, syncClearActions } from "./values.ts";
+import { nameFields, syncClearActions } from "./read.ts";
 import { refreshErrors } from "./validation.ts";
 import { applyVisibility } from "./visibility.ts";
-import { mountPeriods, releasePeriods } from "./extra-fields.ts";
+import { mountPeriods, releasePeriods } from "./widgets/period.ts";
 import { mountWidgets, releaseWidgets } from "./widget-hosts.ts";
 
 export function positiveInteger(value: unknown, fallback: number): number;
@@ -28,9 +28,9 @@ function setButtonDisabled(button: HTMLButtonElement | null, disabled: boolean):
 export function updateRepeater(element: HTMLElement): void {
   const items = [...mustElement(element, ":scope > [data-repeater-items]").children];
   const minItems = positiveInteger(element.dataset.minItems, 0);
-  const maxItems = element.dataset.maxItems === ""
-    ? Number.POSITIVE_INFINITY
-    : positiveInteger(element.dataset.maxItems, Number.POSITIVE_INFINITY);
+  const maxItems = element.dataset.maxItems
+    ? positiveInteger(element.dataset.maxItems, Number.POSITIVE_INFINITY)
+    : Number.POSITIVE_INFINITY;
   mustButton(element, ":scope > [data-repeater-add]").disabled = items.length >= maxItems;
   items.forEach((item, index) => {
     if (!(item instanceof HTMLElement)) return;
@@ -80,9 +80,9 @@ export function normalizeExclusiveServices(repeatable: HTMLElement, notify = fal
 export function updateRepeatableField(element: HTMLElement): void {
   const items = [...mustElement(element, ":scope > [data-repeatable-field-items]").children];
   const minItems = positiveInteger(element.dataset.minItems, 1);
-  const maxItems = element.dataset.maxItems === ""
-    ? Number.POSITIVE_INFINITY
-    : positiveInteger(element.dataset.maxItems, Number.POSITIVE_INFINITY);
+  const maxItems = element.dataset.maxItems
+    ? positiveInteger(element.dataset.maxItems, Number.POSITIVE_INFINITY)
+    : Number.POSITIVE_INFINITY;
   mustButton(element, ":scope > [data-repeatable-field-add]").disabled = element.hasAttribute("data-disabled") || items.length >= maxItems;
   items.forEach((item, index) => {
     if (!(item instanceof HTMLElement)) return;
@@ -118,17 +118,6 @@ function moveWithin(parent: HTMLElement, item: HTMLElement, direction: -1 | 1): 
   if (direction < 0) parent.insertBefore(item, next);
   else parent.insertBefore(next, item);
   return true;
-}
-
-export function togglePassword(button: HTMLElement): void {
-  const control = button.closest(".jdf-password-control");
-  if (!(control instanceof HTMLElement)) throw new TypeError("Missing password control");
-  const input = control.querySelector("input");
-  if (!(input instanceof HTMLInputElement)) throw new TypeError("Missing password input");
-  const visible = input.type === "password";
-  input.type = visible ? "text" : "password";
-  button.setAttribute("aria-pressed", String(visible));
-  button.setAttribute("aria-label", visible ? "Masquer le mot de passe" : "Afficher le mot de passe");
 }
 
 function closestElement(start: Element, selector: string): HTMLElement {

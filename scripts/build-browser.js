@@ -63,9 +63,10 @@ await mkdir(resolve(builder, "browser"), { recursive: true });
 
 await esbuild.build({
   absWorkingDir: core,
-  entryPoints: [resolve(core, "src/text.ts")],
-  outfile: resolve(core, "dist/text.js"),
+  entryPoints: [resolve(core, "src/path.ts")],
+  outfile: resolve(core, "dist/path.js"),
   bundle: true,
+  minify: true,
   format: "esm",
   platform: "neutral",
   target: "es2022",
@@ -77,6 +78,7 @@ await esbuild.build({
   entryPoints: [resolve(core, "src/index.ts")],
   outfile: resolve(core, "dist/index.js"),
   bundle: true,
+  minify: true,
   format: "esm",
   platform: "neutral",
   target: "es2022",
@@ -89,6 +91,7 @@ await esbuild.build({
   entryPoints: [resolve(core, "src/index.ts")],
   outfile: resolve(core, "browser/js-dynamic-form.js"),
   bundle: true,
+  minify: true,
   format: "iife",
   globalName: "JSDynamicForm",
   platform: "browser",
@@ -104,6 +107,7 @@ await esbuild.build({
   entryPoints: [resolve(builder, "src/model.ts")],
   outfile: resolve(builder, "dist/model.js"),
   bundle: true,
+  minify: true,
   format: "esm",
   platform: "neutral",
   target: "es2022",
@@ -115,6 +119,7 @@ await esbuild.build({
   entryPoints: [resolve(builder, "src/index.ts")],
   outfile: resolve(builder, "dist/index.js"),
   bundle: true,
+  minify: true,
   format: "esm",
   platform: "neutral",
   target: "es2022",
@@ -128,8 +133,64 @@ await esbuild.build({
   entryPoints: [resolve(builder, "src/index.ts")],
   outfile: resolve(builder, "browser/js-dynamic-form-builder.js"),
   bundle: true,
+  minify: true,
   format: "iife",
   globalName: "JSDynamicFormBuilder",
+  platform: "browser",
+  target: "es2022",
+  logLevel: "warning",
+  plugins: [coreGlobal()]
+});
+
+await esbuild.build({
+  absWorkingDir: builder,
+  entryPoints: [resolve(builder, "presets/demo-shell.ts")],
+  outfile: resolve(builder, "browser/js-dynamic-form-demo.js"),
+  bundle: true,
+  minify: true,
+  format: "iife",
+  globalName: "JSDynamicFormDemo",
+  platform: "browser",
+  target: "es2022",
+  logLevel: "warning",
+  plugins: [coreGlobal()]
+});
+
+await esbuild.build({
+  absWorkingDir: builder,
+  entryPoints: [resolve(builder, "presets/static-boot.js")],
+  outfile: resolve(builder, "browser/js-dynamic-form-demo-boot.js"),
+  bundle: true,
+  minify: true,
+  format: "iife",
+  platform: "browser",
+  target: "es2022",
+  logLevel: "warning"
+});
+
+await esbuild.build({
+  absWorkingDir: builder,
+  entryPoints: [resolve(builder, "presets/framework-preview-react.tsx")],
+  outfile: resolve(builder, "browser/js-dynamic-form-react-preview.js"),
+  bundle: true,
+  minify: true,
+  format: "iife",
+  globalName: "JSDynamicFormReactPreview",
+  platform: "browser",
+  target: "es2022",
+  jsx: "automatic",
+  logLevel: "warning",
+  plugins: [coreGlobal()]
+});
+
+await esbuild.build({
+  absWorkingDir: builder,
+  entryPoints: [resolve(builder, "presets/framework-preview-vue.ts")],
+  outfile: resolve(builder, "browser/js-dynamic-form-vue-preview.js"),
+  bundle: true,
+  minify: true,
+  format: "iife",
+  globalName: "JSDynamicFormVuePreview",
   platform: "browser",
   target: "es2022",
   logLevel: "warning",
@@ -146,6 +207,7 @@ await esbuild.build({
   entryPoints: [resolve(webComponent, "src/index.ts")],
   outfile: resolve(webComponent, "dist/index.js"),
   bundle: true,
+  minify: true,
   format: "esm",
   platform: "neutral",
   target: "es2022",
@@ -159,6 +221,7 @@ await esbuild.build({
   entryPoints: [resolve(webComponent, "src/index.ts")],
   outfile: resolve(webComponent, "browser/js-dynamic-form-element.js"),
   bundle: true,
+  minify: true,
   format: "iife",
   globalName: "JSDynamicFormElement",
   platform: "browser",
@@ -175,6 +238,7 @@ await esbuild.build({
   entryPoints: [resolve(reactPackage, "src/index.tsx")],
   outfile: resolve(reactPackage, "dist/index.js"),
   bundle: true,
+  minify: true,
   format: "esm",
   platform: "neutral",
   target: "es2022",
@@ -191,6 +255,7 @@ await esbuild.build({
   entryPoints: [resolve(vuePackage, "src/index.ts")],
   outfile: resolve(vuePackage, "dist/index.js"),
   bundle: true,
+  minify: true,
   format: "esm",
   platform: "neutral",
   target: "es2022",

@@ -8,6 +8,7 @@ import type {
   BlockConfig,
   ButtonField,
   CheckboxField,
+  ColumnsConfig,
   ColorField,
   FieldsetConfig,
   FileField,
@@ -332,6 +333,11 @@ const block = {
   type: "block",
   fields: [{ type: "field", inputType: "text", name: "city", label: "Ville" }]
 } satisfies BlockConfig;
+const columns = {
+  type: "columns",
+  columns: 2,
+  fields: [{ type: "field", inputType: "text", name: "city", label: "Ville" }]
+} satisfies ColumnsConfig;
 const fieldset = {
   type: "fieldset",
   legend: "Adresse",
@@ -355,7 +361,7 @@ export const validConfig = {
     number, range, date, dateRange, timeRange, dateTimeRange, dateTime, month, week, time, color,
     file, hidden, radio, checkbox, publication, published, select, selectApi, address, textarea,
     button, submit, reset, image,
-    separator, row, block, fieldset, repeater
+    separator, row, block, columns, fieldset, repeater
   ]
 } satisfies FormConfig;
 

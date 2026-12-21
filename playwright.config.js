@@ -3,7 +3,7 @@ import { defineConfig, devices } from "@playwright/test";
 const ci = Boolean(process.env.CI);
 
 export default defineConfig({
-  testDir: "./browser-tests",
+  testDir: "./test/browser",
   forbidOnly: ci,
   retries: ci ? 1 : 0,
   reporter: "list",

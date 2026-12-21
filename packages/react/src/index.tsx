@@ -1,7 +1,7 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Ref } from "react";
-import { destroyForm, readForm, renderForm } from "@octolo/js-dynamic-form";
-import type { FormConfig, FormOptions, FormValues } from "@octolo/js-dynamic-form";
+import { createField, destroyForm, readForm, renderForm } from "@octolo/js-dynamic-form";
+import type { FieldConfig, FormConfig, FormOptions, FormValue, FormValues } from "@octolo/js-dynamic-form";
 
 export interface DynamicFormProps {
   config: FormConfig;
@@ -60,6 +60,107 @@ export function DynamicForm({ config, options, className, onChange, onSubmit, fo
       destroyForm(form);
     };
   }, [config, options]);
+
+  return <div ref={host} {...(className ? { className } : {})} />;
+}
+
+const fieldTypes = new Set([
+  "text", "email", "search", "tel", "url", "password", "number", "range", "date",
+  "datetime-local", "month", "week", "time", "date-range", "time-range",
+  "datetime-range", "color", "file", "hidden", "radio", "checkbox", "select",
+  "selectapi", "address", "textarea", "button", "submit", "reset", "trigger", "image"
+]);
+
+const reservedFieldProps = new Set(["field", "formOptions", "className", "onChange", "children", "ref"]);
+
+export interface DynamicFieldProps {
+  field?: FieldConfig;
+  formOptions?: FormOptions;
+  className?: string;
+  onChange?: (value: FormValue) => void;
+  [key: string]: unknown;
+}
+
+interface MountedField {
+  field: FieldConfig;
+  formOptions: FormOptions | undefined;
+}
+
+function isFieldConfig(value: Record<string, unknown>): value is Record<string, unknown> & FieldConfig {
+  if (value.type !== "field" || typeof value.name !== "string" || typeof value.inputType !== "string" || !fieldTypes.has(value.inputType)) {
+    return false;
+  }
+  if (value.inputType === "address" && typeof value.url !== "string") return false;
+  if (value.inputType === "text" && value.appearance === "otp" && value.length != null && typeof value.length !== "number") return false;
+  if ((value.inputType === "text" || value.inputType === "tel") && value.format != null
+    && !["phone", "currency", "percent", "iban"].includes(String(value.format))) return false;
+  return true;
+}
+
+function resolveField(field: FieldConfig | undefined, attributes: Record<string, unknown>): FieldConfig {
+  const config: Record<string, unknown> = { ...field, ...attributes };
+  const type = typeof attributes.inputType === "string"
+    ? attributes.inputType
+    : typeof attributes.type === "string" && attributes.type !== "field"
+      ? attributes.type
+      : config.inputType ?? (config.type === "field" ? field?.inputType : config.type);
+  if (typeof config.name !== "string" || typeof type !== "string" || !fieldTypes.has(type)) {
+    throw new TypeError("DynamicField requires a valid input type and name");
+  }
+  config.type = "field";
+  config.inputType = type;
+  if (!isFieldConfig(config)) throw new TypeError("DynamicField requires a valid field configuration");
+  return config;
+}
+
+function sameConfig(left: FieldConfig | null, right: FieldConfig): boolean {
+  if (!left) return false;
+  const leftKeys = Object.keys(left);
+  const rightKeys = Object.keys(right);
+  return leftKeys.length === rightKeys.length
+    && rightKeys.every(key => Object.is(left[key as keyof FieldConfig], right[key as keyof FieldConfig]));
+}
+
+function fieldAttributes(props: DynamicFieldProps): Record<string, unknown> {
+  const attributes: Record<string, unknown> = {};
+  for (const key of Object.keys(props)) {
+    if (!reservedFieldProps.has(key)) attributes[key] = props[key];
+  }
+  return attributes;
+}
+
+/** Single field mounted through createField. A new field or formOptions reference recreates it. */
+export function DynamicField(props: DynamicFieldProps) {
+  const { className, onChange } = props;
+  const field = props.field;
+  const formOptions = props.formOptions;
+  const host = useRef<HTMLDivElement>(null);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const resolved = resolveField(field, fieldAttributes(props));
+  const [mounted, setMounted] = useState<MountedField>(() => ({ field: resolved, formOptions }));
+  if (!sameConfig(mounted.field, resolved) || mounted.formOptions !== formOptions) {
+    setMounted({ field: resolved, formOptions });
+  }
+
+  useEffect(() => {
+    const container = host.current;
+    if (!container) return undefined;
+    const instance = mounted.formOptions ? createField(mounted.field, mounted.formOptions) : createField(mounted.field);
+    instance.mount(container);
+    const onEdit = () => {
+      const name = instance.control?.name;
+      if (!name) return;
+      onChangeRef.current?.(readForm(instance.element)[name] ?? null);
+    };
+    instance.element.addEventListener("input", onEdit);
+    instance.element.addEventListener("change", onEdit);
+    return () => {
+      instance.element.removeEventListener("input", onEdit);
+      instance.element.removeEventListener("change", onEdit);
+      instance.destroy();
+    };
+  }, [mounted]);
 
   return <div ref={host} {...(className ? { className } : {})} />;
 }

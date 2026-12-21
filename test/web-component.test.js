@@ -5,7 +5,7 @@ import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { browserPath, runBrowser } from "./browser.js";
+import { browserPath, runBrowser } from "./chrome.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -128,7 +128,7 @@ function esmPage(coreUrl, elementUrl) {
 ${JSON.stringify({ imports: { "@octolo/js-dynamic-form": coreUrl } })}
 </script>
 <script type="module">
-import { JSDynamicFormElement } from "${elementUrl}";
+import { JSDynamicFieldElement, JSDynamicFormElement } from "${elementUrl}";
 try {
   const host = document.createElement("js-dynamic-form");
   document.body.append(host);
@@ -140,8 +140,15 @@ try {
   host.remove();
   document.body.append(host);
   const reconnected = host.config === emptyConfig && host.querySelector("form") instanceof HTMLFormElement;
+  const field = document.createElement("js-dynamic-field");
+  document.body.append(field);
+  field.field = { type: "field", inputType: "search", name: "query", label: "Recherche" };
+  const fieldReady = customElements.get("js-dynamic-field") === JSDynamicFieldElement
+    && field.querySelector('[name="query"]') instanceof HTMLInputElement;
+  field.remove();
   document.querySelector("#out").textContent = JSON.stringify({
     defined: customElements.get("js-dynamic-form") === JSDynamicFormElement,
+    fieldReady,
     unset,
     emptyForm,
     stable,
@@ -152,6 +159,106 @@ try {
 }
 </script>`;
 }
+
+function fieldPage(coreUrl, elementUrl) {
+  return `<!doctype html>
+<meta charset="utf-8">
+<pre id="out"></pre>
+<script src="${coreUrl}"></script>
+<script src="${elementUrl}"></script>
+<script>
+try {
+  const field = document.createElement("js-dynamic-field");
+  document.body.append(field);
+  const seen = [];
+  field.addEventListener("fieldchange", (event) => seen.push(event.detail));
+  const unset = field.field === undefined;
+  const empty = field.querySelector("form");
+  let invalidKept = false;
+  try {
+    field.field = { type: "field" };
+  } catch (error) {
+    invalidKept = error instanceof TypeError && field.field === undefined && field.querySelector("form") === null;
+  }
+  const initial = { type: "field", inputType: "search", name: "query", label: "Recherche", placeholder: "Rechercher" };
+  field.field = initial;
+  const stable = field.field === initial;
+  const control = field.querySelector('[name="query"]');
+  const first = control.form;
+  control.value = "Ada";
+  control.dispatchEvent(new Event("input", { bubbles: true }));
+  field.field = field.field;
+  const same = field.querySelector("form") === first && field.value === "Ada";
+  const options = { messages: { summary: "Corrigez le champ." } };
+  field.formOptions = options;
+  const optionsForm = field.querySelector("form");
+  const optionsUpdated = optionsForm !== first;
+  field.formOptions = options;
+  const optionsStable = field.querySelector("form") === optionsForm && field.formOptions === options;
+  const next = { type: "field", inputType: "text", name: "name", label: "Nom" };
+  field.field = next;
+  const updated = field.querySelector('[name="name"]') instanceof HTMLInputElement && field.querySelector("form") !== optionsForm;
+  field.remove();
+  const removed = document.querySelector("form") === null;
+  document.body.append(field);
+  const reconnected = field.field === next && field.querySelector('[name="name"]') instanceof HTMLInputElement;
+  field.remove();
+  document.querySelector("#out").textContent = JSON.stringify({
+    defined: customElements.get("js-dynamic-field") !== undefined,
+    unset,
+    empty,
+    invalidKept,
+    stable,
+    type: control.type,
+    value: seen.at(-1),
+    same,
+    optionsUpdated,
+    optionsStable,
+    updated,
+    removed,
+    reconnected
+  });
+} catch (error) {
+  document.querySelector("#out").textContent = JSON.stringify({ error: String(error), stack: error.stack });
+}
+</script>`;
+}
+
+test("web component field mounts, updates, emits and cleans up", async (t) => {
+  const executable = await browserPath();
+  if (!executable) {
+    t.skip("no Chrome, Chromium or Edge available");
+    return;
+  }
+  const directory = await mkdtemp(resolve(tmpdir(), "jdf-field-element-"));
+  const file = resolve(directory, "field.html");
+  await writeFile(file, fieldPage(
+    pathToFileURL(resolve(root, "packages/core/browser/js-dynamic-form.js")).href,
+    pathToFileURL(resolve(root, "packages/web-component/browser/js-dynamic-form-element.js")).href
+  ));
+  try {
+    const stdout = await runBrowser(executable, pathToFileURL(file).href);
+    const match = stdout.match(/<pre id="out">([\s\S]*?)<\/pre>/);
+    assert.ok(match, stdout);
+    const result = JSON.parse(match[1]);
+    assert.equal(result.error, undefined, result.stack || result.error);
+    assert.equal(result.defined, true);
+    assert.equal(result.unset, true);
+    assert.equal(result.empty, null);
+    assert.equal(result.invalidKept, true);
+    assert.equal(result.stable, true);
+    assert.equal(result.type, "search");
+    assert.equal(result.value, "Ada");
+    assert.equal(result.same, true);
+    assert.equal(result.optionsUpdated, true);
+    assert.equal(result.optionsStable, true);
+    assert.equal(result.updated, true);
+    assert.equal(result.removed, true);
+    assert.equal(result.reconnected, true);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
 
 test("web component ESM mounts in a DOM", async (t) => {
   const executable = await browserPath();
@@ -172,6 +279,7 @@ test("web component ESM mounts in a DOM", async (t) => {
     const result = JSON.parse(match[1]);
     assert.equal(result.error, undefined, result.stack || result.error);
     assert.equal(result.defined, true);
+    assert.equal(result.fieldReady, true);
     assert.equal(result.unset, true);
     assert.equal(result.emptyForm, true);
     assert.equal(result.stable, true);

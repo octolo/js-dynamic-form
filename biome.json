@@ -6,7 +6,7 @@
     "includes": [
       "packages/**",
       "test/**",
-      "browser-tests/**",
+      "test/browser/**",
       "playwright.config.js",
       "scripts/**",
       "examples/**",

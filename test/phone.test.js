@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { browserPath, runBrowser } from "./browser.js";
+import { browserPath, runBrowser } from "./chrome.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -60,7 +60,7 @@ try {
   const phone = field(form, "phone");
   const phoneRoot = rootOf(phone);
   const initial = {
-    flag: phoneRoot.querySelector("[data-phone-flag]").getAttribute("src"),
+    flag: phoneRoot.querySelector("[data-phone-flag]").textContent,
     iso: phoneRoot.querySelector("[data-phone-iso]").textContent,
     dial: phoneRoot.querySelector("[data-phone-dial]").textContent,
     display: phone.value,
@@ -77,7 +77,7 @@ try {
   typePhone(phone, "06 1234 5678");
   const italy = {
     iso: rootOf(phone).querySelector("[data-phone-iso]").textContent,
-    flag: rootOf(phone).querySelector("[data-phone-flag]").getAttribute("src"),
+    flag: rootOf(phone).querySelector("[data-phone-flag]").textContent,
     display: phone.value,
     value: readForm(form).phone
   };
@@ -89,7 +89,7 @@ try {
   typePhone(phone, "+44 7911 123456");
   const britain = {
     iso: rootOf(phone).querySelector("[data-phone-iso]").textContent,
-    flag: rootOf(phone).querySelector("[data-phone-flag]").getAttribute("src"),
+    flag: rootOf(phone).querySelector("[data-phone-flag]").textContent,
     value: readForm(form).phone
   };
 
@@ -104,7 +104,7 @@ try {
   const ukRoot = rootOf(uk);
   const unitedKingdom = {
     iso: ukRoot.querySelector("[data-phone-iso]").textContent,
-    flag: ukRoot.querySelector("[data-phone-flag]").getAttribute("src")
+    flag: ukRoot.querySelector("[data-phone-flag]").textContent
   };
 
   const hu = field(form, "hu");
@@ -115,7 +115,7 @@ try {
   typePhone(us, "+1 202 555 0143");
   const states = {
     iso: rootOf(us).querySelector("[data-phone-iso]").textContent,
-    flag: rootOf(us).querySelector("[data-phone-flag]").getAttribute("src"),
+    flag: rootOf(us).querySelector("[data-phone-flag]").textContent,
     display: us.value,
     value: readForm(form).us
   };
@@ -175,7 +175,7 @@ test("phone widget normalizes E.164 numbers", async (t) => {
     const result = JSON.parse(match[1]);
     assert.equal(result.error, undefined, result.stack || result.error);
     assert.deepEqual(result.errors, []);
-    assert.equal(result.initial.flag, "https://flagcdn.com/fr.svg");
+    assert.equal(result.initial.flag, "🇫🇷");
     assert.equal(result.initial.iso, "FR");
     assert.equal(result.initial.dial, "+33");
     assert.equal(result.initial.display, "6 12 34 56 78");
@@ -185,22 +185,22 @@ test("phone widget normalizes E.164 numbers", async (t) => {
     assert.equal(result.internationalPrefix, "+33612345678");
     assert.equal(result.pickedItaly, true);
     assert.equal(result.italy.iso, "IT");
-    assert.equal(result.italy.flag, "https://flagcdn.com/it.svg");
+    assert.equal(result.italy.flag, "🇮🇹");
     assert.equal(result.italy.display.startsWith("0"), true);
     assert.equal(result.italy.value, "+390612345678");
     assert.equal(result.pickedGermany, true);
     assert.equal(result.germany.display.startsWith("0"), false);
     assert.equal(result.germany.value, "+4915112345678");
     assert.equal(result.britain.iso, "GB");
-    assert.equal(result.britain.flag, "https://flagcdn.com/gb.svg");
+    assert.equal(result.britain.flag, "🇬🇧");
     assert.equal(result.britain.value, "+447911123456");
     assert.equal(result.ivoryCoast, true);
     assert.equal(result.menuClosed, true);
     assert.equal(result.unitedKingdom.iso, "GB");
-    assert.equal(result.unitedKingdom.flag, "https://flagcdn.com/gb.svg");
+    assert.equal(result.unitedKingdom.flag, "🇬🇧");
     assert.equal(result.hungary, "+36201234567");
     assert.equal(result.states.iso, "US");
-    assert.equal(result.states.flag, "https://flagcdn.com/us.svg");
+    assert.equal(result.states.flag, "🇺🇸");
     assert.equal(result.states.display, "202 555 0143");
     assert.equal(result.states.value, "+12025550143");
     assert.match(result.shortMessage, /E\.164/);

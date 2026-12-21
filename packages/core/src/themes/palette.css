@@ -2,13 +2,13 @@
 
 .jdf-form {
   color-scheme: light dark;
+  background-color: transparent;
   --jdf-on-accent: #ffffff;
   --jdf-tooltip-text: #ffffff;
 }
 
 @media (prefers-color-scheme: dark) {
   .jdf-form:not([data-jdf-color-scheme="light"]) {
-    background-color: #1a1916;
     --jdf-theme-color: #403d39;
     --jdf-theme-contrast: #f7f4ef;
     --jdf-content-color: #f3efe8;
@@ -41,7 +41,6 @@
 
 .jdf-form[data-jdf-color-scheme="dark"] {
   color-scheme: dark;
-  background-color: #1a1916;
   --jdf-theme-color: #403d39;
   --jdf-theme-contrast: #f7f4ef;
   --jdf-content-color: #f3efe8;

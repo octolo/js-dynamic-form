@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { dirname, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { browserPath, withBrowser } from "./browser.js";
+import { browserPath, withBrowser } from "./chrome.js";
 import { withStaticServer } from "./server.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");

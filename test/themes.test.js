@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { browserPath, withBrowser } from "./browser.js";
+import { browserPath, withBrowser } from "./chrome.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const baseCss = pathToFileURL(resolve(root, "packages/core/src/base.css")).href;
@@ -17,8 +17,8 @@ const sample = `(async () => {
     const form = document.querySelector("[data-preview] form") || document.querySelector('form[name="contact"]') || document.querySelector("form");
     const text = form.querySelector('input[type="text"], input[type="search"], input[type="password"], textarea');
     const frame = form.querySelector(".jdf-control-frame");
-    if (frame) frame.closest("[data-field]")?.classList.add("border");
     const surface = frame || text;
+    surface.closest("[data-field]")?.classList.add("border");
     const row = form.querySelector("[data-row]");
     const block = form.querySelector("[data-block]");
     const fieldset = form.querySelector("fieldset");
@@ -135,12 +135,13 @@ test("custom radius changes corners without changing the default theme", async (
   const directory = await mkdtemp(resolve(tmpdir(), "jdf-theme-"));
   const fixture = resolve(directory, "structures.html");
   await writeFile(fixture, structuresPage());
+  const demo = resolve(root, "packages/builder/presets/index.html");
   const pages = [
-    ["all-inputs", resolve(root, "packages/builder/presets/form/all-inputs.html")],
-    ["selectapi", resolve(root, "packages/builder/presets/inputs/selectapi.html")],
-    ["address", resolve(root, "packages/builder/presets/inputs/address.html")],
-    ["password", resolve(root, "packages/builder/presets/inputs/password.html")],
-    ["email", resolve(root, "packages/builder/presets/form/email.html")],
+    ["all-inputs", `${demo}#form/allInputs`],
+    ["selectapi", `${demo}#input/selectapi`],
+    ["address", `${demo}#input/address`],
+    ["password", `${demo}#input/password`],
+    ["email", `${demo}#form/email`],
     ["vanilla", resolve(root, "examples/vanilla/index.html")],
     ["web-component", resolve(root, "examples/web-component/index.html")],
     ["structures", fixture]
@@ -148,7 +149,11 @@ test("custom radius changes corners without changing the default theme", async (
   try {
     await withBrowser(executable, async (browser) => {
       for (const [name, page] of pages) {
-        const tab = await browser.open(pathToFileURL(page).href);
+        const tab = await browser.open(
+          page.includes("#")
+            ? `${pathToFileURL(page.slice(0, page.indexOf("#"))).href}${page.slice(page.indexOf("#"))}`
+            : pathToFileURL(page).href
+        );
         await tab.colorScheme("light");
         const styles = await tab.evaluate(sample);
         assertTheme(name, styles);
@@ -295,9 +300,9 @@ for (const [id, radius] of [["default", undefined], ["custom", "7px"], ["square"
           const form = document.querySelector("#" + id + " form");
           const radius = (el) => getComputedStyle(el).borderTopLeftRadius;
           return {
-            normal: radius(form.querySelector('[name="normal"]').closest(".jdf-control-frame")),
-            small: radius(form.querySelector('[name="small"]').closest(".jdf-control-frame")),
-            large: radius(form.querySelector('[name="large"]').closest(".jdf-control-frame")),
+            normal: radius(form.querySelector('[name="normal"]')),
+            small: radius(form.querySelector('[name="small"]')),
+            large: radius(form.querySelector('[name="large"]')),
             password: radius(form.querySelector('[data-field="password"] .jdf-control-frame')),
             fieldset: radius(form.querySelector("fieldset")),
             error: radius(form.querySelector(".jdf-form-errors"))
@@ -360,7 +365,7 @@ const form = JSDynamicForm.renderForm(document.querySelector("#app"), { fields: 
   { type: "repeater", name: "group", minItems: 1, form: {
     fields: [{ type: "field", inputType: "text", name: "groupText" }]
   }}
-] });
+] }, { theme: "${theme}" });
 for (const name of ["text", "multi", "dual"]) {
   form.querySelector('[data-repeatable-field="' + name + '"] [data-repeatable-field-add]').click();
 }
@@ -480,7 +485,7 @@ JSDynamicForm.renderForm(document.querySelector("#app"), { fields: [
   { ...address, name: "hidden", hideLabel: true },
   { ...address, name: "unlinked", attributionUrl: "" },
   { ...address, name: "repeat", repeatable: true }
-] });
+] }, { theme: "${theme}" });
 </script>`);
         const tab = await browser.open(pathToFileURL(file).href);
         const result = await tab.evaluate(`(() => {
@@ -606,22 +611,22 @@ JSDynamicForm.renderForm(document.querySelector("#app"), { fields: [
   { type: "field", inputType: "trigger", name: "repeatTrigger", label: "Trigger", repeatable: true },
   { type: "field", inputType: "selectapi", name: "tags", label: "Tags", appearance: "tags", options },
   { type: "field", inputType: "radio", name: "radio", label: "Radio", repeatable: true, options }
-] }, { radius: "7px" });
+] }, { radius: "7px", theme: "${theme}" });
 </script>`);
         const tab = await browser.open(pathToFileURL(file).href);
         const styles = await tab.evaluate(`(() => {
           const form = document.querySelector("#app form");
           const surfaces = {
-            text: '[data-field="text"] .jdf-control-frame',
-            multi: '[data-field="multi"] .jdf-multiselect',
+            text: '[data-field="text"] input',
+            multi: '[data-field="multi"] select[multiple]',
             servedMulti: '[data-field="servedMulti"] .jdf-multiselect',
             dual: '[data-field="dual"] .jdf-dual',
             repeatDual: '[data-repeatable-field="repeatDual"] .jdf-dual',
-            file: '[data-field="file"] .jdf-control-frame',
+            file: '[data-field="file"] .jdf-dropzone',
             repeatFile: '[data-repeatable-field="repeatFile"] .jdf-dropzone',
             trigger: '[data-field="trigger"] .jdf-trigger-frame',
             repeatTrigger: '[data-repeatable-field="repeatTrigger"] .jdf-trigger-frame',
-            tags: '[data-field="tags"] .jdf-control-frame',
+            tags: '[data-field="tags"] .jdf-tags-control',
             radio: '[data-repeatable-field="radio"] .jdf-repeatable-field-item'
           };
           const snapshot = () => Object.fromEntries(Object.entries(surfaces).map(([name, selector]) => {
@@ -645,7 +650,7 @@ JSDynamicForm.renderForm(document.querySelector("#app"), { fields: [
           return { initial, fieldBorder, formBorderSquare, restored, inner };
         })()`);
         for (const [name, initial] of Object.entries(styles.initial)) {
-          assert.deepEqual(initial.borders, Array(4).fill(theme === "glass" ? "1px" : "0px"), `${theme} ${name} default`);
+          assert.deepEqual(initial.borders, Array(4).fill("0px"), `${theme} ${name} default`);
           assert.deepEqual(initial.radii, Array(4).fill("7px"), `${theme} ${name} radius`);
           assert.deepEqual(styles.fieldBorder[name].borders, Array(4).fill("1px"), `${theme} ${name} field border`);
           assert.deepEqual(styles.formBorderSquare[name].borders, Array(4).fill("1px"), `${theme} ${name} form border`);
@@ -719,7 +724,7 @@ JSDynamicForm.renderForm(document.querySelector("#app"), { fields: [
   ] },
   { ...text, name: "hiddenLabel", hideLabel: true, repeatable: true },
   { ...text, name: "hiddenHelp", hideHelp: true, repeatable: true }
-] });
+] }, { theme: "${theme}" });
 </script>`);
         const tab = await browser.open(pathToFileURL(file).href);
         const result = await tab.evaluate(`(() => {
@@ -851,7 +856,7 @@ for (const size of ["normal", "small", "large"]) {
     { ...select, name: "listbox", size: 4 },
     { ...select, name: "multiple", multiple: true },
     { type: "field", inputType: "selectapi", name: "api", label: "API", options }
-  ] });
+  ] }, { theme: "${theme}" });
 }
 </script>`);
         const tab = await browser.open(pathToFileURL(file).href);

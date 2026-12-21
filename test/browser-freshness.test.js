@@ -43,6 +43,7 @@ test("committed browser bundles match a fresh build", async () => {
         entryPoints: [resolve(workingDirectory, entry)],
         outfile,
         bundle: true,
+        minify: true,
         format: "iife",
         globalName,
         platform: "browser",

@@ -1,10 +1,10 @@
 import type { FieldConfig, FormConfig, FormErrorAdapter, FormErrors, FormMessages, FormOptions, FormWidget, ValidationOptions } from "./types.ts";
-import { builtInWidgets } from "./widgets.ts";
+import { builtInWidgets } from "./widgets/registry.ts";
 import { isFormControl, controlsOf, type FormControl } from "./dom.ts";
 import { globalMessages, globalWidgets } from "./config.ts";
 import { assignMessages, messageAttributeName, type MessageKey } from "./messages.ts";
-import { findNamedField, readAddressElement, readFieldElement } from "./values.ts";
-import { readOwn } from "./text.ts";
+import { findNamedField, readAddressElement, readFieldElement } from "./read.ts";
+import { readOwn } from "./path.ts";
 
 interface NormalizedErrors {
   form: string[];
@@ -291,6 +291,17 @@ function collectSameAs(form: HTMLFormElement, state: FormState, fields: Map<stri
   }
 }
 
+function collectControlOrRadio(
+  form: HTMLFormElement,
+  state: FormState,
+  fields: Map<string, string[]>,
+  input: FormControl,
+  seen: Set<string>
+): void {
+  if (input instanceof HTMLInputElement && input.type === "radio") collectRadioError(form, state, fields, input, seen);
+  else collectControlError(state, fields, input);
+}
+
 function collectBuiltIn(form: HTMLFormElement, state: FormState): NormalizedErrors {
   const fields = new Map<string, string[]>();
   const seen = new Set<string>();
@@ -301,8 +312,7 @@ function collectBuiltIn(form: HTMLFormElement, state: FormState): NormalizedErro
     if (collectDateRangeError(fields, input)) continue;
     if (skipsControl(input)) continue;
     if (collectPhoneError(fields, input)) continue;
-    if (input instanceof HTMLInputElement && input.type === "radio") collectRadioError(form, state, fields, input, seen);
-    else collectControlError(state, fields, input);
+    collectControlOrRadio(form, state, fields, input, seen);
   }
   collectSameAs(form, state, fields);
   return { form: [], fields };

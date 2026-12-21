@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { browserPath, runBrowser } from "./browser.js";
+import { browserPath, runBrowser } from "./chrome.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -209,10 +209,13 @@ try {
   ] }, { widgets: { custom: { render: ({ attributes }) => '<textarea' + attributes + '></textarea>', mount() {} } } });
   const box = (el) => el.getBoundingClientRect();
   const sideChecks = (host) => {
-    const row = host.querySelector(".jdf-combined-row, .jdf-list-surface, .jdf-address-search");
-    const main = row.querySelector(":scope > .jdf-dual-available")
-      || row.querySelector(":scope > .jdf-combined-main, :scope > select[multiple], :scope > [data-address-search]");
-    const mainRight = row.querySelector(":scope > .jdf-dual-selected") || main;
+    const row = host.querySelector(".jdf-combined-row, .jdf-list-surface, .jdf-address-search, .jdf-phone, .jdf-password-control, .jdf-otp, .jdf-select-api-control, .jdf-dropzone, .jdf-autocomplete");
+    const content = [...row.children].filter(element =>
+      !element.classList.contains("jdf-combined-services")
+      && !element.matches(".jdf-phone-menu, .jdf-otp-native, .jdf-autocomplete-options, .jdf-dropzone-input, input[type=hidden], .jdf-dual-native, [data-dual-status]")
+    );
+    const main = row.querySelector(":scope > .jdf-dual-available") || content[0];
+    const mainRight = row.querySelector(":scope > .jdf-dual-selected") || content.at(-1) || main;
     const left = row.querySelector(":scope > .jdf-combined-services-left");
     const right = row.querySelector(":scope > .jdf-combined-services-right");
     const period = host.querySelector(".jdf-period");

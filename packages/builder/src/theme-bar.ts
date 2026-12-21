@@ -9,10 +9,12 @@ export function defaultThemeRoot(host: HTMLElement) {
   const styles = [...document.querySelectorAll("link[rel='stylesheet']")].filter(
     (link): link is HTMLLinkElement => link instanceof HTMLLinkElement
   );
+  const styleSheet = styles.find(link => link.href.endsWith("/style.css"))?.href;
   const base = styles.find(link => link.href.endsWith("/base.css"))?.href;
-  const theme = styles.find(link => /\/themes\/[^/]+\.css$/.test(link.href))?.href
+  const defaultTheme = styles.find(link => /\/themes\/[^/]+\.css$/.test(link.href))?.href
     .replace(/\/themes\/[^/]+\.css$/, "/themes/default.css");
-  for (const href of [base, theme]) {
+  const glassTheme = defaultTheme?.replace(/\/themes\/default\.css$/, "/themes/glass.css");
+  for (const href of styleSheet ? [styleSheet] : [base, defaultTheme, glassTheme]) {
     if (!href) continue;
     const link = document.createElement("link");
     link.rel = "stylesheet";
@@ -67,34 +69,31 @@ const DEFAULT_THEMES: readonly FormBuilderTheme[] = [
   { value: "glass", label: "Glass" }
 ];
 
-const THEME_STYLESHEET = /\/themes\/[^/]+\.css(?=$|[?#])/;
-
 function themeList(options: FormBuilderOptions): readonly FormBuilderTheme[] {
   return options.themes?.length ? options.themes : DEFAULT_THEMES;
 }
 
-function linkedTheme(root: ParentNode = document): string | undefined {
-  for (const link of root.querySelectorAll("link[rel='stylesheet']")) {
-    if (!(link instanceof HTMLLinkElement)) continue;
-    const match = link.href.match(/\/themes\/([^/]+)\.css(?:$|[?#])/);
-    if (match?.[1]) return match[1];
-  }
-  return undefined;
-}
-
-function selectedTheme(options: FormBuilderOptions): string {
+export function selectedTheme(options: FormBuilderOptions): string {
   const themes = themeList(options);
-  const preferred = options.theme ?? linkedTheme();
+  const preferred = options.theme ?? options.formOptions?.theme;
   if (preferred && themes.some(theme => theme.value === preferred)) return preferred;
   return themes[0]?.value ?? "default";
 }
 
-export function applyThemeStylesheet(theme: string, root: ParentNode = document): void {
-  if (!/^[a-z0-9-]+$/i.test(theme)) return;
-  for (const link of root.querySelectorAll("link[rel='stylesheet']")) {
-    if (!(link instanceof HTMLLinkElement) || !THEME_STYLESHEET.test(link.href)) continue;
-    link.href = link.href.replace(THEME_STYLESHEET, `/themes/${theme}.css`);
+function visitForms(root: ParentNode, visit: (form: HTMLElement) => void): void {
+  for (const form of root.querySelectorAll(".jdf-form")) {
+    if (form instanceof HTMLElement) visit(form);
   }
+  for (const element of root.querySelectorAll("*")) {
+    if (element instanceof HTMLElement && element.shadowRoot) visitForms(element.shadowRoot, visit);
+  }
+}
+
+export function applyFormTheme(theme: string, root: ParentNode = document): void {
+  if (theme !== "none" && theme !== "default" && theme !== "glass") return;
+  visitForms(root, (form) => {
+    form.dataset.jdfTheme = theme;
+  });
 }
 
 export function themeChoice(options: FormBuilderOptions) {
@@ -121,6 +120,20 @@ function schemeOptions(current: ColorScheme) {
   ];
 }
 
+function borderWidthInputValue(value: string | undefined): string | number {
+  if (!value) return "";
+  const pixels = /^(\d+(?:\.\d+)?)px$/.exec(value)?.[1];
+  return pixels === undefined ? "" : Number(pixels);
+}
+
+function borderWidthFromInput(value: string): string | undefined {
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  const pixels = Number(trimmed);
+  if (!Number.isFinite(pixels) || pixels < 0) return undefined;
+  return `${pixels}px`;
+}
+
 export function themeFormConfig(options: FormBuilderOptions, colors: ThemeColors): FormConfig {
   const palette = paletteFields();
   const themeFields = [
@@ -129,6 +142,17 @@ export function themeFormConfig(options: FormBuilderOptions, colors: ThemeColors
     { type: "field", inputType: "color", name: "themeTextColor", label: "Texte", value: colors.themeTextColor },
     { type: "field", inputType: "color", name: "tooltipColor", label: "Icône", value: colors.tooltipColor },
     { type: "field", inputType: "text", name: "radius", label: "Arrondi", value: options.formOptions?.radius ?? "", placeholder: "Défaut", clearable: false },
+    {
+      type: "field",
+      inputType: "number",
+      name: "borderWidth",
+      label: "Bordure",
+      min: 0,
+      step: 1,
+      placeholder: "Défaut",
+      value: borderWidthInputValue(options.formOptions?.borderWidth),
+      clearable: false
+    },
     {
       type: "field",
       inputType: "select",
@@ -160,19 +184,10 @@ export function themeFormConfig(options: FormBuilderOptions, colors: ThemeColors
       { type: "row", class: "jdf-nowrap small", fields: palette.slice(0, 2) },
       { type: "row", class: "jdf-nowrap small", fields: palette.slice(2, 5) },
       { type: "row", class: "jdf-nowrap small", fields: palette.slice(5) },
-        {
-          type: "row",
-          class: "small jdf-fit",
-          fields: [
-            {
-              type: "field",
-              inputType: "checkbox",
-              name: "border",
-            label: "Bordure",
-            hideLabel: true,
-            appearance: "button",
-            checkboxLabel: "border"
-          },
+      {
+        type: "row",
+        class: "small jdf-fit",
+        fields: [
           {
             type: "field",
             inputType: "checkbox",
@@ -263,11 +278,46 @@ export function themeFormConfig(options: FormBuilderOptions, colors: ThemeColors
   } as FormConfig;
 }
 
+function applyLengthChoice(
+  control: HTMLInputElement,
+  raw: string,
+  valid: boolean,
+  message: string,
+  apply: (value: string | undefined) => void
+): void {
+  if (raw && !valid) {
+    control.setCustomValidity(message);
+    control.reportValidity();
+    return;
+  }
+  apply(raw || undefined);
+}
+
+function applyThemeFlag(name: string, control: Element, api: BuilderApi): boolean {
+  if (!(control instanceof HTMLInputElement)) return false;
+  const actions: Record<string, (enabled: boolean) => void> = {
+    labels: enabled => api.setLabelsVisible(enabled),
+    help: enabled => api.setHelpVisible(enabled),
+    tooltips: enabled => api.setTooltipsVisible(enabled),
+    clearable: enabled => api.setClearable(enabled),
+    repeatable: enabled => api.setRepeatable(enabled),
+    period: enabled => api.setFieldPeriod(enabled),
+    unicode: enabled => api.setUnicodeServices(enabled),
+    inputsDisabled: enabled => api.setInputsDisabled(enabled),
+    inputsRequired: enabled => api.setInputsRequired(enabled)
+  };
+  const action = actions[name];
+  if (!action) return false;
+  action(control.checked);
+  return true;
+}
+
 export function onThemeChoice(event: Event, view: BuilderView, api: BuilderApi) {
   const control = formControl(event);
   if (!control) return;
-  if (control.name === "border" && control instanceof HTMLInputElement) {
-    api.setBorderClass(control.checked);
+  if (control.name === "borderWidth" && control instanceof HTMLInputElement) {
+    const next = borderWidthFromInput(control.value);
+    applyLengthChoice(control, control.value.trim(), next !== undefined, "Saisissez une largeur positive en pixels.", () => api.setBorderWidth(next));
     return;
   }
   if (control.name === "size") {
@@ -276,56 +326,17 @@ export function onThemeChoice(event: Event, view: BuilderView, api: BuilderApi) 
   }
   if (control.name === "radius" && control instanceof HTMLInputElement) {
     const value = control.value.trim();
-    if (value && !isValidRadius(value)) {
-      control.setCustomValidity("Saisissez une longueur CSS positive, par exemple 4px.");
-      control.reportValidity();
-    } else {
-      api.setRadius(value || undefined);
-    }
+    applyLengthChoice(control, value, isValidRadius(value), "Saisissez une longueur CSS positive, par exemple 4px.", value => api.setRadius(value));
     return;
   }
-  if (control.name === "labels" && control instanceof HTMLInputElement) {
-    api.setLabelsVisible(control.checked);
-    return;
-  }
-  if (control.name === "help" && control instanceof HTMLInputElement) {
-    api.setHelpVisible(control.checked);
-    return;
-  }
-  if (control.name === "tooltips" && control instanceof HTMLInputElement) {
-    api.setTooltipsVisible(control.checked);
-    return;
-  }
-  if (control.name === "clearable" && control instanceof HTMLInputElement) {
-    api.setClearable(control.checked);
-    return;
-  }
-  if (control.name === "repeatable" && control instanceof HTMLInputElement) {
-    api.setRepeatable(control.checked);
-    return;
-  }
-  if (control.name === "period" && control instanceof HTMLInputElement) {
-    api.setFieldPeriod(control.checked);
-    return;
-  }
-  if (control.name === "unicode" && control instanceof HTMLInputElement) {
-    api.setUnicodeServices(control.checked);
-    return;
-  }
-  if (control.name === "inputsDisabled" && control instanceof HTMLInputElement) {
-    api.setInputsDisabled(control.checked);
-    return;
-  }
-  if (control.name === "inputsRequired" && control instanceof HTMLInputElement) {
-    api.setInputsRequired(control.checked);
-    return;
-  }
+  if (applyThemeFlag(control.name, control, api)) return;
   if (control.name === "colorScheme") {
     applyColorScheme(view, control.value, true);
     return;
   }
   if (control.name !== "theme") return;
-  applyThemeStylesheet(control.value);
+  view.options.theme = control.value;
+  applyFormTheme(control.value);
   view.options.onThemeChange?.(control.value);
   view.container.dispatchEvent(new CustomEvent("formbuilder:themechange", {
     detail: control.value
@@ -382,7 +393,7 @@ export function paintTextColor(event: Event, view: BuilderView) {
 export function onThemeInput(event: Event, view: BuilderView) {
   const control = formControl(event);
   if (!control) return;
-  if (control.name === "radius" && control instanceof HTMLInputElement) {
+  if ((control.name === "radius" || control.name === "borderWidth") && control instanceof HTMLInputElement) {
     control.setCustomValidity("");
     return;
   }
@@ -395,7 +406,7 @@ export function bindThemeBar(view: BuilderView, api: BuilderApi): () => void {
   const themeSelect = view.container.querySelector("[data-theme-select]");
   if (!(themeSelect instanceof HTMLElement)) return () => undefined;
   applyColorScheme(view, view.colors.colorScheme);
-  applyThemeStylesheet(selectedTheme(view.options));
+  applyFormTheme(selectedTheme(view.options), view.container);
   const themeForm = renderForm(defaultThemeRoot(themeSelect), themeFormConfig(view.options, view.colors), {
     colorScheme: view.colors.colorScheme
   });

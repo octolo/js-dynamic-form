@@ -2,15 +2,22 @@ import type { FieldService } from "@octolo/js-dynamic-form";
 import { writeOwn } from "./model.ts";
 import type { EditableConfig, EditableNode } from "./types.ts";
 
+function classHost(node: EditableNode): boolean {
+  return node.type === "field" || node.type === "row" || node.type === "block" || node.type === "columns";
+}
+
+function applyClassNames(node: EditableNode, change: (names: string[]) => string[]): void {
+  if (!classHost(node)) return;
+  const names = change(String(node.class || "").split(/\s+/).filter(Boolean));
+  if (names.length) node.class = names.join(" ");
+  else delete node.class;
+}
+
 export function updateClasses(config: EditableConfig, render: () => void, change: (names: string[]) => string[]) {
   const visit = (fields: EditableNode[] | undefined) => {
     for (const node of fields ?? []) {
-      if (node.type === "field" || node.type === "row" || node.type === "block") {
-        const names = change(String(node.class || "").split(/\s+/).filter(Boolean));
-        if (names.length) node.class = names.join(" ");
-        else delete node.class;
-      }
-      if (node.type === "row" || node.type === "block" || node.type === "fieldset") visit(node.fields);
+      applyClassNames(node, change);
+      if (node.type === "row" || node.type === "block" || node.type === "columns" || node.type === "fieldset") visit(node.fields);
       if (node.type === "repeater") visit(node.form?.fields);
     }
   };
@@ -111,39 +118,42 @@ function restoreExclusiveServices(node: EditableNode) {
   }
 }
 
+function enableRepeatable(node: EditableNode): void {
+  if (node.repeatable !== true) {
+    const marks: { minItems?: boolean; addLabel?: boolean; removeLabel?: boolean } = {};
+    if (node.minItems == null) {
+      writeOwn(node, "minItems", 1);
+      marks.minItems = true;
+    }
+    if (!node.addLabel) {
+      writeOwn(node, "addLabel", "Ajouter");
+      marks.addLabel = true;
+    }
+    if (!node.removeLabel) {
+      writeOwn(node, "removeLabel", "Supprimer");
+      marks.removeLabel = true;
+    }
+    injectedRepeatable.set(node, marks);
+  }
+  writeOwn(node, "repeatable", true);
+  restoreExclusiveServices(node);
+}
+
+function disableRepeatable(node: EditableNode): void {
+  Reflect.deleteProperty(node, "repeatable");
+  const marks = injectedRepeatable.get(node);
+  if (marks?.minItems) Reflect.deleteProperty(node, "minItems");
+  if (marks?.addLabel) Reflect.deleteProperty(node, "addLabel");
+  if (marks?.removeLabel) Reflect.deleteProperty(node, "removeLabel");
+  if (marks) injectedRepeatable.delete(node);
+  releaseExclusiveServices(node);
+}
+
 export function setRepeatable(config: EditableConfig, render: () => void, enabled: boolean) {
   visitEditableNodes(config.fields, (node) => {
     if (node.type !== "field" || (node.inputType && DISPLAY_SKIPPED_INPUTS.has(node.inputType))) return;
-    if (enabled) {
-      if (node.repeatable !== true) {
-        const marks: { minItems?: boolean; addLabel?: boolean; removeLabel?: boolean } = {};
-        if (node.minItems == null) {
-          writeOwn(node, "minItems", 1);
-          marks.minItems = true;
-        }
-        if (!node.addLabel) {
-          writeOwn(node, "addLabel", "Ajouter");
-          marks.addLabel = true;
-        }
-        if (!node.removeLabel) {
-          writeOwn(node, "removeLabel", "Supprimer");
-          marks.removeLabel = true;
-        }
-        injectedRepeatable.set(node, marks);
-      }
-      writeOwn(node, "repeatable", true);
-      restoreExclusiveServices(node);
-      return;
-    }
-    Reflect.deleteProperty(node, "repeatable");
-    const marks = injectedRepeatable.get(node);
-    if (marks) {
-      if (marks.minItems) Reflect.deleteProperty(node, "minItems");
-      if (marks.addLabel) Reflect.deleteProperty(node, "addLabel");
-      if (marks.removeLabel) Reflect.deleteProperty(node, "removeLabel");
-      injectedRepeatable.delete(node);
-    }
-    releaseExclusiveServices(node);
+    if (enabled) enableRepeatable(node);
+    else disableRepeatable(node);
   });
   render();
 }
@@ -183,26 +193,31 @@ interface UnicodeSnapshot {
 
 const unicodeSnapshots = new WeakMap<EditableNode, UnicodeSnapshot>();
 
+function enableUnicode(node: EditableNode): void {
+  if (unicodeSnapshots.has(node)) return;
+  const snapshot: UnicodeSnapshot = { hadValueKey: node.valueKey != null };
+  if (node.services) snapshot.services = node.services;
+  if (node.valueKey != null) snapshot.valueKey = node.valueKey;
+  unicodeSnapshots.set(node, snapshot);
+  writeOwn(node, "services", unicodeServices());
+  if (!node.valueKey) writeOwn(node, "valueKey", "value");
+}
+
+function disableUnicode(node: EditableNode): void {
+  const saved = unicodeSnapshots.get(node);
+  if (!saved) return;
+  unicodeSnapshots.delete(node);
+  if (saved.services) writeOwn(node, "services", saved.services);
+  else Reflect.deleteProperty(node, "services");
+  if (!saved.hadValueKey) Reflect.deleteProperty(node, "valueKey");
+  else if (saved.valueKey != null) writeOwn(node, "valueKey", saved.valueKey);
+}
+
 export function setUnicodeServices(config: EditableConfig, render: () => void, enabled: boolean) {
   visitEditableNodes(config.fields, (node) => {
     if (node.type !== "field" || (node.inputType && DISPLAY_SKIPPED_INPUTS.has(node.inputType))) return;
-    if (enabled) {
-      if (unicodeSnapshots.has(node)) return;
-      const snapshot: UnicodeSnapshot = { hadValueKey: node.valueKey != null };
-      if (node.services) snapshot.services = node.services;
-      if (node.valueKey != null) snapshot.valueKey = node.valueKey;
-      unicodeSnapshots.set(node, snapshot);
-      writeOwn(node, "services", unicodeServices());
-      if (!node.valueKey) writeOwn(node, "valueKey", "value");
-      return;
-    }
-    const saved = unicodeSnapshots.get(node);
-    if (!saved) return;
-    unicodeSnapshots.delete(node);
-    if (saved.services) writeOwn(node, "services", saved.services);
-    else Reflect.deleteProperty(node, "services");
-    if (!saved.hadValueKey) Reflect.deleteProperty(node, "valueKey");
-    else if (saved.valueKey != null) writeOwn(node, "valueKey", saved.valueKey);
+    if (enabled) enableUnicode(node);
+    else disableUnicode(node);
   });
   render();
 }
