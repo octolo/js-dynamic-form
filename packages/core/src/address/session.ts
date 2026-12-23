@@ -6,6 +6,7 @@ import {
   normalizeAddress,
   resolveAddressApi
 } from "./providers.ts";
+import { closePanel, destroyPanel, mountPanel, openPanel } from "../panels.ts";
 import type { AddressField, AddressPartConfig, AddressValue, WidgetContext } from "../types.ts";
 
 interface AddressUi {
@@ -108,7 +109,7 @@ function resolveAddressUi(context: WidgetContext, field: AddressField): AddressU
 }
 
 function closeResults(ui: AddressUi): void {
-  ui.results.hidden = true;
+  closePanel(ui.results);
   ui.search.setAttribute("aria-expanded", "false");
   ui.activeIndex = -1;
 }
@@ -164,7 +165,7 @@ function paintAddressResults(ui: AddressUi, items: unknown[]): void {
     ui.options.append(button);
   }
   ui.status.textContent = items.length ? "" : "Aucun résultat";
-  ui.results.hidden = false;
+  openPanel(ui.results);
   ui.search.setAttribute("aria-expanded", "true");
   ui.activeIndex = -1;
 }
@@ -180,7 +181,7 @@ async function loadAddressQuery(ui: AddressUi, query: string): Promise<void> {
   const token = ++ui.requestToken;
   ui.status.textContent = "Recherche…";
   ui.options.replaceChildren();
-  ui.results.hidden = false;
+  openPanel(ui.results);
   ui.search.setAttribute("aria-expanded", "true");
   try {
     const response = await fetch(addressRequestUrl(ui.api, query), {
@@ -253,7 +254,7 @@ function bindAddressEvents(ui: AddressUi): () => void {
   const onPartInput = () => syncAddressParts(ui, false);
   const onPartChange = () => syncAddressParts(ui, true);
   const onDocumentClick = (event: MouseEvent) => {
-    if (event.target instanceof Node && !ui.root.contains(event.target)) closeResults(ui);
+    if (event.target instanceof Node && !ui.root.contains(event.target) && !ui.results.contains(event.target)) closeResults(ui);
   };
   const onReset = () => {
     ui.controller?.abort();
@@ -269,6 +270,7 @@ function bindAddressEvents(ui: AddressUi): () => void {
     }, 0);
   };
 
+  mountPanel(ui.results, "Adresses", ui.root);
   paintAddressValue(ui, parseHidden(ui.input));
   setExpanded(ui, ui.initiallyExpanded);
   ui.search.addEventListener("input", onSearch);
@@ -295,6 +297,7 @@ function bindAddressEvents(ui: AddressUi): () => void {
     }
     document.removeEventListener("click", onDocumentClick);
     ui.form.removeEventListener("reset", onReset);
+    destroyPanel(ui.results);
   };
 }
 

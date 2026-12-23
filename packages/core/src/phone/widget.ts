@@ -1,6 +1,7 @@
 import type { FormWidget, TemplateContext, WidgetContext } from "../types.ts";
 import { disabledWithoutVisibility } from "../dom.ts";
 import { widgetSlots } from "../markup.ts";
+import { closePanel, destroyPanel, mountPanel, openPanel, panelPopover } from "../panels.ts";
 import { escapeHtml } from "../text.ts";
 import {
   countryByIso,
@@ -128,8 +129,10 @@ function mountPhone(context: WidgetContext): () => void {
     input.setSelectionRange(position, position);
   };
 
+  mountPanel(menu, "Pays", root, button);
+
   const close = () => {
-    menu.hidden = true;
+    closePanel(menu);
     button.setAttribute("aria-expanded", "false");
     search.setAttribute("aria-expanded", "false");
     search.removeAttribute("aria-activedescendant");
@@ -170,7 +173,7 @@ function mountPhone(context: WidgetContext): () => void {
 
   const open = () => {
     if (button.disabled) return;
-    menu.hidden = false;
+    openPanel(menu);
     button.setAttribute("aria-expanded", "true");
     search.setAttribute("aria-expanded", "true");
     search.value = "";
@@ -190,13 +193,13 @@ function mountPhone(context: WidgetContext): () => void {
   };
 
   const onToggle = () => {
-    if (menu.hidden) open();
+    if (panelPopover(menu)?.isOpen()) open();
     else close();
   };
   const onToggleKey = (event: KeyboardEvent) => {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     event.preventDefault();
-    if (menu.hidden) open();
+    if (!panelPopover(menu)?.isOpen()) open();
   };
   const highlight = (index: number) => {
     const options = [...list.querySelectorAll(".jdf-phone-option")].filter((option): option is HTMLElement => option instanceof HTMLElement);
@@ -224,10 +227,6 @@ function mountPhone(context: WidgetContext): () => void {
     event.preventDefault();
     choose(option.dataset.iso);
   };
-  const onPointerDown = (event: Event) => {
-    if (!(event.target instanceof Node) || root.contains(event.target)) return;
-    close();
-  };
   const onNumber = () => paint(input.selectionStart);
   const onReset = () => {
     window.clearTimeout(openTimer);
@@ -245,7 +244,6 @@ function mountPhone(context: WidgetContext): () => void {
   search.addEventListener("input", onSearch);
   search.addEventListener("keydown", onSearchKey);
   list.addEventListener("mousedown", onListMouseDown);
-  document.addEventListener("pointerdown", onPointerDown);
   input.addEventListener("input", onNumber);
   context.form.addEventListener("reset", onReset);
   return () => {
@@ -256,10 +254,10 @@ function mountPhone(context: WidgetContext): () => void {
     search.removeEventListener("input", onSearch);
     search.removeEventListener("keydown", onSearchKey);
     list.removeEventListener("mousedown", onListMouseDown);
-    document.removeEventListener("pointerdown", onPointerDown);
     input.removeEventListener("input", onNumber);
     context.form.removeEventListener("reset", onReset);
     close();
+    destroyPanel(menu);
   };
 }
 

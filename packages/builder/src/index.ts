@@ -7,7 +7,12 @@ import { setBorderClass, setFieldPeriod, setHelpVisible, setInputFlag, setLabels
 import { bindDrag } from "./drag-drop.ts";
 import { bindEditor } from "./editor.ts";
 import { bindErrorPanel, mountPreview } from "./preview.ts";
-import { bindThemeBar, explicitColor, hexColor, normalizeColorScheme } from "./theme-bar.ts";
+import { bindThemeBar, explicitColor, hexColor, normalizeColorScheme, selectedTheme } from "./theme-bar.ts";
+import {
+  applyOverlayAppearance,
+  bindEditorDialog,
+  builderOverlayAppearance
+} from "./overlay-dialog.ts";
 
 export type { FormBuilder, FormBuilderOptions, FormBuilderTheme, FormPalette } from "./types.ts";
 export {
@@ -66,11 +71,12 @@ export function createFormBuilder(container: HTMLElement, initialConfig: FormCon
   addIds(config.fields, nextNodeId);
   container.innerHTML = builderShell(options, config.name);
 
-  const dialog = container.querySelector("[data-dialog]");
+  const dialogHost = container.querySelector("[data-dialog]");
   const editorForm = container.querySelector("[data-editor-form]");
-  if (!(dialog instanceof HTMLDialogElement) || !(editorForm instanceof HTMLFormElement)) {
+  if (!(dialogHost instanceof HTMLElement) || !(editorForm instanceof HTMLFormElement)) {
     throw new TypeError("Missing builder dialog");
   }
+  const editorDialog = bindEditorDialog(dialogHost, builderOverlayAppearance(options));
   const view: BuilderView = {
     config,
     options,
@@ -88,10 +94,18 @@ export function createFormBuilder(container: HTMLElement, initialConfig: FormCon
   const session = {
     editing: null,
     insert: null,
-    dialog,
+    dialog: editorDialog.dialog,
     editorForm,
-    editorFields: queryElement(container, "[data-editor-fields]"),
-    container
+    editorFields: queryElement(dialogHost, "[data-editor-fields]"),
+    container,
+    overlayAppearance: () => builderOverlayAppearance(view.options, {
+      theme: selectedTheme(view.options),
+      ...(view.options.formOptions?.size ? { size: view.options.formOptions.size } : {}),
+      colorScheme: view.colors.colorScheme,
+      ...(view.radius ? { radius: view.radius } : {}),
+      ...(view.colors.themeColorCustom ? { themeColor: view.colors.themeColor } : {}),
+      ...(view.colors.themeTextCustom ? { themeTextColor: view.colors.themeTextColor } : {})
+    })
   };
   const render = () => renderBuilder(view);
   view.redraw = render;
@@ -180,11 +194,31 @@ export function createFormBuilder(container: HTMLElement, initialConfig: FormCon
     setRepeatable: api.setRepeatable,
     setFieldPeriod: api.setFieldPeriod,
     setUnicodeServices: api.setUnicodeServices,
+    setAppearance(next: FormBuilderOptions = {}) {
+      view.options = {
+        ...view.options,
+        ...next,
+        ...(next.formOptions ? { formOptions: next.formOptions } : {})
+      };
+      if (next.theme) view.options.theme = next.theme;
+      if (next.colorScheme) view.colors.colorScheme = normalizeColorScheme(next.colorScheme);
+      if (next.formOptions) view.radius = next.formOptions.radius;
+      if ("themeColor" in next) {
+        view.colors.themeColorCustom = explicitColor(next.themeColor);
+        view.colors.themeColor = hexColor(next.themeColor, "#ffffff");
+      }
+      if ("themeTextColor" in next) {
+        view.colors.themeTextCustom = explicitColor(next.themeTextColor);
+        view.colors.themeTextColor = hexColor(next.themeTextColor, "#000000");
+      }
+      applyOverlayAppearance(editorDialog.overlay, session.overlayAppearance?.() ?? {});
+    },
     destroy() {
       if (destroyed) return;
       destroyed = true;
       for (const cleanup of cleanups) cleanup();
       view.previewMount?.destroy();
+      editorDialog.overlay.destroy();
       container.innerHTML = "";
     }
   };

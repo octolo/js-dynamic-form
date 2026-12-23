@@ -1,7 +1,17 @@
-import { defineComponent, h, onBeforeUnmount, onMounted, onUpdated, ref, useAttrs, watch } from "vue";
-import type { PropType } from "vue";
+import { defineComponent, getCurrentInstance, h, onBeforeUnmount, onMounted, onUpdated, ref, useAttrs, watch } from "vue";
+import type { App, PropType } from "vue";
 import { createField, destroyForm, readForm, renderForm } from "@octolo/js-dynamic-form";
 import type { FieldConfig, FieldInstance, FormConfig, FormOptions, FormValue, FormValues } from "@octolo/js-dynamic-form";
+import { createTooltipPlugin } from "@octolo/js-overlay-vue";
+
+const tooltipApps = new WeakSet<App>();
+
+function installOverlayTooltips(): void {
+  const app = getCurrentInstance()?.appContext.app;
+  if (!app || tooltipApps.has(app)) return;
+  app.use(createTooltipPlugin());
+  tooltipApps.add(app);
+}
 
 export const DynamicForm = defineComponent({
   name: "DynamicForm",
@@ -40,6 +50,7 @@ export const DynamicForm = defineComponent({
 
     function mount(): void {
       if (!host.value) return;
+      installOverlayTooltips();
       release();
       form = props.options
         ? renderForm(host.value, props.config, props.options)
@@ -136,6 +147,7 @@ export const DynamicField = defineComponent({
 
     function refresh(): void {
       if (!host.value) return;
+      installOverlayTooltips();
       const field = resolveField(props.field, attributes);
       if (sameConfig(renderedField, field) && renderedOptions === props.formOptions) return;
       release();

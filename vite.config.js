@@ -12,9 +12,14 @@ export default defineConfig({
     open: "/packages/builder/presets/dev.html"
   },
   resolve: {
-    alias: {
-      "@octolo/js-dynamic-form": resolve(root, "packages/core/src/index.ts"),
-      "@octolo/js-dynamic-form-builder": resolve(root, "packages/builder/src/index.ts")
-    }
+    alias: [
+      { find: "@octolo/js-dynamic-form-builder", replacement: resolve(root, "packages/builder/src/index.ts") },
+      { find: "@octolo/js-dynamic-form", replacement: resolve(root, "packages/core/src/index.ts") },
+      { find: "@octolo/js-builder", replacement: resolve(root, "../js-builder/src/index.ts") },
+      { find: "@octolo/js-ui", replacement: resolve(root, "../js-ui/src/index.ts") },
+      { find: /^@octolo\/js-overlay$/, replacement: resolve(root, "node_modules/@octolo/js-overlay/dist/index.js") },
+      { find: /^@octolo\/js-overlay-vue$/, replacement: resolve(root, "node_modules/@octolo/js-overlay-vue/dist/index.js") },
+      { find: /^@octolo\/js-overlay-react$/, replacement: resolve(root, "node_modules/@octolo/js-overlay-react/dist/index.js") }
+    ]
   }
 });

@@ -5,7 +5,7 @@ n’est pas incluse dans ce paquet. Le cœur est monté dans `onMounted` et n’
 pas touché pendant le rendu serveur.
 
 ```bash
-npm install @octolo/js-dynamic-form @octolo/js-dynamic-form-vue vue
+npm install @octolo/js-dynamic-form @octolo/js-dynamic-form-vue @octolo/js-overlay-vue vue
 ```
 
 Le CSS du cœur reste à charger par l’application :
@@ -13,6 +13,7 @@ Le CSS du cœur reste à charger par l’application :
 ```js
 import "@octolo/js-dynamic-form/base.css";
 import "@octolo/js-dynamic-form/themes/default.css";
+import "@octolo/js-overlay/style.css";
 ```
 
 ```vue

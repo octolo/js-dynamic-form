@@ -14,15 +14,34 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          path: js-dynamic-form
+      - uses: actions/checkout@v6
+        with:
+          repository: octolo/js-ui
+          path: js-ui
+      - uses: actions/checkout@v6
+        with:
+          repository: octolo/js-builder
+          path: js-builder
       - uses: actions/setup-node@v6
         with:
           node-version: "24"
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
+      - run: npm ci
+        working-directory: js-ui
+      - run: npm run build
+        working-directory: js-ui
+      - run: npm ci
+        working-directory: js-builder
+      - run: npm run build
+        working-directory: js-builder
       - uses: browser-actions/setup-chrome@c785b87e244131f27c9f19c1a33e2ead956ab7ce # v1
       - name: Locate Chrome
         run: echo "CHROME_PATH=$(command -v google-chrome || command -v google-chrome-stable)" >> "$GITHUB_ENV"
       - name: Verify release versions
+        working-directory: js-dynamic-form
         shell: bash
         run: |
           version="${GITHUB_REF_NAME#v}"
@@ -46,11 +65,17 @@ jobs:
             }
           ' "$version"
       - run: npm ci
+        working-directory: js-dynamic-form
       - run: npm test
+        working-directory: js-dynamic-form
       - run: npm run typecheck
+        working-directory: js-dynamic-form
       - run: npx playwright install --with-deps chromium firefox webkit
+        working-directory: js-dynamic-form
       - run: npm run test:browser
+        working-directory: js-dynamic-form
       - name: Publish all packages
+        working-directory: js-dynamic-form
         run: |
           for package in core builder react vue web-component; do
             npm publish --workspace="packages/$package" --access public

@@ -11,7 +11,7 @@ import {
   updateRepeater
 } from "./repeatable.ts";
 import { mountSelectApis, releaseSelectApi } from "./select-api.ts";
-import { closeTooltips, syncTooltipDismiss, syncTooltipText } from "./tooltips.ts";
+import { mountTooltips, syncTooltipText, unmountTooltips } from "./tooltips.ts";
 import { nameFields, readContainer, syncClearActions } from "./read.ts";
 import { applyVisibility } from "./visibility.ts";
 import { applyCheckedCopies, writeForm as writeIntoForm } from "./write.ts";
@@ -110,7 +110,6 @@ export function renderForm(container: HTMLElement, config: FormConfig = {}, opti
   const previous = container.querySelector("form");
   if (previous instanceof HTMLFormElement && formStates.has(previous)) destroyForm(previous);
   container.innerHTML = rendered.html;
-  syncTooltipDismiss();
   const form = container.querySelector("form");
   if (!(form instanceof HTMLFormElement)) throw new TypeError("Missing form");
   initializeForm(form, config, options, rendered.widgetFields);
@@ -139,6 +138,7 @@ function initializeForm(form: HTMLFormElement, config: FormConfig, options: Form
   mountPeriods(form);
   mountTriggerFields(form);
   syncTooltipText(form);
+  mountTooltips(form);
   applyVisibility(form);
   applyCheckedCopies(form);
   syncClearActions(form);
@@ -188,7 +188,7 @@ export function createField(field: FieldConfig, options: FormOptions = {}): Fiel
  * Calling it again is a no-op.
  */
 export function destroyForm(form: HTMLFormElement): void {
-  closeTooltips(form);
+  unmountTooltips(form);
   eventCleanups.get(form)?.();
   eventCleanups.delete(form);
   releaseSelectApi(form);
@@ -196,7 +196,6 @@ export function destroyForm(form: HTMLFormElement): void {
   releasePeriods(form);
   formStates.delete(form);
   form.remove();
-  syncTooltipDismiss();
 }
 
 /** Read current values. Fieldsets stay flat. Repeaters become arrays. Hidden conditional fields are omitted. */

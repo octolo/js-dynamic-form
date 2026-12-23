@@ -4,6 +4,7 @@ import { DynamicForm } from "@octolo/js-dynamic-form-react";
 import type { ColorScheme, FormConfig, FormValue, FormValues } from "@octolo/js-dynamic-form";
 import "@octolo/js-dynamic-form/base.css";
 import "@octolo/js-dynamic-form/themes/default.css";
+import "@octolo/js-overlay/style.css";
 
 const config: FormConfig = {
   name: "contact",

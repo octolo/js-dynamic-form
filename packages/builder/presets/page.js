@@ -122,10 +122,15 @@ function createClassicDocument(script, title) {
     '  <meta name="viewport" content="width=device-width, initial-scale=1">',
     `  <title>${title.replaceAll("<", "&lt;")}</title>`,
     '  <link rel="stylesheet"',
+    '    href="./node_modules/@octolo/js-overlay/src/style.css">',
+    '  <link rel="stylesheet"',
     '    href="./node_modules/@octolo/js-dynamic-form/src/style.css">',
     "</head>",
     "<body>",
     '  <div id="app"></div>',
+    "  <script",
+    '    src="./node_modules/@octolo/js-overlay/browser/js-overlay.js">',
+    "  </script>",
     "  <script",
     '    src="./node_modules/@octolo/js-dynamic-form/browser/js-dynamic-form.js">',
     "  </script>",
@@ -152,6 +157,7 @@ function createFrameworkCode(framework, title, config, options) {
     return [
       'import { DynamicForm } from "@octolo/js-dynamic-form-react";',
       'import "@octolo/js-dynamic-form/style.css";',
+      'import "@octolo/js-overlay/style.css";',
       'import { createRoot } from "react-dom/client";',
       "",
       `const config = ${configJson};`,
@@ -166,7 +172,9 @@ function createFrameworkCode(framework, title, config, options) {
     return [
       'import { createApp } from "vue";',
       'import { DynamicForm } from "@octolo/js-dynamic-form-vue";',
+      'import { createTooltipPlugin } from "@octolo/js-overlay-vue";',
       'import "@octolo/js-dynamic-form/style.css";',
+      'import "@octolo/js-overlay/style.css";',
       "",
       `const config = ${configJson};`,
       `const options = ${optionsJson};`,
@@ -175,12 +183,13 @@ function createFrameworkCode(framework, title, config, options) {
       "  components: { DynamicForm },",
       '  template: `<DynamicForm :config="config" :options="options" />`,',
       "  data: () => ({ config, options })",
-      '}).mount("#app");'
+      "}).use(createTooltipPlugin()).mount(\"#app\");"
     ].join("\n");
   }
   return [
     'import { renderForm } from "@octolo/js-dynamic-form";',
     'import "@octolo/js-dynamic-form/style.css";',
+    'import "@octolo/js-overlay/style.css";',
     "",
     `const config = ${configJson};`,
     `const options = ${optionsJson};`,
@@ -434,12 +443,19 @@ export function initializePresetPage(demoShell, presets) {
     applyUnicodeOption(node, options);
   }
 
+  function revealTooltip(node) {
+    if (node.hideTooltip === true || node.hideLabel === true || node.tooltip) return;
+    const help = typeof node.help === "string" ? node.help.trim() : "";
+    if (help) node.tooltip = help;
+  }
+
   function playgroundConfig() {
     const config = structuredClone(currentConfig());
     const options = demoShell.getBuilderOptions();
     visitConfigNodes(config.fields, (node) => {
       applyDisplayOptions(node, options);
       applyFieldOptions(node, options);
+      revealTooltip(node);
     });
     return config;
   }
@@ -576,7 +592,8 @@ export function initializePresetPage(demoShell, presets) {
     builderMount = mount;
     builder = globalThis.JSDynamicFormBuilder.createFormBuilder(mount, initial, {
       preview: false,
-      structureTitle: preset.title
+      structureTitle: preset.title,
+      colorScheme: document.documentElement.dataset.demoScheme ?? "auto"
     });
     builderMount.addEventListener("formbuilder:change", onBuilderChange);
     refreshPlayground = () => {
@@ -646,6 +663,10 @@ export function initializePresetPage(demoShell, presets) {
   });
   document.addEventListener("jdf-demo:schemechange", () => {
     if (currentPreset) refreshPlayground();
+    if (!builder) return;
+    builder.setAppearance({
+      colorScheme: document.documentElement.dataset.demoScheme ?? "auto"
+    });
   });
   try {
     renderPreset(initialPreset);

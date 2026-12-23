@@ -22,7 +22,8 @@
     "browser"
   ],
   "dependencies": {
-    "@octolo/js-dynamic-form": "^0.2.1"
+    "@octolo/js-dynamic-form": "^0.2.1",
+    "@octolo/js-overlay": "^0.7.0"
   },
   "license": "MIT",
   "sideEffects": true

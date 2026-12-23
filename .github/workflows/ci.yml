@@ -14,14 +14,34 @@ jobs:
   lint:
     name: Lint and typecheck
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: js-dynamic-form
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          path: js-dynamic-form
+      - uses: actions/checkout@v6
+        with:
+          repository: octolo/js-ui
+          path: js-ui
+      - uses: actions/checkout@v6
+        with:
+          repository: octolo/js-builder
+          path: js-builder
       - name: Set up Node.js 24
         uses: actions/setup-node@v6
         with:
           node-version: "24"
-          cache: npm
+      - run: npm ci
+        working-directory: js-ui
+      - run: npm run build
+        working-directory: js-ui
+      - run: npm ci
+        working-directory: js-builder
+      - run: npm run build
+        working-directory: js-builder
       - name: Install dependencies
         run: npm ci
       - name: Check committed browser bundles
@@ -36,6 +56,9 @@ jobs:
   tests:
     name: Unit tests (Node.js ${{ matrix.node-version }})
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: js-dynamic-form
     strategy:
       fail-fast: false
       matrix:
@@ -43,11 +66,28 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          path: js-dynamic-form
+      - uses: actions/checkout@v6
+        with:
+          repository: octolo/js-ui
+          path: js-ui
+      - uses: actions/checkout@v6
+        with:
+          repository: octolo/js-builder
+          path: js-builder
       - name: Set up build Node.js
         uses: actions/setup-node@v6
         with:
           node-version: "24"
-          cache: npm
+      - run: npm ci
+        working-directory: js-ui
+      - run: npm run build
+        working-directory: js-ui
+      - run: npm ci
+        working-directory: js-builder
+      - run: npm run build
+        working-directory: js-builder
       - name: Install dependencies
         run: npm ci
       - name: Build packages
@@ -62,14 +102,34 @@ jobs:
   browser:
     name: Browser tests
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: js-dynamic-form
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          path: js-dynamic-form
+      - uses: actions/checkout@v6
+        with:
+          repository: octolo/js-ui
+          path: js-ui
+      - uses: actions/checkout@v6
+        with:
+          repository: octolo/js-builder
+          path: js-builder
       - name: Set up Node.js 24
         uses: actions/setup-node@v6
         with:
           node-version: "24"
-          cache: npm
+      - run: npm ci
+        working-directory: js-ui
+      - run: npm run build
+        working-directory: js-ui
+      - run: npm ci
+        working-directory: js-builder
+      - run: npm run build
+        working-directory: js-builder
       - name: Install dependencies
         run: npm ci
       - name: Install browsers
@@ -86,21 +146,41 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: browser-test-results
-          path: test-results/
+          path: js-dynamic-form/test-results/
           if-no-files-found: ignore
 
   package:
     name: Check npm packages
     needs: [lint, tests, browser]
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: js-dynamic-form
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          path: js-dynamic-form
+      - uses: actions/checkout@v6
+        with:
+          repository: octolo/js-ui
+          path: js-ui
+      - uses: actions/checkout@v6
+        with:
+          repository: octolo/js-builder
+          path: js-builder
       - name: Set up Node.js 24
         uses: actions/setup-node@v6
         with:
           node-version: "24"
-          cache: npm
+      - run: npm ci
+        working-directory: js-ui
+      - run: npm run build
+        working-directory: js-ui
+      - run: npm ci
+        working-directory: js-builder
+      - run: npm run build
+        working-directory: js-builder
       - name: Install dependencies
         run: npm ci
       - name: Build packages and examples

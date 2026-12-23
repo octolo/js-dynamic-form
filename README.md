@@ -25,6 +25,7 @@ Le CSS n’est jamais injecté. Chaque page ou application le charge elle-même 
 
 ```js
 import "@octolo/js-dynamic-form/style.css";
+import "@octolo/js-overlay/style.css";
 ```
 
 `style.css` importe la structure, le thème par défaut et Glass. Le thème se

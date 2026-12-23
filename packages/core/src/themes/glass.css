@@ -3,18 +3,20 @@
 /* Glass theme: frosted control surfaces, translucent fill, soft radius.
    Select it with data-jdf-theme="glass". The form canvas stays clear. */
 .jdf-form[data-jdf-theme="glass"] {
+  /* js-ui:glass-tokens:start */
   --jdf-radius: var(--jdf-custom-radius, 0.75rem);
-  --jdf-radius-small: 0.5rem;
-  --jdf-radius-large: 1rem;
   --jdf-glass-bg-alpha: 48%;
   --jdf-glass-border-alpha: 62%;
   --jdf-glass-hover-alpha: 8%;
+  --jdf-glass-blur: blur(18px) saturate(1.8);
+/* js-ui:glass-tokens:end */
+  --jdf-radius-small: 0.5rem;
+  --jdf-radius-large: 1rem;
   --jdf-theme-background: color-mix(in srgb, var(--jdf-theme-color) var(--jdf-glass-bg-alpha), transparent);
   --jdf-theme-border: rgb(255 255 255 / 62%);
   --jdf-theme-border-soft: rgb(28 25 23 / 14%);
   --jdf-theme-hover: rgb(28 25 23 / 8%);
   --jdf-theme-file-button: color-mix(in srgb, var(--jdf-theme-color) 55%, transparent);
-  --jdf-glass-blur: blur(18px) saturate(1.8);
   --jdf-glass-highlight: rgb(255 255 255 / 70%);
   --jdf-glass-shadow:
     0 10px 28px rgb(0 0 0 / 16%),
@@ -27,18 +29,26 @@
   textarea
 ):not(:where(.jdf-control-frame *, .jdf-tags-control *, .jdf-multiselect *, .jdf-dual *)),
 .jdf-form[data-jdf-theme="glass"] .jdf-select-api-button:not(:where(.jdf-control-frame *)),
-.jdf-form[data-jdf-theme="glass"] .jdf-select-api-panel,
 .jdf-form[data-jdf-theme="glass"] .jdf-tags-control:not(:where(.jdf-control-frame *)),
 .jdf-form[data-jdf-theme="glass"] .jdf-control-frame,
-.jdf-form[data-jdf-theme="glass"] .jdf-phone-menu,
 .jdf-form[data-jdf-theme="glass"] .jdf-dropzone,
 .jdf-form[data-jdf-theme="glass"] .jdf-dual,
 .jdf-form[data-jdf-theme="glass"] .jdf-multiselect,
-.jdf-form[data-jdf-theme="glass"] .jdf-address-results,
-.jdf-form[data-jdf-theme="glass"] .jdf-autocomplete-options,
 .jdf-form[data-jdf-theme="glass"] [data-repeatable-field-remove],
 .jdf-form[data-jdf-theme="glass"] [data-repeater-remove],
 .jdf-form[data-jdf-theme="glass"] .jdf-move {
+  -webkit-backdrop-filter: var(--jdf-glass-blur);
+  backdrop-filter: var(--jdf-glass-blur);
+  box-shadow: var(--jdf-glass-shadow);
+}
+
+/* List panels live in js-overlay popovers; keep glass chrome on the popover only. */
+.jdf-form[data-jdf-theme="glass"] :is(
+  .jdf-select-api-panel,
+  .jdf-phone-menu,
+  .jdf-address-results,
+  .jdf-autocomplete-options
+):not(:where(.jso-popover *)) {
   -webkit-backdrop-filter: var(--jdf-glass-blur);
   backdrop-filter: var(--jdf-glass-blur);
   box-shadow: var(--jdf-glass-shadow);
@@ -52,8 +62,8 @@
   backdrop-filter: none;
 }
 
-.jdf-form[data-jdf-theme="glass"] .jdf-phone-menu,
-.jdf-form[data-jdf-theme="glass"] .jdf-phone-search {
+.jdf-form[data-jdf-theme="glass"] .jdf-phone-menu:not(:where(.jso-popover *)),
+.jdf-form[data-jdf-theme="glass"] .jdf-phone-search:not(:where(.jso-popover *)) {
   background: color-mix(in srgb, var(--jdf-theme-color) 88%, transparent);
 }
 

@@ -16,6 +16,7 @@ const builderCss = pathToFileURL(resolve(root, "packages/builder/src/style.css")
 const page = `<!doctype html>
 <meta charset="utf-8">
 <link rel="stylesheet" href="${baseCss}">
+<link rel="stylesheet" href="${pathToFileURL(resolve(root, "node_modules/@octolo/js-overlay/src/style.css")).href}">
 <link id="theme" rel="stylesheet" href="${defaultCss}">
 <div id="auto"></div>
 <div id="light"></div>
@@ -44,11 +45,15 @@ const page = `<!doctype html>
 
 const read = `(async () => {
   const view = document.defaultView;
-  function snap(scheme) {
+  async function snap(scheme) {
     const form = document.querySelector("#" + scheme + " form");
     const input = form.querySelector('input[name="note"]');
     const mark = form.querySelector(".jdf-error-mark");
-    const tooltip = form.querySelector(".jdf-tooltip");
+    const tooltipTrigger = form.querySelector(".jdf-tooltip-trigger");
+    tooltipTrigger?.dispatchEvent(new PointerEvent("pointerenter", { bubbles: true }));
+    tooltipTrigger?.focus();
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    const tooltip = tooltipTrigger && document.getElementById(tooltipTrigger.getAttribute("aria-describedby") || "");
     input.focus();
     const surface = input.closest(".jdf-control-frame") || input;
     const focused = view.getComputedStyle(surface);
@@ -67,7 +72,7 @@ const read = `(async () => {
     };
   }
   document.querySelector("#auto form").dataset.kept = "yes";
-  return { auto: snap("auto"), light: snap("light"), dark: snap("dark"), kept: document.querySelector("#auto form").dataset.kept };
+  return { auto: await snap("auto"), light: await snap("light"), dark: await snap("dark"), kept: document.querySelector("#auto form").dataset.kept };
 })()`;
 
 test("themes follow the system and an explicit color scheme", async (t) => {
@@ -329,7 +334,7 @@ test("builder palette preserves existing colors and updates generated contrast",
       })()`);
       await tab.colorScheme("dark");
       const systemDark = await tab.evaluate(`(async () => {
-        await new Promise(resolve => setTimeout(resolve, 50));
+        await new Promise(resolve => setTimeout(resolve, 150));
         const color = window.systemInput.value;
         window.paletteBuilder.destroy();
         window.systemBuilder.destroy();

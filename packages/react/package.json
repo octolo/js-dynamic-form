@@ -20,7 +20,8 @@
     "dist"
   ],
   "dependencies": {
-    "@octolo/js-dynamic-form": "^0.2.1"
+    "@octolo/js-dynamic-form": "^0.2.1",
+    "@octolo/js-overlay-react": "^0.7.0"
   },
   "peerDependencies": {
     "react": ">=18",

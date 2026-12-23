@@ -4,6 +4,7 @@ import { attribute, isHttpRequestUrl, optionalAttribute, safeColor, safeFetchUrl
 import { escapeHtml } from "./text.ts";
 import { pathValue } from "./path.ts";
 import type { FieldView } from "./types.ts";
+import { closePanel, destroyPanel, mountPanel, openPanel, panelPopover } from "./panels.ts";
 import { syncClearActions } from "./read.ts";
 
 let detailsSerial = 0;
@@ -414,6 +415,7 @@ function fillSelectApi(widget: HTMLElement, body: unknown): void {
   retainSelections(select, previous);
   widget.dataset.selectApiState = "ready";
   if (!widget.dataset.searchParam) filterSelectApi(widget);
+  ensureSelectApiPanel(widget);
   syncSelectApi(widget);
 }
 
@@ -421,6 +423,7 @@ function failSelectApi(widget: HTMLElement): void {
   const select = querySelect(widget);
   if (!select?.isConnected) return;
   widget.dataset.selectApiState = "error";
+  ensureSelectApiPanel(widget);
   if (isTagsWidget(widget)) {
     for (const option of [...select.options]) {
       if (!option.value) option.remove();
@@ -488,9 +491,32 @@ function loadSelectApi(widget: HTMLElement, query = ""): void {
     });
 }
 
+function selectApiPanelTrigger(widget: HTMLElement): HTMLElement | undefined {
+  const toggle = widget.querySelector("[data-select-api-toggle]");
+  if (toggle instanceof HTMLElement) return toggle;
+  const control = widget.querySelector(".jdf-tags-control");
+  if (!(control instanceof HTMLElement)) return undefined;
+  const existing = control.querySelector("[data-jdf-panel-anchor]");
+  if (existing instanceof HTMLElement) return existing;
+  const anchor = widget.ownerDocument.createElement("button");
+  anchor.type = "button";
+  anchor.tabIndex = -1;
+  anchor.dataset.jdfPanelAnchor = "";
+  anchor.setAttribute("aria-hidden", "true");
+  control.append(anchor);
+  return anchor;
+}
+
+function ensureSelectApiPanel(widget: HTMLElement): void {
+  const panel = widget.querySelector("[data-select-api-panel]");
+  if (!(panel instanceof HTMLElement) || panelPopover(panel)) return;
+  mountPanel(panel, "Liste", widget, selectApiPanelTrigger(widget));
+}
+
 export function mountSelectApis(root: ParentNode): void {
   for (const widget of root.querySelectorAll("[data-select-api]")) {
     if (!(widget instanceof HTMLElement)) continue;
+    ensureSelectApiPanel(widget);
     if (widget.dataset.selectApiState === "ready") {
       syncSelectApi(widget);
       continue;
@@ -526,7 +552,7 @@ function setSelectApiExpanded(widget: HTMLElement, expanded: boolean): void {
 export function closeSelectApi(widget: HTMLElement): void {
   const panel = widget.querySelector("[data-select-api-panel]");
   if (!(panel instanceof HTMLElement)) return;
-  panel.hidden = true;
+  closePanel(panel);
   setSelectApiExpanded(widget, false);
 }
 
@@ -540,14 +566,16 @@ export function openSelectApi(widget: HTMLElement): void {
   const form = widget.closest("form");
   const select = querySelect(widget);
   if (!(panel instanceof HTMLElement) || !(form instanceof HTMLFormElement) || select?.disabled) return;
-  if (!panel.hidden) {
+  ensureSelectApiPanel(widget);
+  if (panelPopover(panel)?.isOpen()) {
+    openPanel(panel);
     focusSelectApiSearch(widget);
     return;
   }
   for (const other of form.querySelectorAll("[data-select-api]")) {
     if (other !== widget && other instanceof HTMLElement) closeSelectApi(other);
   }
-  panel.hidden = false;
+  openPanel(panel);
   setSelectApiExpanded(widget, true);
   focusSelectApiSearch(widget);
 }
@@ -555,8 +583,14 @@ export function openSelectApi(widget: HTMLElement): void {
 export function toggleSelectApi(widget: HTMLElement): void {
   const panel = widget.querySelector("[data-select-api-panel]");
   if (!(panel instanceof HTMLElement)) return;
-  if (panel.hidden) openSelectApi(widget);
-  else closeSelectApi(widget);
+  ensureSelectApiPanel(widget);
+  if (panelPopover(panel)?.isOpen()) {
+    openPanel(panel);
+    setSelectApiExpanded(widget, true);
+    focusSelectApiSearch(widget);
+    return;
+  }
+  closeSelectApi(widget);
 }
 
 export function chooseSelectApi(widget: HTMLElement, value: string | undefined): void {
@@ -636,5 +670,8 @@ export function releaseSelectApi(form: HTMLFormElement): void {
     selectApiTokens.delete(widget);
     selectApiControllers.get(widget)?.abort();
     selectApiControllers.delete(widget);
+    const panel = widget.querySelector("[data-select-api-panel]");
+    if (panel instanceof HTMLElement) destroyPanel(panel);
+    widget.querySelector("[data-jdf-panel-anchor]")?.remove();
   }
 }

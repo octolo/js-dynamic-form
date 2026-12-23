@@ -4,6 +4,8 @@ import { mkdir, rm } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+await import("./sync-ui-css.js");
+
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const core = resolve(root, "packages/core");
 const builder = resolve(root, "packages/builder");
@@ -243,7 +245,7 @@ await esbuild.build({
   platform: "neutral",
   target: "es2022",
   jsx: "automatic",
-  external: ["@octolo/js-dynamic-form", "react", "react-dom", "react/jsx-runtime", "react/jsx-dev-runtime"],
+  external: ["@octolo/js-dynamic-form", "@octolo/js-overlay", "@octolo/js-overlay-react", "react", "react-dom", "react/jsx-runtime", "react/jsx-dev-runtime"],
   sourcemap: true,
   logLevel: "warning"
 });
@@ -259,7 +261,7 @@ await esbuild.build({
   format: "esm",
   platform: "neutral",
   target: "es2022",
-  external: ["@octolo/js-dynamic-form", "vue"],
+  external: ["@octolo/js-dynamic-form", "@octolo/js-overlay", "@octolo/js-overlay-vue", "vue"],
   sourcemap: true,
   logLevel: "warning"
 });

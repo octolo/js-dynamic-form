@@ -9,6 +9,7 @@ npm install @octolo/js-dynamic-form @octolo/js-dynamic-form-web-component
 ```
 
 ```html
+<link rel="stylesheet" href="node_modules/@octolo/js-overlay/style.css">
 <link rel="stylesheet" href="node_modules/@octolo/js-dynamic-form/base.css">
 <link rel="stylesheet" href="node_modules/@octolo/js-dynamic-form/themes/default.css">
 <js-dynamic-form></js-dynamic-form>

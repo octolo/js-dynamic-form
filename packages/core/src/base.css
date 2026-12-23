@@ -64,46 +64,11 @@
   outline-offset: 2px;
 }
 
-.jdf-form .jdf-tooltip-icon::before {
-  content: "i";
+.jdf-form .jdf-tooltip-icon {
   font-family: Georgia, "Times New Roman", serif;
   font-style: italic;
-}
-
-.jdf-form .jdf-tooltip {
-  position: absolute;
-  z-index: 20;
-  top: calc(100% + 0.35rem);
-  left: 0;
-  box-sizing: border-box;
-  width: max-content;
-  max-width: min(18rem, 70vw);
-  padding: 0.4rem 0.6rem;
-  border-radius: 0.25rem;
-  background: var(--jdf-tooltip-color, var(--jdf-info, #0969da));
-  color: var(--jdf-tooltip-text, #fff);
-  font-family: inherit;
-  font-size: 0.75rem;
-  font-weight: 400;
-  font-style: normal;
-  line-height: 1.35;
-  letter-spacing: normal;
-  text-align: start;
-  white-space: normal;
-  pointer-events: none;
-  visibility: hidden;
-  opacity: 0;
-  transition: visibility 0s linear, opacity 0s linear;
-  transition-delay: 0s;
-  box-shadow: 0 0.35rem 1rem color-mix(in oklch, var(--jdf-tooltip-color, var(--jdf-info, #0969da)), transparent 55%);
-}
-
-.jdf-form .jdf-labelled:hover > .jdf-tooltip,
-.jdf-form .jdf-labelled:focus-within > .jdf-tooltip,
-.jdf-form .jdf-tooltip-trigger[aria-expanded="true"] + .jdf-tooltip {
-  visibility: visible;
-  opacity: 1;
-  transition-delay: var(--jdf-tooltip-delay, 100ms);
+  font-weight: 700;
+  line-height: 1;
 }
 
 .jdf-form [data-field] input:not([type="checkbox"], [type="radio"]),
@@ -233,6 +198,11 @@
   align-items: stretch;
   width: 100%;
   min-width: 0;
+}
+
+/* Glass backdrop-filter makes the frame a containing block, so an open popover needs visible overflow. */
+.jdf-form .jdf-control-frame:has(.jso-popover:not([hidden])) {
+  overflow: visible;
 }
 
 .jdf-form .jdf-combined-main {
@@ -950,6 +920,11 @@
   overflow-y: auto;
 }
 
+.jdf-form .jdf-select-api:is([data-truncate="all"], [data-truncate="list"]) .jdf-select-api-options {
+  /* overflow:hidden drops the automatic minimum, so keep truncated rows at their text height. */
+  grid-auto-rows: minmax(min-content, auto);
+}
+
 .jdf-form .jdf-select-api-options button {
   width: 100%;
   text-align: left;
@@ -1027,6 +1002,7 @@
 }
 
 .jdf-form .jdf-tags-control {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1035,6 +1011,16 @@
   min-height: var(--jdf-control-height, 2.75rem);
   padding: 0.3rem;
   cursor: text;
+}
+
+.jdf-form .jdf-tags-control > [data-jdf-panel-anchor] {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .jdf-form .jdf-tags {
@@ -2310,4 +2296,30 @@
 .jdf-form [data-repeater-item][data-jdf-hidden],
 .jdf-form .jdf-repeatable-field-item[data-jdf-hidden]:not([data-jdf-shown]) {
   display: none;
+}
+
+/* Overlay owns the surface; nested list chrome would double the background. */
+.jso-popover:has(:is(.jdf-phone-menu, .jdf-select-api-panel, .jdf-autocomplete-options, .jdf-address-results)) {
+  overflow: hidden;
+}
+
+.jso-popover :is(.jdf-phone-menu, .jdf-select-api-panel, .jdf-autocomplete-options, .jdf-address-results) {
+  position: static;
+  top: auto;
+  right: auto;
+  left: auto;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.jso-popover .jdf-phone-search {
+  background: transparent;
 }

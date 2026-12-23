@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Ref } from "react";
 import { createField, destroyForm, readForm, renderForm } from "@octolo/js-dynamic-form";
 import type { FieldConfig, FormConfig, FormOptions, FormValue, FormValues } from "@octolo/js-dynamic-form";
+import { useTooltipDiscovery } from "@octolo/js-overlay-react";
 
 export interface DynamicFormProps {
   config: FormConfig;
@@ -19,6 +20,7 @@ function assignRef(ref: Ref<HTMLFormElement> | undefined, form: HTMLFormElement 
 
 export function DynamicForm({ config, options, className, onChange, onSubmit, formRef }: DynamicFormProps) {
   const host = useRef<HTMLDivElement>(null);
+  useTooltipDiscovery(host);
   const onChangeRef = useRef(onChange);
   const onSubmitRef = useRef(onSubmit);
   const formRefRef = useRef(formRef);
@@ -135,6 +137,7 @@ export function DynamicField(props: DynamicFieldProps) {
   const field = props.field;
   const formOptions = props.formOptions;
   const host = useRef<HTMLDivElement>(null);
+  useTooltipDiscovery(host);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const resolved = resolveField(field, fieldAttributes(props));

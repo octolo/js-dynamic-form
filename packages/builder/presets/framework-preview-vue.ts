@@ -1,4 +1,5 @@
 import { createApp, h, reactive } from "vue";
+import { createTooltipPlugin } from "@octolo/js-overlay-vue";
 import { DynamicForm } from "../../vue/src/index.ts";
 import type {
   FrameworkFormPreviewConfig,
@@ -18,6 +19,7 @@ export function mountPreview(
       });
     }
   });
+  app.use(createTooltipPlugin());
   app.mount(host);
   return {
     update(nextConfig) {

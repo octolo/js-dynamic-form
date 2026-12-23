@@ -45,9 +45,9 @@ const sample = `(async () => {
     const classicButton = classic.querySelector(".jdf-select-api-button");
     const panel = classic.querySelector("[data-select-api-panel]");
     const panelSearch = classic.querySelector(".jdf-select-api-panel-search");
-    panel.hidden = false;
+    classicButton.click();
     const panelHeight = snap(panelSearch).height;
-    panel.hidden = true;
+    classicButton.click();
     const tags = field("tags");
     const tagsControl = tags.querySelector(".jdf-tags-control");
     const tagsSearch = tags.querySelector("[data-select-api-search]");
@@ -125,6 +125,7 @@ function page() {
   return `<!doctype html>
 <meta charset="utf-8">
 <link rel="stylesheet" href="${baseCss}">
+<link rel="stylesheet" href="${pathToFileURL(resolve(root, "node_modules/@octolo/js-overlay/src/style.css")).href}">
 <link rel="stylesheet" href="${defaultCss}">
 <link rel="stylesheet" href="${glassCss}">
 <div id="small"></div>

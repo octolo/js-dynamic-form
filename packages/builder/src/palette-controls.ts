@@ -1,6 +1,6 @@
 import { contrastColor, createSemanticPalette } from "@octolo/js-dynamic-form";
-import { contrastingColor, mixColor, parseHexColor } from "./palette.ts";
-import type { RGB } from "./palette.ts";
+import { createSurfacePalette, parseHexColor, toHex } from "./palette.ts";
+import type { RGB, SurfacePalette } from "./palette.ts";
 import type { BuilderView, FormPalette } from "./types.ts";
 
 const fields = [
@@ -20,7 +20,7 @@ export function paletteFields() {
 }
 
 function hex(color: RGB): string {
-  return `#${color.map(value => value.toString(16).padStart(2, "0")).join("")}`;
+  return toHex(color);
 }
 
 export function bindPalette(view: BuilderView, form: HTMLFormElement) {
@@ -107,14 +107,29 @@ export function bindPalette(view: BuilderView, form: HTMLFormElement) {
     palette["--jdf-theme-contrast"] = contrastColor(hex(background));
     Object.assign(palette, createSemanticPalette(hex(background)));
     if (!base) return;
-    const text = secondary ?? base;
-    const surface = secondary ? mixColor(base, secondary, 0.7) : base;
-    palette["--jdf-theme-border"] = selected.get("paletteBorder") || contrastingColor(surface, background, 3);
-    palette["--jdf-theme-text"] = selected.get("paletteText") || contrastingColor(text, background);
-    palette["--jdf-theme-hover"] = selected.get("paletteHover") || contrastingColor(surface, background, 1.5);
-    const hover = parseHexColor(palette["--jdf-theme-hover"]);
-    if (!hover) throw new TypeError("Invalid palette hover color");
-    palette["--jdf-hover-text"] = selected.get("paletteHoverText") || contrastingColor(text, hover);
+    const style: SurfacePalette = { background: backgroundValue };
+    const borderColor = selected.get("paletteBorder");
+    const color = selected.get("paletteText");
+    const hoverBackground = selected.get("paletteHover");
+    const hoverColor = selected.get("paletteHoverText");
+    if (borderColor) style.borderColor = borderColor;
+    if (color) style.color = color;
+    if (hoverBackground) style.hoverBackground = hoverBackground;
+    if (hoverColor) style.hoverColor = hoverColor;
+    const generated = createSurfacePalette(
+      style,
+      hex(base),
+      secondary ? hex(secondary) : "",
+      (background, overlay) => {
+        const parsed = parseHexColor(overlay || background);
+        if (!parsed) throw new TypeError(`Invalid palette color: ${overlay || background}`);
+        return parsed;
+      }
+    );
+    if (generated.borderColor) palette["--jdf-theme-border"] = generated.borderColor;
+    if (generated.color) palette["--jdf-theme-text"] = generated.color;
+    if (generated.hoverBackground) palette["--jdf-theme-hover"] = generated.hoverBackground;
+    if (generated.hoverColor) palette["--jdf-hover-text"] = generated.hoverColor;
   }
 
   function applyPaletteOverrides(palette: FormPalette): void {

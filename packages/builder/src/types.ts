@@ -62,6 +62,7 @@ export interface FormBuilder {
   setRepeatable(enabled: boolean): void;
   setFieldPeriod(enabled: boolean): void;
   setUnicodeServices(enabled: boolean): void;
+  setAppearance(options?: FormBuilderOptions): void;
   destroy(): void;
 }
 
@@ -231,10 +232,13 @@ export interface InsertTarget {
 export interface EditSession {
   editing: EditTarget | null;
   insert: InsertTarget | null;
-  dialog: HTMLDialogElement;
+  dialog: import("./overlay-dialog.ts").EditorDialog;
   editorForm: HTMLFormElement;
   editorFields: HTMLElement;
   container: HTMLElement;
+  addPopover?: import("@octolo/js-overlay").Popover;
+  addButton?: HTMLElement;
+  overlayAppearance?: () => import("./overlay-dialog.ts").BuilderOverlayAppearance;
 }
 
 export interface BuilderView {

@@ -1,3 +1,4 @@
+/* js-builder:demo-tokens:start */
 :root {
   color-scheme: light dark;
   --demo-bg: #f3f5f9;
@@ -11,30 +12,6 @@
   --demo-on-accent: #fff;
   --demo-shadow: 0 18px 48px rgb(34 45 70 / 9%);
   --demo-header-height: 4.5rem;
-}
-
-:root,
-body.jdf-demo .jdfb {
-  --jdfb-page: var(--demo-bg);
-  --jdfb-text: var(--demo-text);
-  --jdfb-muted: var(--demo-muted);
-  --jdfb-surface: var(--demo-surface-soft);
-  --jdfb-surface-strong: var(--demo-surface);
-  --jdfb-border: var(--demo-border);
-  --jdfb-border-strong: var(--demo-border);
-  --jdfb-line: var(--demo-border);
-  --jdfb-hover: var(--demo-accent-soft);
-  --jdfb-mark: var(--demo-accent);
-  --jdfb-accent: var(--demo-accent);
-  --jdfb-outline: var(--demo-border);
-  --jdfb-danger-surface: color-mix(in srgb, #b42318 18%, var(--demo-surface));
-  --jdfb-note: var(--demo-muted);
-  --jdfb-code: var(--demo-surface-soft);
-  --jdfb-overlay: rgb(0 0 0 / 40%);
-}
-
-body.jdf-demo .jdfb {
-  color-scheme: inherit;
 }
 
 :root[data-demo-scheme="light"] {
@@ -72,6 +49,31 @@ body.jdf-demo .jdfb {
     --demo-on-accent: #11151e;
     --demo-shadow: 0 22px 56px rgb(0 0 0 / 32%);
   }
+}
+/* js-builder:demo-tokens:end */
+
+:root,
+body.jdf-demo .jdfb {
+  --jdfb-page: var(--demo-bg);
+  --jdfb-text: var(--demo-text);
+  --jdfb-muted: var(--demo-muted);
+  --jdfb-surface: var(--demo-surface-soft);
+  --jdfb-surface-strong: var(--demo-surface);
+  --jdfb-border: var(--demo-border);
+  --jdfb-border-strong: var(--demo-border);
+  --jdfb-line: var(--demo-border);
+  --jdfb-hover: var(--demo-accent-soft);
+  --jdfb-mark: var(--demo-accent);
+  --jdfb-accent: var(--demo-accent);
+  --jdfb-outline: var(--demo-border);
+  --jdfb-danger-surface: color-mix(in srgb, #b42318 18%, var(--demo-surface));
+  --jdfb-note: var(--demo-muted);
+  --jdfb-code: var(--demo-surface-soft);
+  --jdfb-overlay: rgb(0 0 0 / 40%);
+}
+
+body.jdf-demo .jdfb {
+  color-scheme: inherit;
 }
 
 body.jdf-demo :is(.demo-header, .demo-settings-drawer, #builder) .jdf-form {
@@ -419,30 +421,21 @@ body.jdf-demo :where(
   color: var(--demo-accent);
 }
 
-.demo-settings-backdrop {
-  position: fixed;
-  z-index: 29;
-  inset: var(--demo-header-height) 0 0;
-  border: 0;
-  background: rgb(12 17 28 / 36%);
-  cursor: default;
-}
-
 .demo-settings-drawer {
-  position: fixed;
-  z-index: 30;
-  inset: var(--demo-header-height) auto 0 0;
-  width: min(23.5rem, calc(100vw - 1rem));
   overflow: auto;
   padding: 0.65rem 0.75rem 1rem;
   border-right: 1px solid var(--demo-border);
   background: var(--demo-surface);
+  color: var(--demo-text);
   box-shadow: var(--demo-shadow);
 }
 
-.demo-settings-drawer[hidden],
-.demo-settings-backdrop[hidden] {
-  display: none;
+body.jdf-demo .jso-drawer:has(.demo-settings-drawer) {
+  background: var(--demo-surface);
+  background-color: var(--demo-surface);
+  color: var(--demo-text);
+  border-color: var(--demo-border);
+  box-shadow: var(--demo-shadow);
 }
 
 .demo-drawer-heading {

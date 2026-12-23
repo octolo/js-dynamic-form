@@ -7,6 +7,7 @@ Il utilise `@octolo/js-dynamic-form` pour afficher l’aperçu réel.
 import { createFormBuilder } from "@octolo/js-dynamic-form-builder";
 import "@octolo/js-dynamic-form/style.css";
 import "@octolo/js-dynamic-form-builder/style.css";
+import "@octolo/js-overlay/style.css";
 
 const builder = createFormBuilder(document.querySelector("#builder"), {
   name: "Contact",

@@ -299,8 +299,6 @@ body {
 }
 
 .jdfb-add-menu {
-  position: absolute;
-  z-index: 6;
   display: grid;
   min-width: 9.5rem;
   padding: 0.3rem;
@@ -384,12 +382,7 @@ body {
 
 .jdfb-dialog {
   width: min(34rem, calc(100% - 2rem));
-  border: 1px solid var(--jdfb-outline);
-  border-radius: 0.5rem;
-}
-
-.jdfb-dialog::backdrop {
-  background: var(--jdfb-overlay);
+  padding: 1rem;
 }
 
 .jdfb-dialog label {

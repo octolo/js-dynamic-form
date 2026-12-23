@@ -5,6 +5,7 @@ import { nameFields, syncClearActions } from "./read.ts";
 import { refreshErrors } from "./validation.ts";
 import { applyVisibility } from "./visibility.ts";
 import { mountPeriods, releasePeriods } from "./widgets/period.ts";
+import { mountTooltips } from "./tooltips.ts";
 import { mountWidgets, releaseWidgets } from "./widget-hosts.ts";
 
 export function positiveInteger(value: unknown, fallback: number): number;
@@ -143,6 +144,7 @@ export function addRepeatableItem(form: HTMLFormElement, button: HTMLElement): v
   applyVisibility(form);
   syncClearActions(repeatable);
   refreshErrors(form);
+  mountTooltips(form);
 }
 
 export function removeRepeatableItem(form: HTMLFormElement, button: HTMLElement): void {
@@ -156,6 +158,7 @@ export function removeRepeatableItem(form: HTMLFormElement, button: HTMLElement)
   updateRepeatableField(repeatable);
   normalizeExclusiveServices(repeatable, true);
   refreshErrors(form);
+  mountTooltips(form);
 }
 
 export function addRepeaterItem(form: HTMLFormElement, button: HTMLElement): void {
@@ -179,6 +182,7 @@ export function addRepeaterItem(form: HTMLFormElement, button: HTMLElement): voi
   applyVisibility(form);
   syncClearActions(repeater);
   refreshErrors(form);
+  mountTooltips(form);
 }
 
 export function moveRepeatableItem(form: HTMLFormElement, button: HTMLElement, direction: -1 | 1): void {
@@ -218,4 +222,5 @@ export function removeRepeaterItem(form: HTMLFormElement, button: HTMLElement): 
   nameFields(form);
   updateRepeater(repeater);
   refreshErrors(form);
+  mountTooltips(form);
 }

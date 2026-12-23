@@ -4,18 +4,33 @@ import type { BuilderApi, BuilderView, FormBuilderOptions, FormBuilderTheme, The
 import { formControl } from "./builder-view.ts";
 import { bindPalette, paletteFields } from "./palette-controls.ts";
 
+function isOverlayStylesheet(href: string): boolean {
+  return href.includes("/js-overlay/") || href.includes("@octolo/js-overlay/");
+}
+
+function formShadowStyles(styles: HTMLLinkElement[]): string[] {
+  const hrefs = styles.map(link => link.href).filter(href => !isOverlayStylesheet(href));
+  const base = hrefs.find(href => href.endsWith("/base.css"));
+  const theme = hrefs.find(href => /\/themes\/[^/]+\.css$/.test(href));
+  const defaultTheme = theme?.replace(/\/themes\/[^/]+\.css$/, "/themes/default.css");
+  if (base && defaultTheme) {
+    const palette = hrefs.find(href => href.endsWith("/palette.css"))
+      ?? defaultTheme.replace(/\/themes\/default\.css$/, "/themes/palette.css");
+    const glassTheme = defaultTheme.replace(/\/themes\/default\.css$/, "/themes/glass.css");
+    return [base, palette, defaultTheme, glassTheme];
+  }
+  const styleSheet = hrefs.find(href =>
+    href.endsWith("/style.css") && !href.includes("/builder/")
+  );
+  return styleSheet ? [styleSheet] : [];
+}
+
 export function defaultThemeRoot(host: HTMLElement) {
   const shadow = host.attachShadow({ mode: "open" });
   const styles = [...document.querySelectorAll("link[rel='stylesheet']")].filter(
     (link): link is HTMLLinkElement => link instanceof HTMLLinkElement
   );
-  const styleSheet = styles.find(link => link.href.endsWith("/style.css"))?.href;
-  const base = styles.find(link => link.href.endsWith("/base.css"))?.href;
-  const defaultTheme = styles.find(link => /\/themes\/[^/]+\.css$/.test(link.href))?.href
-    .replace(/\/themes\/[^/]+\.css$/, "/themes/default.css");
-  const glassTheme = defaultTheme?.replace(/\/themes\/default\.css$/, "/themes/glass.css");
-  for (const href of styleSheet ? [styleSheet] : [base, defaultTheme, glassTheme]) {
-    if (!href) continue;
+  for (const href of formShadowStyles(styles)) {
     const link = document.createElement("link");
     link.rel = "stylesheet";
     link.href = href;

@@ -6,7 +6,7 @@ monte le cœur dans un effet client et ne lit ni `window` ni `document`
 pendant le rendu serveur.
 
 ```bash
-npm install @octolo/js-dynamic-form @octolo/js-dynamic-form-react react react-dom
+npm install @octolo/js-dynamic-form @octolo/js-dynamic-form-react @octolo/js-overlay-react react react-dom
 ```
 
 Le CSS du cœur reste à charger par l’application :
@@ -14,6 +14,7 @@ Le CSS du cœur reste à charger par l’application :
 ```js
 import "@octolo/js-dynamic-form/base.css";
 import "@octolo/js-dynamic-form/themes/default.css";
+import "@octolo/js-overlay/style.css";
 ```
 
 ```tsx

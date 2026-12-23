@@ -11,6 +11,7 @@ import {
   saveRepeater
 } from "./model.ts";
 import type { BuilderApi, EditableConfig, EditableNode, EditSession } from "./types.ts";
+import { createPopover } from "@octolo/js-overlay";
 import {
   FIELD_TYPES,
   checkboxInput,
@@ -487,7 +488,7 @@ export function updatePeriodOptions(editorFields: HTMLElement) {
 }
 
 export function editorTitle(session: EditSession, isNew: boolean, createLabel: string, editLabel: string) {
-  const title = session.container.querySelector("[data-editor-title]");
+  const title = session.editorForm.querySelector("[data-editor-title]");
   if (title) title.textContent = isNew ? createLabel : editLabel;
 }
 
@@ -551,6 +552,7 @@ function addMenu(session: EditSession) {
 }
 
 export function hideAddMenu(session: EditSession) {
+  session.addPopover?.close();
   addMenu(session).hidden = true;
 }
 
@@ -573,13 +575,15 @@ export function openAddMenu(session: EditSession, button: HTMLElement, api: Buil
     }
   }
   const menu = addMenu(session);
-  const root = session.container.querySelector(".jdfb");
-  if (!(root instanceof HTMLElement)) throw new TypeError("Missing builder root");
+  session.addPopover?.destroy();
   menu.hidden = false;
-  const rootRect = root.getBoundingClientRect();
-  const buttonRect = button.getBoundingClientRect();
-  menu.style.top = `${buttonRect.bottom - rootRect.top}px`;
-  menu.style.left = `${Math.max(0, buttonRect.right - rootRect.left - menu.offsetWidth)}px`;
+  session.addButton = button;
+  session.addPopover = createPopover(button, menu, {
+    label: "Ajouter",
+    mount: session.container,
+    ...session.overlayAppearance?.()
+  });
+  session.addPopover.open();
   const first = menu.querySelector("button");
   if (first instanceof HTMLElement) first.focus();
 }

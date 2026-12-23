@@ -28,7 +28,7 @@ import {
   removeRepeaterItem
 } from "./repeatable.ts";
 import { togglePassword } from "./widgets/password.ts";
-import { closeTooltips, syncTooltipDismiss } from "./tooltips.ts";
+import { closeTooltips } from "./tooltips.ts";
 import { applyValidation, clearEditedFieldError, errorState, validateSubmission } from "./validation.ts";
 import { applyVisibility } from "./visibility.ts";
 import { applyCheckedCopies, clearFieldElement, syncCopies } from "./write.ts";
@@ -151,7 +151,6 @@ function closeOnEscape(form: HTMLFormElement): void {
     active.blur();
   }
   closeTooltips(form);
-  syncTooltipDismiss();
 }
 
 function onFormKeydown(event: KeyboardEvent): void {
@@ -161,14 +160,6 @@ function onFormKeydown(event: KeyboardEvent): void {
   if (tags && handleTagKey(event, tags)) return;
   if (event.key === "Backspace" || event.key !== "Escape") return;
   closeOnEscape(form);
-}
-
-function toggleTooltip(form: HTMLFormElement, trigger: HTMLButtonElement, event: MouseEvent): void {
-  event.preventDefault();
-  const open = trigger.getAttribute("aria-expanded") === "true";
-  closeTooltips(form);
-  if (!open) trigger.setAttribute("aria-expanded", "true");
-  syncTooltipDismiss();
 }
 
 function clearClickedField(target: Element): boolean {
@@ -181,8 +172,19 @@ function clearClickedField(target: Element): boolean {
   return true;
 }
 
+function selectApiWidget(target: Element): HTMLElement | null {
+  const nested = target.closest("[data-select-api]");
+  if (nested instanceof HTMLElement) return nested;
+  const panel = target.closest("[data-select-api-panel]");
+  if (!(panel instanceof HTMLElement)) return null;
+  const owner = [...document.querySelectorAll("[data-select-api]")].find(widget =>
+    widget instanceof HTMLElement && widget.contains(panel)
+  );
+  return owner instanceof HTMLElement ? owner : null;
+}
+
 function closeOtherSelectApis(form: HTMLFormElement, target: Element): void {
-  const clickedWidget = target.closest("[data-select-api]");
+  const clickedWidget = selectApiWidget(target);
   for (const widget of form.querySelectorAll("[data-select-api]")) {
     if (widget !== clickedWidget && widget instanceof HTMLElement) closeSelectApi(widget);
   }
@@ -204,8 +206,8 @@ function handleSelectApiClick(target: Element, event: MouseEvent): boolean {
   }
   const selectApiOption = target.closest("[data-select-api-option]");
   if (selectApiOption instanceof HTMLElement) {
-    const widget = selectApiOption.closest("[data-select-api]");
-    if (widget instanceof HTMLElement) chooseSelectApi(widget, selectApiOption.dataset.selectApiOption);
+    const widget = selectApiWidget(selectApiOption);
+    if (widget) chooseSelectApi(widget, selectApiOption.dataset.selectApiOption);
     return true;
   }
   const tagsControl = target.closest("[data-tags-control]");
@@ -262,11 +264,9 @@ function onFormClick(form: HTMLFormElement, event: MouseEvent): void {
   if (!(target instanceof Element)) return;
   const tooltipTrigger = target.closest(".jdf-tooltip-trigger");
   if (tooltipTrigger instanceof HTMLButtonElement) {
-    toggleTooltip(form, tooltipTrigger, event);
+    event.preventDefault();
     return;
   }
-  closeTooltips(form);
-  syncTooltipDismiss();
   if (clearClickedField(target)) return;
   closeOtherSelectApis(form, target);
   if (handleSelectApiClick(target, event)) return;

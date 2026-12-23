@@ -26,6 +26,7 @@ import { globalLabels, globalTemplates, globalWidgets } from "./config.ts";
 import { resolveLabels } from "./labels.ts";
 import { attribute, flag, optionalAttribute, present, safeColor, safeImageUrl, widgetSlots } from "./markup.ts";
 import { MESSAGE_KEYS, messageAttributeName } from "./messages.ts";
+import { resolveIcon } from "@octolo/js-ui";
 import { contrastColor, createSemanticPalette } from "./colors.ts";
 import { isValidCssLength } from "./css-length.ts";
 import { isTagsField, selectApiControl } from "./select-api.ts";
@@ -505,10 +506,15 @@ function checkboxGroupMarkup(context: WideContext): string {
   return `<fieldset${elementAttributes(field, "jdf-checkbox-group")} data-field="${name}"${appearance}${valueKeyAttribute(field)}${widgetHost({ widget, initialState, widgetField })}>${legend}${beforeControl}${content}${afterControl}${periodMarkup(field)}</fieldset>`;
 }
 
+function resolvedIconText(icon: CheckboxIcon | undefined, fallback: string): { className: string; text: string } {
+  if (!icon) return { className: "", text: fallback };
+  return resolveIcon(icon) ?? { className: "", text: "" };
+}
+
 function checkboxIcon(state: "true" | "false" | "null", icon: CheckboxIcon | undefined, fallback: string): string {
-  const className = ["jdf-checkbox-icon", `jdf-checkbox-icon-${state}`, icon?.class].filter(Boolean).join(" ");
-  const text = icon ? (icon.text ?? "") : fallback;
-  return `<span class="${escapeHtml(className)}" aria-hidden="true">${escapeHtml(text)}</span>`;
+  const resolved = resolvedIconText(icon, fallback);
+  const className = ["jdf-checkbox-icon", `jdf-checkbox-icon-${state}`, resolved.className].filter(Boolean).join(" ");
+  return `<span class="${escapeHtml(className)}" aria-hidden="true">${escapeHtml(resolved.text)}</span>`;
 }
 
 function checkboxIcons(field: FieldView): string {
@@ -516,9 +522,9 @@ function checkboxIcons(field: FieldView): string {
 }
 
 function serviceIcon(state: "true" | "false" | null, icon: CheckboxIcon | undefined, fallback: string): string {
-  const className = ["jdf-service-icon", state ? `jdf-service-icon-${state}` : "", icon?.class].filter(Boolean).join(" ");
-  const text = icon ? (icon.text ?? "") : fallback;
-  return `<span class="${escapeHtml(className)}" aria-hidden="true">${escapeHtml(text)}</span>`;
+  const resolved = resolvedIconText(icon, fallback);
+  const className = ["jdf-service-icon", state ? `jdf-service-icon-${state}` : "", resolved.className].filter(Boolean).join(" ");
+  return `<span class="${escapeHtml(className)}" aria-hidden="true">${escapeHtml(resolved.text)}</span>`;
 }
 
 function triggerServiceGroup(field: FieldView | undefined, side: "left" | "right"): string {

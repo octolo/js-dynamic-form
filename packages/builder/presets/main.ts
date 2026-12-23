@@ -9,6 +9,7 @@ import {
   validatePresets
 } from "./page.js";
 
+import "@octolo/js-overlay/style.css";
 import "../../core/src/style.css";
 import "../src/style.css";
 import "./demo-shell.css";

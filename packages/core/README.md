@@ -92,6 +92,7 @@ le mot de passe, les radios et les checkbox :
 
 ```js
 import "@octolo/js-dynamic-form/style.css";
+import "@octolo/js-overlay/style.css";
 ```
 
 `style.css` importe la structure, le thème par défaut et Glass. Le thème se
@@ -738,10 +739,9 @@ labels: {
 
 ## Infobulle
 
-`tooltip` place une infobulle sur le libellé. Elle s’ouvre au survol du texte,
-comme un attribut `title`, et aussi au survol, au focus ou au clic de l’icône
-affichée à côté. L’attente avant l’ouverture est `--jdf-tooltip-delay`, 100 ms
-par défaut.
+`tooltip` place une infobulle js-overlay sur le libellé. Elle s’ouvre au survol,
+au focus ou au toucher de l’icône affichée à côté. L’attente avant l’ouverture
+est `--jdf-tooltip-delay`, 100 ms par défaut.
 
 La couleur est globale, comme la couleur des champs. Elle peint l’icône et le
 fond de l’infobulle. `--jdf-tooltip-color` vaut `--jdf-info` tant qu’elle n’est
@@ -825,4 +825,6 @@ plus fourni au template de champ et `control` contient ce rendu intégré.
 ## Navigateur
 
 `@octolo/js-dynamic-form/browser.js` expose les mêmes fonctions sur `JSDynamicForm`.
-Le script peut être chargé par une page `file://`.
+Le script peut être chargé par une page `file://`. Chargez aussi
+`@octolo/js-overlay/style.css`. Le bundle navigateur embarque déjà le JavaScript
+de js-overlay.

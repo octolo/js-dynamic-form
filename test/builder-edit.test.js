@@ -34,7 +34,7 @@ try {
   const before = names();
   document.querySelector('[data-add="root"]').click();
   document.querySelector("[data-add-field]").click();
-  const dialog = document.querySelector("[data-dialog]");
+  const dialog = document.querySelector(".jso-dialog [data-dialog]") || document.querySelector("[data-dialog]");
   dialog.querySelector('[name="label"]').value = "Ville";
   dialog.querySelector('[name="name"]').value = "city";
   dialog.querySelector('[value="save"]').click();
@@ -86,7 +86,7 @@ try {
     fields: [{ type: "field", inputType: "selectapi", name: "person", label: "Personne", appearance: "tags" }]
   });
   document.querySelector("#select-display [data-builder] .jdfb-item [data-edit]").click();
-  const displayDialog = document.querySelector("#select-display [data-dialog]");
+  const displayDialog = document.querySelector(".jso-dialog.jso-is-active [data-dialog]") || document.querySelector("[data-dialog]");
   displayDialog.querySelector('[name="optionDisplay"]').value = "stacked";
   displayDialog.querySelector('[name="selectedDisplay"]').value = "below";
   displayDialog.querySelector('[value="save"]').click();
@@ -120,7 +120,7 @@ try {
   borderInput.dispatchEvent(new Event("change", { bubbles: true }));
   const borderChanged = [radiusApi.getBorderWidth(), borderPreview()];
   radiusHost.querySelector("[data-builder] .jdfb-item [data-edit]").click();
-  const fieldDialog = radiusHost.querySelector("[data-dialog]");
+  const fieldDialog = [...document.querySelectorAll("[data-dialog]")].at(-1);
   const fieldRadius = fieldDialog.querySelector('[name="radius"]');
   const fieldBorder = fieldDialog.querySelector('[name="borderWidth"]');
   const fieldOverrideTypes = [fieldRadius.type, fieldBorder.type];
@@ -151,7 +151,7 @@ try {
   const fieldsetPreview = fieldsetHost.querySelector("[data-preview] fieldset > legend").textContent;
   const fieldsetNode = () => fieldsetHost.querySelector("[data-builder] .jdfb-root > [data-list] > [data-node-id]");
   fieldsetNode().querySelector(":scope > .jdfb-nested-header [data-edit]").click();
-  const fieldsetDialog = fieldsetHost.querySelector("[data-dialog]");
+  const fieldsetDialog = [...document.querySelectorAll("[data-dialog]")].at(-1);
   fieldsetDialog.querySelector('[name="legend"]').value = "Livraison";
   fieldsetDialog.querySelector('[name="class"]').value = "address";
   fieldsetDialog.querySelector('[name="style"]').value = "padding: 1rem";
@@ -353,7 +353,7 @@ try {
   const api = JSDynamicFormBuilder.createFormBuilder(host, { fields: [] });
   host.querySelector('[data-add="root"]').click();
   host.querySelector("[data-add-columns]").click();
-  const dialog = host.querySelector("[data-dialog]");
+  const dialog = document.querySelector(".jso-dialog [data-dialog]") || document.querySelector("[data-dialog]");
   const defaultCount = dialog.querySelector('[name="columns"]').value;
   dialog.querySelector('[name="columns"]').value = "3";
   dialog.querySelector('[name="class"]').value = "comparison";

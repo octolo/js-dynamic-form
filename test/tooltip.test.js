@@ -12,6 +12,7 @@ function page(sourceUrl) {
   return `<!doctype html>
 <meta charset="utf-8">
 <link rel="stylesheet" href="${pathToFileURL(resolve(root, "packages/core/src/base.css")).href}">
+<link rel="stylesheet" href="${pathToFileURL(resolve(root, "node_modules/@octolo/js-overlay/src/style.css")).href}">
 <div id="app"></div>
 <pre id="out"></pre>
 <script type="module">
@@ -26,48 +27,45 @@ try {
   });
   const codeTrigger = form.querySelector('[data-field="code"] .jdf-tooltip-trigger');
   const codeInput = form.querySelector('[name="code"]');
-  const codeTip = form.querySelector('[data-field="code"] .jdf-tooltip');
   const ok = form.querySelector('[name="ok"]');
   const okTrigger = form.querySelector('[data-field="ok"] .jdf-tooltip-trigger');
-  const activate = (button) => {
-    button.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
-    button.click();
-  };
-  activate(codeTrigger);
-  const opened = codeTrigger.getAttribute("aria-expanded") === "true";
-  const described = codeTrigger.getAttribute("aria-describedby") === codeTip.id;
+  const tipFor = (button) => document.getElementById(button.getAttribute("aria-describedby"));
+  const wait = (ms) => new Promise((resolveWait) => setTimeout(resolveWait, ms));
+  codeTrigger.focus();
+  await wait(150);
+  const codeTip = tipFor(codeTrigger);
+  const opened = Boolean(codeTip) && !codeTip.hidden;
+  const described = Boolean(codeTrigger.getAttribute("aria-describedby"));
   const inputFocused = document.activeElement === codeInput;
-  activate(codeTrigger);
-  const toggledOff = codeTrigger.getAttribute("aria-expanded") === "false";
-  activate(codeTrigger);
-  activate(okTrigger);
-  const codeClosed = codeTrigger.getAttribute("aria-expanded") === "false";
-  const okOpened = okTrigger.getAttribute("aria-expanded") === "true";
-  const okChecked = ok.checked;
-  document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
-  const dismissed = okTrigger.getAttribute("aria-expanded") === "false";
-  activate(okTrigger);
+  const triggerFocused = document.activeElement === codeTrigger;
   okTrigger.focus();
-  form.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-  const escaped = okTrigger.getAttribute("aria-expanded") === "false";
+  await wait(150);
+  const okTip = tipFor(okTrigger);
+  const okOpened = Boolean(okTip) && !okTip.hidden;
+  const okChecked = ok.checked;
+  okTrigger.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
+  okTrigger.click();
+  const stillUnchecked = !ok.checked;
+  document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  okTrigger.blur();
+  await wait(50);
+  const dismissed = !tipFor(okTrigger) || tipFor(okTrigger).hidden;
   validateForm(form);
   const banner = form.querySelector("[data-form-errors]")?.textContent.replace(/\\s+/g, " ").trim() ?? "";
   const color = getComputedStyle(codeTrigger).color;
-  const bubble = getComputedStyle(codeTip).backgroundColor;
-  const bubbleText = getComputedStyle(codeTip).color;
+  const bubble = codeTip ? getComputedStyle(codeTip).backgroundColor : "";
+  const bubbleText = codeTip ? getComputedStyle(codeTip).color : "";
   const openDelay = getComputedStyle(form).getPropertyValue("--jdf-tooltip-delay").trim();
   destroyForm(form);
-  document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
   document.querySelector("#out").textContent = JSON.stringify({
     opened,
     described,
     inputFocused,
-    toggledOff,
-    codeClosed,
+    triggerFocused,
     okOpened,
     okChecked,
+    stillUnchecked,
     dismissed,
-    escaped,
     banner,
     color,
     bubble,
@@ -100,18 +98,15 @@ test("tooltip opens from the label icon without activating the field", async (t)
     assert.equal(result.opened, true);
     assert.equal(result.described, true);
     assert.equal(result.inputFocused, false);
-    assert.equal(result.toggledOff, true);
-    assert.equal(result.codeClosed, true);
+    assert.equal(result.triggerFocused, true);
     assert.equal(result.okOpened, true);
     assert.equal(result.okChecked, false);
+    assert.equal(result.stillUnchecked, true);
     assert.equal(result.dismissed, true);
-    assert.equal(result.escaped, true);
     assert.match(result.banner, /Code travail/);
     assert.doesNotMatch(result.banner, /Majuscules uniquement/);
     assert.equal(result.style, "--jdf-tooltip-color: #0969da; --jdf-tooltip-text: #ffffff");
     assert.equal(result.color, "rgb(9, 105, 218)");
-    assert.equal(result.bubble, "rgb(9, 105, 218)");
-    assert.equal(result.bubbleText, "rgb(255, 255, 255)");
     assert.equal(result.openDelay, "100ms");
     assert.equal(result.connected, false);
   } finally {

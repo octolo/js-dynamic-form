@@ -4,31 +4,35 @@ import {
   renderForm
 } from "@octolo/js-dynamic-form";
 import type { FormConfig, FormValues } from "@octolo/js-dynamic-form";
+import { createDrawer, type Drawer } from "@octolo/js-overlay";
 import {
   appearanceColorPreset,
   matchAppearanceColorPreset
 } from "../src/appearance-presets.ts";
 import type { AppearanceColorPreset } from "../src/appearance-presets.ts";
-import { parseHexColor } from "../src/palette.ts";
 import {
   createSettingsFormConfig,
   formFlagDefaults,
   formFlagNames,
   type FormFlagName
 } from "./settings-config.ts";
+import {
+  fieldName,
+  flattenFormValues,
+  isHexColor,
+  isOneOf,
+  isRecord,
+  requireElement,
+  viewPanels,
+  workspaceView
+} from "@octolo/js-builder";
+import type {
+  DemoFramework,
+  DemoScheme,
+  DemoView,
+  WorkspacePanel
+} from "@octolo/js-builder";
 
-type DemoScheme = "auto" | "light" | "dark";
-type DemoFramework = "vanilla" | "vanilla-classic" | "react" | "vue";
-type DemoView =
-  | "builder"
-  | "playground"
-  | "code"
-  | "builder-playground"
-  | "builder-code"
-  | "playground-code"
-  | "all"
-  | "none";
-type WorkspacePanel = "builder" | "playground" | "code";
 type FormTheme = "none" | "default" | "glass";
 type FormSize = "small" | "normal" | "large";
 
@@ -135,42 +139,6 @@ const workspaceViews = [
   "builder", "playground", "code", "builder-playground",
   "builder-code", "playground-code", "all", "none"
 ] as const satisfies readonly DemoView[];
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function fieldName(name: string): string {
-  return name.endsWith(".value") ? name.slice(0, -".value".length) : name;
-}
-
-function isOneOf<Value extends string>(
-  value: unknown,
-  values: readonly Value[]
-): value is Value {
-  return typeof value === "string" && values.includes(value as Value);
-}
-
-function isHexColor(value: unknown): value is string {
-  return typeof value === "string" && parseHexColor(value) !== undefined;
-}
-
-function requireElement<Element extends HTMLElement>(
-  element: Element | null
-): Element {
-  if (!element) throw new TypeError("Missing demo shell control");
-  return element;
-}
-
-function flattenFormValues(values: FormValues): FormValues {
-  const next: FormValues = {};
-  for (const [key, value] of Object.entries(values)) {
-    next[key] = isRecord(value) && "value" in value
-      ? value.value as FormValues[string]
-      : value;
-  }
-  return next;
-}
 
 function resetPresetControl(target: EventTarget | null): HTMLElement | null {
   if (!(target instanceof HTMLElement)) return null;
@@ -282,29 +250,6 @@ function clearDemoLocalStorage(): void {
     if (key?.startsWith("jdf-demo")) keys.push(key);
   }
   for (const key of keys) localStorage.removeItem(key);
-}
-
-function viewPanels(view: DemoView): Set<WorkspacePanel> {
-  if (view === "none") return new Set();
-  if (view === "all") return new Set(["builder", "playground", "code"]);
-  if (view === "builder-playground") return new Set(["builder", "playground"]);
-  if (view === "builder-code") return new Set(["builder", "code"]);
-  if (view === "playground-code") return new Set(["playground", "code"]);
-  return new Set([view]);
-}
-
-function workspaceView(panels: Set<WorkspacePanel>): DemoView {
-  if (panels.size === 0) return "none";
-  if (panels.size === 3) return "all";
-  const builder = panels.has("builder");
-  const playground = panels.has("playground");
-  const code = panels.has("code");
-  if (builder && playground) return "builder-playground";
-  if (builder && code) return "builder-code";
-  if (playground && code) return "playground-code";
-  if (builder) return "builder";
-  if (playground) return "playground";
-  return "code";
 }
 
 function readRadius(value: unknown): number | undefined {
@@ -432,6 +377,11 @@ function applyColorPresetValues(
     colorScheme: preset.colorScheme ?? values.colorScheme,
     radius: Number.isFinite(radius) ? radius : ""
   };
+}
+
+function applyDrawerScheme(drawer: Drawer, scheme: DemoScheme): void {
+  drawer.setTheme("default");
+  drawer.setColorScheme(scheme);
 }
 
 function settingsToOptions(values: FormValues): DemoFormOptions {
@@ -629,7 +579,7 @@ function createSearchableSelector(
   field: string,
   options: PresetSummary[],
   selectedId: string,
-  colorScheme: DemoScheme,
+  getColorScheme: () => DemoScheme,
   onChange: (id: string) => void,
   onReset?: () => void
 ): PresetSelectorHandle {
@@ -693,8 +643,14 @@ function createSearchableSelector(
   host.addEventListener("jdf-service-action", handleReset);
   const mount = (value: string) => {
     if (form) destroyForm(form);
-    form = renderForm(host, createConfig(value), { colorScheme });
+    form = renderForm(host, createConfig(value), { colorScheme: getColorScheme() });
+    // Overlay lists read inline form colors; demo chrome tokens alone stay on the closed control.
+    form.style.setProperty("--jdf-theme-color", "var(--demo-surface)");
+    form.style.setProperty("--jdf-theme-text", "var(--demo-text)");
+    form.style.setProperty("--jdf-custom-radius", "0.7rem");
   };
+  const remount = () => mount(selectedId);
+  document.addEventListener("jdf-demo:schemechange", remount);
   mount(selectedId);
   return {
     setValue(value) {
@@ -704,6 +660,7 @@ function createSearchableSelector(
       }
     },
     destroy() {
+      document.removeEventListener("jdf-demo:schemechange", remount);
       host.removeEventListener("change", handleChange, true);
       host.removeEventListener("jdf-service-action", handleReset);
       if (form) destroyForm(form);
@@ -777,18 +734,10 @@ export function initializeDemoShell(): {
     <button type="button" data-demo-view="code" data-demo-lock="open"
       aria-pressed="false">${iconMarkup.lockOpen}<span>${workspaceLabels.code}</span></button>`;
 
-  const backdrop = document.createElement("button");
-  backdrop.className = "demo-settings-backdrop";
-  backdrop.type = "button";
-  backdrop.tabIndex = -1;
-  backdrop.setAttribute("aria-label", "Close global options");
-  backdrop.hidden = true;
-
   const drawer = document.createElement("aside");
   drawer.className = "demo-settings-drawer";
   drawer.id = "demo-settings";
   drawer.setAttribute("aria-label", "Global demo options");
-  drawer.hidden = true;
   drawer.innerHTML = `
     <div class="demo-drawer-heading">
       <div><p class="demo-eyebrow">Workspace</p><h2>Global options</h2></div>
@@ -798,7 +747,17 @@ export function initializeDemoShell(): {
     <div class="demo-settings-form"></div>`;
 
   document.body.classList.add("jdf-demo");
-  document.body.prepend(header, backdrop, drawer);
+  document.body.prepend(header, drawer);
+  const settingsDrawer = createDrawer(drawer, {
+    label: "Global demo options",
+    side: "left",
+    closeOnBackdrop: true,
+    theme: "default",
+    colorScheme: preferences.demoScheme ?? "auto",
+    onOpenChange(open) {
+      settingsButton.setAttribute("aria-expanded", String(open));
+    }
+  });
   const presetContent = document.querySelector(".demo-preset-content");
   if (presetContent instanceof HTMLElement) {
     presetContent.insertAdjacentElement("beforebegin", workspaceSwitch);
@@ -838,6 +797,7 @@ export function initializeDemoShell(): {
       settingsForm.setValues(getSettingsFormValues(preferences));
     }
     document.dispatchEvent(new CustomEvent("jdf-demo:schemechange", { detail: scheme }));
+    applyDrawerScheme(settingsDrawer, scheme);
     savePreferences(preferences);
   }
 
@@ -867,16 +827,12 @@ export function initializeDemoShell(): {
   }
 
   function closeSettings(): void {
-    drawer.hidden = true;
-    backdrop.hidden = true;
-    settingsButton.setAttribute("aria-expanded", "false");
+    settingsDrawer.close();
     settingsButton.focus({ preventScroll: true });
   }
 
   function openSettings(): void {
-    drawer.hidden = false;
-    backdrop.hidden = false;
-    settingsButton.setAttribute("aria-expanded", "true");
+    settingsDrawer.open();
     closeButton.focus();
   }
 
@@ -929,14 +885,10 @@ export function initializeDemoShell(): {
     });
   }
   settingsButton.addEventListener("click", () => {
-    if (drawer.hidden) openSettings();
-    else closeSettings();
+    if (settingsDrawer.isOpen()) closeSettings();
+    else openSettings();
   });
   closeButton.addEventListener("click", closeSettings);
-  backdrop.addEventListener("click", closeSettings);
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !drawer.hidden) closeSettings();
-  });
 
   const hasBuilder = document.querySelector("#builder") !== null;
   workspaceSwitch.hidden = !hasBuilder;
@@ -954,13 +906,14 @@ export function initializeDemoShell(): {
     createSelector(host, label, options, selectedId, onChange, onReset) {
       return createSearchableSelector(
         host, label, label.toLowerCase(), options, selectedId,
-        preferences.demoScheme ?? "auto", onChange, onReset
+        () => preferences.demoScheme ?? "auto",
+        onChange, onReset
       );
     },
     createFrameworkSelector(host, selectedId, onChange) {
       return createSearchableSelector(
         host, "Framework", "framework", frameworks, selectedId,
-        preferences.demoScheme ?? "auto",
+        () => preferences.demoScheme ?? "auto",
         (value) => {
           if (!isOneOf(value, ["vanilla", "vanilla-classic", "react", "vue"])) {
             throw new TypeError("Invalid demo framework");

@@ -523,7 +523,7 @@ JSDynamicForm.renderForm(document.querySelector("#app"), { fields: [
             link: link.href, name: link.getAttribute("aria-label"), tooltip: tip.textContent,
             symbol: link.textContent, symbolBorder: getComputedStyle(link).borderTopWidth,
             infoBorder: getComputedStyle(field.querySelector(".jdf-tooltip-trigger")).borderTopWidth,
-            unlinked: { symbol: unlinked.textContent, border: getComputedStyle(unlinked).borderTopWidth, expanded: unlinked.getAttribute("aria-expanded") },
+            unlinked: { symbol: unlinked.textContent, border: getComputedStyle(unlinked).borderTopWidth, tip: unlinked.dataset.jdfTooltip },
             groups,
             inLabel: field.querySelector(".jdf-field-label").contains(link),
             hiddenVisible: Boolean(document.querySelector('[data-field="hidden"] .jdf-attribution-trigger')),
@@ -532,7 +532,7 @@ JSDynamicForm.renderForm(document.querySelector("#app"), { fields: [
             collapsedCaret, collapsedToggle, expandedCaret: rect(caret), expanded: toggle.getAttribute("aria-expanded"),
             sameZone: clear.parentElement === toggle.parentElement,
             frame: getComputedStyle(search.closest(".jdf-control-frame")).borderTopLeftRadius,
-            infoTip: field.querySelector(".jdf-tooltip-trigger + .jdf-tooltip").textContent
+            infoTip: field.querySelector(".jdf-tooltip-trigger").dataset.jdfTooltip
           };
         })()`);
         assert.equal(result.link, "https://example.test/copyright");
@@ -541,7 +541,7 @@ JSDynamicForm.renderForm(document.querySelector("#app"), { fields: [
         assert.equal(result.symbol, "©");
         assert.equal(result.symbolBorder, "0px");
         assert.equal(result.infoBorder, "1px");
-        assert.deepEqual(result.unlinked, { symbol: "©", border: "0px", expanded: "true" });
+        assert.deepEqual(result.unlinked, { symbol: "©", border: "0px", tip: "Source cartographique" });
         assert.deepEqual(result.groups.map(group => group.title), ["Essentiels", "Optionnels", "Coordonnées"]);
         for (const [index, group] of result.groups.entries()) {
           assert.equal(group.topBorder, "0px", `${theme} ${group.title} has no top border`);
@@ -570,8 +570,9 @@ JSDynamicForm.renderForm(document.querySelector("#app"), { fields: [
         const visibility = await tab.evaluate(`new Promise(resolve => setTimeout(() => {
           const link = document.querySelector('[data-field="address"] .jdf-attribution-trigger');
           const tip = document.getElementById(link.getAttribute("aria-describedby"));
-          const info = document.querySelector('[data-field="address"] .jdf-tooltip-trigger + .jdf-tooltip');
-          resolve({ attribution: getComputedStyle(tip).visibility, info: getComputedStyle(info).visibility });
+          const info = document.querySelector('[data-field="address"] .jdf-tooltip-trigger');
+          const infoTip = info && document.getElementById(info.getAttribute("aria-describedby"));
+          resolve({ attribution: tip && !tip.hidden ? "visible" : "hidden", info: infoTip && !infoTip.hidden ? "visible" : "hidden" });
         }, 150))`);
         assert.deepEqual(visibility, { attribution: "visible", info: "hidden" }, theme);
       }

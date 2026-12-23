@@ -41,5 +41,9 @@
   },
   "sideEffects": [
     "**/*.css"
-  ]
+  ],
+  "dependencies": {
+    "@octolo/js-overlay": "^0.7.0",
+    "@octolo/js-ui": "file:../../../js-ui"
+  }
 }

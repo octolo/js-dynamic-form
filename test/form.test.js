@@ -317,7 +317,7 @@ test("formHTML renders an address with one canonical control", () => {
   assert.match(html, /type="hidden" name="shipping"[^>]*data-address-value/);
   assert.match(html, /data-address-search/);
   assert.match(html, /href="https:\/\/www.openstreetmap.org\/copyright"/);
-  assert.match(html, /<span class="jdf-field-label">.*Adresse.*<a class="jdf-attribution-trigger"[^>]*aria-label="OpenStreetMap contributors"[^>]*><span aria-hidden="true">&copy;<\/span><\/a>.*role="tooltip">OpenStreetMap contributors<\/span>/);
+  assert.match(html, /<span class="jdf-field-label">.*Adresse.*<a class="jdf-attribution-trigger"[^>]*aria-label="OpenStreetMap contributors"[^>]* data-jdf-tooltip="OpenStreetMap contributors"><span aria-hidden="true">&copy;<\/span><\/a>/);
   assert.match(html, /data-address-part="city"/);
   assert.doesNotMatch(html, /data-address-part="city"[^>]* name=/);
 });
@@ -335,7 +335,7 @@ test("formHTML keeps only http attribution links clickable", () => {
     }]
   });
 
-  assert.match(html, /<button type="button" class="jdf-tooltip-trigger jdf-attribution-trigger"[^>]*><span aria-hidden="true">&copy;<\/span><\/button>/);
+  assert.match(html, /<button type="button" class="jdf-tooltip-trigger jdf-attribution-trigger"[^>]* data-jdf-tooltip="Source"><span aria-hidden="true">&copy;<\/span><\/button>/);
   assert.doesNotMatch(html, /<a[^>]*jdf-attribution-trigger/);
   assert.doesNotMatch(html, /href="javascript:/);
 });
@@ -494,6 +494,7 @@ test("formHTML renders a repeatable field", () => {
   assert.match(html, /data-repeatable-field-add>Add email<\/button>/);
   assert.match(html, /data-repeatable-field-remove aria-label="Remove" title="Remove">×<\/button>/);
 });
+
 
 test("formHTML renders icon services around one repeatable control", () => {
   const html = formHTML({
@@ -1213,7 +1214,7 @@ test("formHTML renders selectapi tags from a local list and from an API", () => 
 
 function tooltipMarkup(label, text, style = "") {
   const styleAttr = style ? ` style="${style}"` : "";
-  return new RegExp(`<span class="jdf-labelled"${styleAttr}>${label}<button type="button" class="jdf-tooltip-trigger" aria-label="Information" aria-expanded="false" aria-describedby="(jdf-tooltip-\\d+)"><span class="jdf-tooltip-icon" aria-hidden="true"><\\/span><\\/button><span class="jdf-tooltip" id="\\1" role="tooltip">${text}<\\/span><\\/span>`);
+  return new RegExp(`<span class="jdf-labelled"${styleAttr}>${label}<button type="button" class="jdf-tooltip-trigger" aria-label="Information" data-jdf-tooltip="${text}"><span class="jdf-tooltip-icon" aria-hidden="true">i<\\/span><\\/button><\\/span>`);
 }
 
 test("formHTML renders a tooltip beside each label", () => {

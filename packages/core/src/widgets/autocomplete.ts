@@ -1,6 +1,7 @@
 import type { AutocompleteField, FieldOption, FormWidget, TemplateContext, WidgetContext } from "../types.ts";
 import { widgetSlots } from "../markup.ts";
 import { escapeHtml } from "../text.ts";
+import { closePanel, destroyPanel, mountPanel, openPanel } from "../panels.ts";
 import { bindReset } from "./reset.ts";
 
 function fieldText(value: unknown): string {
@@ -54,7 +55,8 @@ function paintAutocomplete(root: HTMLElement, input: HTMLInputElement, active: n
     list.append(button);
   });
   const open = matches.length > 0;
-  list.hidden = !open;
+  if (open) openPanel(list);
+  else closePanel(list);
   input.setAttribute("aria-expanded", open ? "true" : "false");
   root.dataset.activeIndex = String(open ? active : -1);
 }
@@ -63,7 +65,7 @@ function closeAutocomplete(root: HTMLElement, input: HTMLInputElement): void {
   const list = root.querySelector(".jdf-autocomplete-options");
   if (list instanceof HTMLElement) {
     list.replaceChildren();
-    list.hidden = true;
+    closePanel(list);
   }
   input.setAttribute("aria-expanded", "false");
   root.dataset.activeIndex = "-1";
@@ -98,6 +100,8 @@ function mountAutocomplete(context: WidgetContext): () => void {
   const root = context.host.querySelector("[data-autocomplete]");
   const input = root?.querySelector("input");
   if (!(root instanceof HTMLElement) || !(input instanceof HTMLInputElement)) return () => undefined;
+  const list = root.querySelector(".jdf-autocomplete-options");
+  if (list instanceof HTMLElement) mountPanel(list, "Suggestions", root);
   let blurTimer = 0;
   let blurGeneration = 0;
   let active = true;
@@ -112,7 +116,7 @@ function mountAutocomplete(context: WidgetContext): () => void {
   };
   const onClick = (event: Event) => {
     const button = event.target instanceof Element ? event.target.closest("button[role='option']") : null;
-    if (button instanceof HTMLButtonElement && root.contains(button)) choose(button.dataset.value || "");
+    if (button instanceof HTMLButtonElement) choose(button.dataset.value || "");
   };
   const onBlur = () => {
     window.clearTimeout(blurTimer);
@@ -135,6 +139,7 @@ function mountAutocomplete(context: WidgetContext): () => void {
   input.addEventListener("keydown", onKeydown);
   input.addEventListener("blur", onBlur);
   root.addEventListener("click", onClick);
+  if (list instanceof HTMLElement) list.addEventListener("mousedown", onClick);
   return () => {
     active = false;
     blurGeneration += 1;
@@ -144,6 +149,10 @@ function mountAutocomplete(context: WidgetContext): () => void {
     input.removeEventListener("keydown", onKeydown);
     input.removeEventListener("blur", onBlur);
     root.removeEventListener("click", onClick);
+    if (list instanceof HTMLElement) {
+      list.removeEventListener("mousedown", onClick);
+      destroyPanel(list);
+    }
   };
 }
 

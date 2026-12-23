@@ -13,6 +13,7 @@ function displayPage(sourceUrl, baseCss, themeCss) {
 <meta charset="utf-8">
 <link rel="stylesheet" href="${baseCss}">
 <link rel="stylesheet" href="${themeCss}">
+<link rel="stylesheet" href="${pathToFileURL(resolve(root, "node_modules/@octolo/js-overlay/src/style.css")).href}">
 <style>.jdf-form { width: 240px; }</style>
 <div id="app"></div><pre id="out"></pre>
 <script type="module">
@@ -20,7 +21,12 @@ import { renderForm, readForm, setFormErrors, clearFormErrors } from "${sourceUr
 const items = [
   { id: "ada", name: "Ada", detail: "Ada explique ce choix avec un texte assez long pour dépasser la largeur du champ." },
   { id: "grace", name: "Grace", detail: "Deuxième description" },
-  { id: "none", name: "Sans détail", detail: "" }
+  { id: "none", name: "Sans détail", detail: "" },
+  ...Array.from({ length: 12 }, (_, index) => ({
+    id: "extra-" + index,
+    name: "Extra " + index,
+    detail: "Description supplémentaire " + index + " assez longue pour rester sur une ligne."
+  }))
 ];
 window.fetch = async (url) => {
   const query = new URL(url, location.href).searchParams.get("q") || "";
@@ -47,6 +53,10 @@ const wait = async (widget) => {
 const choice = get("choice"), list = get("list");
 await Promise.all([wait(stack), wait(below), wait(tags), wait(tagsStack), wait(choice), wait(list)]);
 stack.querySelector("[data-select-api-toggle]").click();
+const stackPanel = stack.querySelector("[data-select-api-panel]");
+const stackPopover = stackPanel.closest(".jso-popover");
+const stackPanelWidth = stackPopover.getBoundingClientRect().width;
+const stackWidgetWidth = stack.getBoundingClientRect().width;
 const option = stack.querySelector('[data-select-api-option="ada"]');
 const listTitle = option.querySelector(".jdf-select-api-title");
 const listHint = option.querySelector(".jdf-select-api-hint");
@@ -99,7 +109,8 @@ const measureClip = (widget) => {
   const optionHint = option.querySelector(".jdf-select-api-hint");
   const state = {
     value: valueHint.scrollWidth > valueHint.clientWidth && value.title.startsWith("Ada —"),
-    list: optionHint.scrollWidth > optionHint.clientWidth && option.title.startsWith("Ada —")
+    list: optionHint.scrollWidth > optionHint.clientWidth && option.title.startsWith("Ada —"),
+    listHeight: option.getBoundingClientRect().height
   };
   toggle.click();
   return state;
@@ -107,7 +118,7 @@ const measureClip = (widget) => {
 const choiceClip = measureClip(choice);
 const listClip = measureClip(list);
 document.querySelector("#out").textContent = JSON.stringify({
-  listLines, selectedLines, tagLines, hintFits, choiceClip, listClip, stackedName, belowName, belowValue, belowHint, belowPosition, panelGap, noHint, tagsBefore, tagsAfter, tagsRemoved,
+  listLines, selectedLines, tagLines, hintFits, choiceClip, listClip, stackedName, belowName, belowValue, belowHint, belowPosition, panelGap, stackPanelWidth, stackWidgetWidth, noHint, tagsBefore, tagsAfter, tagsRemoved,
   describedInitially, describedWithError, describedAfterClear,
   values: readForm(form)
 });
@@ -136,14 +147,19 @@ test("selectapi displays structured hints and preserves them across remote searc
     assert.equal(result.selectedLines, true);
     assert.equal(result.tagLines, true);
     assert.equal(result.hintFits, true);
-    assert.deepEqual(result.choiceClip, { value: true, list: false });
-    assert.deepEqual(result.listClip, { value: false, list: true });
+    assert.equal(result.choiceClip.value, true);
+    assert.equal(result.choiceClip.list, false);
+    assert.equal(result.listClip.value, false);
+    assert.equal(result.listClip.list, true);
+    assert.ok(result.choiceClip.listHeight > 30, result.choiceClip.listHeight);
+    assert.ok(result.listClip.listHeight > 30, result.listClip.listHeight);
     assert.match(result.stackedName, /^Stack : Ada : Ada explique/);
     assert.equal(result.belowName, "Below : Ada");
     assert.equal(result.belowValue, "Ada");
     assert.match(result.belowHint, /^Ada explique ce choix/);
     assert.equal(result.belowPosition, true);
     assert.ok(result.panelGap >= 0 && result.panelGap < 10, result.panelGap);
+    assert.ok(Math.abs(result.stackPanelWidth - result.stackWidgetWidth) < 2, `${result.stackPanelWidth} vs ${result.stackWidgetWidth}`);
     assert.match(result.describedInitially, /^jdf-select-api-details-\d+$/);
     assert.match(result.describedWithError, new RegExp(`^${result.describedInitially} .+-error-below$`));
     assert.equal(result.describedAfterClear, result.describedInitially);
@@ -165,6 +181,7 @@ function repeatableDetailsPage(sourceUrl, baseCss, themeCss) {
 <meta charset="utf-8">
 <link rel="stylesheet" href="${baseCss}">
 <link rel="stylesheet" href="${themeCss}">
+<link rel="stylesheet" href="${pathToFileURL(resolve(root, "node_modules/@octolo/js-overlay/src/style.css")).href}">
 <style>.jdf-form { width: 260px; }</style>
 <div id="app"></div><pre id="out"></pre>
 <script type="module">
@@ -586,6 +603,56 @@ test("selectapi tags add and remove local and API values", async (t) => {
     assert.equal(result.remoteChip, "Grace Hopper — grace@exemple.fr");
     assert.deepEqual(result.remoteValues, ["grace"]);
     assert.deepEqual(result.remoteChoices, []);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("selectapi popover follows the form theme, scheme, size and radius", async (t) => {
+  const executable = await browserPath();
+  if (!executable) {
+    t.skip("no Chrome, Chromium or Edge available");
+    return;
+  }
+  const directory = await mkdtemp(resolve(tmpdir(), "jdf-select-api-theme-"));
+  const file = resolve(directory, "select-api-theme.html");
+  try {
+    await writeFile(file, `<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="${pathToFileURL(resolve(root, "packages/core/src/base.css")).href}">
+<link rel="stylesheet" href="${pathToFileURL(resolve(root, "packages/core/src/themes/glass.css")).href}">
+<link rel="stylesheet" href="${pathToFileURL(resolve(root, "node_modules/@octolo/js-overlay/src/style.css")).href}">
+<div id="app"></div><pre id="out"></pre>
+<script type="module">
+import { renderForm } from "${pathToFileURL(resolve(root, "packages/core/dist/index.js")).href}";
+window.fetch = async () => new Response(JSON.stringify({ items: [{ id: "ada", name: "Ada" }] }), { status: 200 });
+const form = renderForm(document.querySelector("#app"), {
+  fields: [{ type: "field", inputType: "selectapi", name: "person", label: "Person", url: "people.json", listPath: "items", valuePath: "id", displayPath: "name" }]
+}, { theme: "glass", colorScheme: "dark", size: "large", radius: "12px", themeColor: "#201d1a", themeTextColor: "#f6f3ee" });
+const widget = form.querySelector("[data-select-api]");
+const start = Date.now();
+while (widget.dataset.selectApiState === "loading" && Date.now() - start < 2000) await new Promise(resolve => setTimeout(resolve, 20));
+widget.querySelector("[data-select-api-toggle]").click();
+const popover = form.querySelector("[data-select-api-panel]").closest(".jso-popover");
+document.querySelector("#out").textContent = JSON.stringify({
+  theme: popover.dataset.jsoTheme,
+  scheme: popover.dataset.jsoColorScheme,
+  large: popover.classList.contains("large"),
+  radius: popover.style.borderRadius,
+  background: popover.style.getPropertyValue("--jso-custom-bg"),
+  color: popover.style.getPropertyValue("--jso-item-color")
+});
+</script>`);
+    const stdout = await runBrowser(executable, pathToFileURL(file).href);
+    const match = stdout.match(/<pre id="out">([\s\S]*?)<\/pre>/);
+    assert.ok(match?.[1], stdout);
+    const result = JSON.parse(match[1]);
+    assert.equal(result.theme, "glass");
+    assert.equal(result.scheme, "dark");
+    assert.equal(result.large, true);
+    assert.equal(result.radius, "12px");
+    assert.equal(result.background, "#201d1a");
+    assert.equal(result.color, "#f6f3ee");
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
