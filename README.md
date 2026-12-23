@@ -127,8 +127,8 @@ jour leurs dépendances au cœur et le lockfile, puis committez et poussez les
 changements. Créez et poussez ensuite un tag correspondant, par exemple :
 
 ```bash
-git tag v0.2.1
-git push origin v0.2.1
+git tag v0.3.0
+git push origin v0.3.0
 ```
 
 La version stable du tag doit correspondre à celle des cinq paquets et ne pas

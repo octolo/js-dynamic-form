@@ -1,10 +1,11 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { spliceMarkedCss } from "../../js-ui/scripts/prefix-css.js";
+import { spliceMarkedCss } from "@octolo/js-ui/prefix-css.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const builderRoot = resolve(root, "../js-builder");
+const uiRoot = resolve(root, "node_modules/@octolo/js-ui");
+const builderRoot = resolve(root, "node_modules/@octolo/js-builder");
 
 function token(css, name) {
   const match = css.match(new RegExp(`--jsu-${name}:\\s*([^;]+);`));
@@ -12,7 +13,7 @@ function token(css, name) {
   return match[1].trim();
 }
 
-const glassSource = await readFile(resolve(root, "../js-ui/src/themes/glass.css"), "utf8");
+const glassSource = await readFile(resolve(uiRoot, "src/themes/glass.css"), "utf8");
 const glassPath = resolve(root, "packages/core/src/themes/glass.css");
 const demoPath = resolve(root, "packages/builder/presets/demo-shell.css");
 const radius = token(glassSource, "radius");

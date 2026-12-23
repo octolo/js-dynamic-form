@@ -5,6 +5,7 @@ import { safeColor, safeHttpUrl } from "./markup.ts";
 import { escapeHtml } from "./text.ts";
 
 const formTooltips = new WeakMap<HTMLFormElement, Tooltip[]>();
+const formTooltipScheme = new WeakMap<HTMLFormElement, () => void>();
 
 function tooltipControl(text: string | undefined): string {
   const content = text?.trim() ?? "";
@@ -128,6 +129,16 @@ function colorFrom(element: HTMLElement, form: HTMLElement): { background?: stri
   return color ? { background, color } : { background };
 }
 
+function watchTooltipScheme(form: HTMLFormElement): void {
+  if (formTooltipScheme.has(form) || typeof matchMedia !== "function") return;
+  const media = matchMedia("(prefers-color-scheme: dark)");
+  const refresh = () => {
+    if (form.isConnected) mountTooltips(form);
+  };
+  media.addEventListener("change", refresh);
+  formTooltipScheme.set(form, () => media.removeEventListener("change", refresh));
+}
+
 export function mountTooltips(form: HTMLFormElement): void {
   unmountTooltips(form);
   if (typeof document === "undefined") return;
@@ -148,11 +159,14 @@ export function mountTooltips(form: HTMLFormElement): void {
     }));
   }
   formTooltips.set(form, tooltips);
+  watchTooltipScheme(form);
 }
 
 export function unmountTooltips(form: HTMLFormElement): void {
   for (const tooltip of formTooltips.get(form) ?? []) tooltip.destroy();
   formTooltips.delete(form);
+  formTooltipScheme.get(form)?.();
+  formTooltipScheme.delete(form);
 }
 
 export function closeTooltips(_root: ParentNode): void {

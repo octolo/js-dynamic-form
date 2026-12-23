@@ -1,6 +1,6 @@
 {
   "name": "@octolo/js-dynamic-form",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Vanilla JavaScript library that renders a form from a JSON config.",
   "repository": {
     "type": "git",
@@ -43,7 +43,7 @@
     "**/*.css"
   ],
   "dependencies": {
-    "@octolo/js-overlay": "^0.7.0",
-    "@octolo/js-ui": "file:../../../js-ui"
+    "@octolo/js-overlay": "^0.8.0",
+    "@octolo/js-ui": "^0.1.0"
   }
 }

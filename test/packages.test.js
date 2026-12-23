@@ -94,6 +94,8 @@ test("packed archives install, typecheck and export the public API", async (t) =
         "@octolo/js-overlay": `file:${resolve(root, "node_modules/@octolo/js-overlay")}`,
         "@octolo/js-overlay-vue": `file:${resolve(root, "node_modules/@octolo/js-overlay-vue")}`,
         "@octolo/js-overlay-react": `file:${resolve(root, "node_modules/@octolo/js-overlay-react")}`,
+        "@octolo/js-ui": `file:${resolve(root, "node_modules/@octolo/js-ui")}`,
+        "@octolo/js-builder": `file:${resolve(root, "node_modules/@octolo/js-builder")}`,
         typescript: `file:${resolve(root, "node_modules/typescript")}`,
         "@types/react": `file:${resolve(root, "node_modules/@types/react")}`,
         "@types/react-dom": `file:${resolve(root, "node_modules/@types/react-dom")}`

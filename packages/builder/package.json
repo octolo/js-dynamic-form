@@ -1,6 +1,6 @@
 {
   "name": "@octolo/js-dynamic-form-builder",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Visual config builder for js-dynamic-form.",
   "repository": {
     "type": "git",
@@ -24,9 +24,9 @@
     "src/style.css"
   ],
   "dependencies": {
-    "@octolo/js-builder": "file:../../../js-builder",
-    "@octolo/js-dynamic-form": "^0.2.1",
-    "@octolo/js-overlay": "^0.7.0"
+    "@octolo/js-builder": "^0.1.1",
+    "@octolo/js-dynamic-form": "^0.3.0",
+    "@octolo/js-overlay": "^0.8.0"
   },
   "license": "MIT",
   "sideEffects": false

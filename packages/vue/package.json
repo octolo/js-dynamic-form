@@ -1,6 +1,6 @@
 {
   "name": "@octolo/js-dynamic-form-vue",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Vue wrapper for js-dynamic-form.",
   "repository": {
     "type": "git",
@@ -20,8 +20,8 @@
     "dist"
   ],
   "dependencies": {
-    "@octolo/js-dynamic-form": "^0.2.1",
-    "@octolo/js-overlay-vue": "^0.7.0"
+    "@octolo/js-dynamic-form": "^0.3.0",
+    "@octolo/js-overlay-vue": "^0.8.0"
   },
   "peerDependencies": {
     "vue": ">=3.4"
