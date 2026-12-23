@@ -69,6 +69,14 @@ function readTooltip(source: object | null | undefined): { tooltip?: string; too
   };
 }
 
+export function requiredMark(required: boolean | undefined): string {
+  return required ? `<span class="jdf-required" aria-hidden="true">*</span>` : "";
+}
+
+function sourceRequired(source: object | null | undefined): boolean {
+  return Boolean(source && "required" in source && source.required === true);
+}
+
 export function labelledText(text: string | undefined, source: object | null | undefined): string {
   const tip = readTooltip(source);
   return withTooltip(escapeHtml(text ?? ""), tip.tooltip, tip.tooltipColor, tip.tooltipDelay);
@@ -76,7 +84,10 @@ export function labelledText(text: string | undefined, source: object | null | u
 
 export function shownLabel(source: object | null | undefined, escapedLabel: string): string {
   const tip = readTooltip(source);
-  const label = withTooltip(escapedLabel, tip.tooltip, tip.tooltipColor, tip.tooltipDelay);
+  const marked = `${escapedLabel}${requiredMark(sourceRequired(source))}`;
+  // Grid labels treat each element as a row, so keep the mark with the text.
+  const text = !tip.tooltip && sourceRequired(source) ? `<span>${marked}</span>` : marked;
+  const label = withTooltip(text, tip.tooltip, tip.tooltipColor, tip.tooltipDelay);
   const attribution = addressAttribution(source);
   return attribution ? `<span class="jdf-labelled">${label}${attribution}</span>` : label;
 }

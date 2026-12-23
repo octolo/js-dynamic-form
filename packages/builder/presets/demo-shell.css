@@ -260,6 +260,15 @@ body.jdf-demo :where(
 .demo-component-select-host .jdf-form,
 .demo-preset-select-host .jdf-form,
 .demo-framework-select-host .jdf-form {
+  --jdf-control-height: 2.7rem;
+  --jdf-control-height-small: 2.2rem;
+  --jdf-control-height-large: 3.1rem;
+  --jdf-padding-block: 0.45rem;
+  --jdf-padding-inline: 0.75rem;
+  --jdf-padding-block-small: 0.35rem;
+  --jdf-padding-inline-small: 0.55rem;
+  --jdf-padding-block-large: 0.6rem;
+  --jdf-padding-inline-large: 0.9rem;
   width: 100%;
   margin: 0;
   padding: 0;

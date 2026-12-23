@@ -128,6 +128,15 @@
   outline-offset: 2px;
 }
 
+.jdf-form:where(:not([data-jdf-theme="none"])) [data-field] .jdf-control-frame :is(input, select, textarea):focus,
+.jdf-form:where(:not([data-jdf-theme="none"])) [data-field] .jdf-control-frame .jdf-select-api-button:focus,
+.jdf-form:where(:not([data-jdf-theme="none"])) [data-field] .jdf-control-frame .jdf-tags-control:focus-within,
+.jdf-form:where(:not([data-jdf-theme="none"])) .jdf-control-frame .jdf-password-toggle:focus,
+.jdf-form:where(:not([data-jdf-theme="none"])) .jdf-control-frame [data-repeatable-field-remove]:focus,
+.jdf-form:where(:not([data-jdf-theme="none"])) .jdf-control-frame .jdf-move > button:focus {
+  outline: 0;
+}
+
 .jdf-form:where(:not([data-jdf-theme="none"])) .jdf-unit-mark {
   border: 0;
   background: color-mix(in oklch, var(--jdf-focus-color) 14%, transparent);
@@ -153,70 +162,12 @@
   cursor: pointer;
 }
 
-.jdf-form:where(:not([data-jdf-theme="none"])) .jdf-select-api-button:not(:where(.jdf-control-frame *)) {
-  min-height: var(--jdf-control-height);
-  padding: 0 var(--jdf-padding-inline);
-  border: var(--jdf-border-width) solid var(--jdf-border-color);
-  border-radius: var(--jdf-radius);
-  background: var(--jdf-background);
-  color: var(--jdf-color);
-  font: inherit;
-}
-
-.jdf-form:where(:not([data-jdf-theme="none"])) .jdf-select-api-options button {
-  padding-block: 0.45rem;
-  border: 0;
-  background: transparent;
-  color: var(--jdf-color);
-  font: inherit;
-}
-
-.jdf-form:where(:not([data-jdf-theme="none"])) .jdf-control-frame .jdf-select-api-button {
-  min-height: var(--jdf-control-height);
-  padding: 0 var(--jdf-padding-inline);
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--jdf-color);
-  font: inherit;
-}
-
-.jdf-form:where(:not([data-jdf-theme="none"])) .jdf-select-api-panel {
-  margin-top: 0.2rem;
-  padding: 0.25rem;
-  border: var(--jdf-border-width) solid var(--jdf-border-color);
-  border-radius: var(--jdf-radius);
-  background: var(--jdf-background);
-  box-shadow: 0 0.25rem 0.75rem color-mix(in oklch, var(--jdf-color), transparent 80%);
-}
-
-
 /* Invalid select-api, tags, repeatable radios and control frames use a tinted background. */
 .jdf-form:where(:not([data-jdf-theme="none"])) .jdf-invalid .jdf-select-api-button,
 .jdf-form:where(:not([data-jdf-theme="none"])) .jdf-invalid .jdf-tags-control {
   background: var(--jdf-danger-background);
   color: var(--jdf-danger-text);
   font-weight: 650;
-}
-
-.jdf-form:where(:not([data-jdf-theme="none"])) .jdf-tags-control:not(:where(.jdf-control-frame *)) {
-  border: var(--jdf-border-width) solid var(--jdf-border-color);
-  border-radius: var(--jdf-radius);
-  background: var(--jdf-background);
-  color: var(--jdf-color);
-}
-
-.jdf-form:where(:not([data-jdf-theme="none"])) .jdf-control-frame .jdf-tags-control {
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--jdf-color);
-}
-
-.jdf-form:where(:not([data-jdf-theme="none"])) .jdf-tags-control:focus-within {
-  border-color: var(--jdf-focus-color);
-  outline: 2px solid var(--jdf-focus-color);
-  outline-offset: -2px;
 }
 
 .jdf-form:where(:not([data-jdf-theme="none"])) [data-field] input[type="color"]::-webkit-color-swatch,
@@ -248,36 +199,6 @@
 .jdf-form:where(:not([data-jdf-theme="none"])) .jdf-checkbox-option,
 .jdf-form:where(:not([data-jdf-theme="none"])) .jdf-radio-option {
   gap: 0.5rem;
-}
-
-.jdf-form:where(:not([data-jdf-theme="none"])) .jdf-password-toggle {
-  width: calc(var(--jdf-control-height) - 0.25rem);
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-left: var(--jdf-border-width) solid var(--jdf-border-soft);
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-
-.jdf-form:where(:not([data-jdf-theme="none"])) .jdf-password-toggle:hover {
-  background: var(--jdf-hover);
-  color: var(--jdf-hover-text, inherit);
-}
-
-.jdf-form:where(:not([data-jdf-theme="none"])) .jdf-phone-toggle {
-  min-height: var(--jdf-control-height);
-  border: 0;
-  border-right: var(--jdf-border-width) solid var(--jdf-border-soft);
-  border-radius: 0;
-  background: transparent;
-  color: var(--jdf-color);
-}
-
-.jdf-form:where(:not([data-jdf-theme="none"])) .jdf-phone-toggle:hover:not(:disabled) {
-  background: var(--jdf-hover);
-  color: var(--jdf-hover-text, var(--jdf-color));
 }
 
 .jdf-form:where(:not([data-jdf-theme="none"])) .jdf-phone-toggle:focus-visible {
@@ -319,31 +240,12 @@
   background: var(--jdf-danger-background);
 }
 
-.jdf-form:where(:not([data-jdf-theme="none"])) [data-repeatable-field-add],
-.jdf-form:where(:not([data-jdf-theme="none"])) [data-repeater-add] {
-  justify-self: start;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 0.875em;
-  cursor: pointer;
-  text-decoration: none;
+.jdf-form:where(:not([data-jdf-theme="none"])) [data-repeater-remove] {
+  border-radius: 0 var(--jdf-radius) var(--jdf-radius) 0;
 }
 
-.jdf-form:where(:not([data-jdf-theme="none"])) [data-repeatable-field-remove],
-.jdf-form:where(:not([data-jdf-theme="none"])) [data-repeater-remove] {
-  width: calc(var(--jdf-control-height) - 0.25rem);
-  min-height: var(--jdf-control-height);
-  padding: 0;
-  border: var(--jdf-border-width) solid var(--jdf-border-color);
-  border-left: 0;
-  border-radius: 0 var(--jdf-radius) var(--jdf-radius) 0;
-  background: var(--jdf-background);
-  color: var(--jdf-color);
-  font: inherit;
-  cursor: pointer;
+.jdf-form:where(:not([data-jdf-theme="none"])) .jdf-control-frame [data-repeatable-field-remove] {
+  border-radius: 0;
 }
 
 .jdf-form:where(:not([data-jdf-theme="none"])) fieldset {
@@ -377,27 +279,6 @@
   border-color: var(--jdf-background);
 }
 
-.jdf-form:where(:not([data-jdf-theme="none"])) .jdf-control-frame {
-  border: var(--jdf-border-width) solid var(--jdf-border-color);
-  border-radius: var(--jdf-radius);
-  background: var(--jdf-background);
-}
-
-.jdf-form:where(:not([data-jdf-theme="none"])) .jdf-control-frame:focus-within {
-  border-color: var(--jdf-focus-color);
-  outline: 2px solid var(--jdf-focus-color);
-  outline-offset: -2px;
-}
-
-.jdf-form:where(:not([data-jdf-theme="none"])) [data-field] .jdf-control-frame :is(input, select, textarea):focus,
-.jdf-form:where(:not([data-jdf-theme="none"])) [data-field] .jdf-control-frame .jdf-select-api-button:focus,
-.jdf-form:where(:not([data-jdf-theme="none"])) [data-field] .jdf-control-frame .jdf-tags-control:focus-within,
-.jdf-form:where(:not([data-jdf-theme="none"])) .jdf-control-frame .jdf-password-toggle:focus,
-.jdf-form:where(:not([data-jdf-theme="none"])) .jdf-control-frame > [data-repeatable-field-remove]:focus,
-.jdf-form:where(:not([data-jdf-theme="none"])) .jdf-control-frame > .jdf-move > button:focus {
-  outline: 0;
-}
-
 .jdf-form:where(:not([data-jdf-theme="none"])) .jdf-field-service {
   border: 0;
   border-radius: 0;
@@ -407,13 +288,6 @@
 
 .jdf-form:where(:not([data-jdf-theme="none"])) .jdf-combined-services-right .jdf-field-service {
   border-left: var(--jdf-border-width) solid var(--jdf-border-soft);
-}
-
-.jdf-form:where(:not([data-jdf-theme="none"])) .jdf-control-frame > [data-repeatable-field-remove] {
-  border: 0;
-  border-left: var(--jdf-border-width) solid var(--jdf-border-soft);
-  border-radius: 0;
-  background: transparent;
 }
 
 .jdf-form:where(:not([data-jdf-theme="none"])) .jdf-field-service:focus-within {
@@ -491,23 +365,9 @@
   color: var(--jdf-danger);
 }
 
-.jdf-form:where(:not([data-jdf-theme="none"])) .jdf-invalid .jdf-control-frame {
-  background: var(--jdf-danger-background);
-  color: var(--jdf-danger-text);
-}
-
 .jdf-form:where(:not([data-jdf-theme="none"])) .jdf-invalid .jdf-control-frame :is(input, select, textarea) {
   background: transparent;
   color: var(--jdf-danger-text);
-}
-
-.jdf-form:where(:not([data-jdf-theme="none"])) .jdf-address-results {
-  padding: 0.25rem;
-  border: var(--jdf-border-width) solid var(--jdf-border-color);
-  border-radius: var(--jdf-radius);
-  background: var(--jdf-background);
-  color: var(--jdf-color);
-  box-shadow: 0 0.25rem 0.75rem color-mix(in oklch, var(--jdf-color), transparent 80%);
 }
 
 .jdf-form:where(:not([data-jdf-theme="none"])) .jdf-address-options > button:hover,

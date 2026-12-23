@@ -3,7 +3,7 @@ import { builtInWidgets } from "./widgets/registry.ts";
 import { isFormControl, controlsOf, type FormControl } from "./dom.ts";
 import { globalMessages, globalWidgets } from "./config.ts";
 import { assignMessages, messageAttributeName, type MessageKey } from "./messages.ts";
-import { findNamedField, readAddressElement, readFieldElement } from "./read.ts";
+import { findNamedField, readAddressElement, readFieldElement, readPrimaryFieldElement } from "./read.ts";
 import { readOwn } from "./path.ts";
 
 interface NormalizedErrors {
@@ -302,6 +302,42 @@ function collectControlOrRadio(
   else collectControlError(state, fields, input);
 }
 
+function escapedName(name: string): string {
+  return typeof CSS !== "undefined" && typeof CSS.escape === "function"
+    ? CSS.escape(name)
+    : name.replace(/(["\\])/g, "\\$1");
+}
+
+function repeatableHost(form: HTMLFormElement, name: string): HTMLElement | null {
+  const host = form.querySelector(`[data-repeatable-field="${escapedName(name)}"]`);
+  return host instanceof HTMLElement ? host : null;
+}
+
+function itemHasValue(item: Element): boolean {
+  try {
+    const value = readPrimaryFieldElement(item);
+    if (typeof value === "string") return value.trim() !== "";
+    if (typeof value === "boolean") return value;
+    if (value == null) return false;
+    if (Array.isArray(value)) return value.length > 0;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function collectRepeatableRequired(form: HTMLFormElement, state: FormState, fields: Map<string, string[]>): void {
+  for (const host of form.querySelectorAll("[data-repeatable-field][data-required]")) {
+    if (!(host instanceof HTMLElement) || host.closest("[data-jdf-hidden]") || host.hasAttribute("data-disabled")) continue;
+    const name = host.dataset.repeatableField;
+    if (!name) continue;
+    const items = [...host.querySelectorAll(":scope > [data-repeatable-field-items] > [data-repeatable-field-item]")];
+    if (items.some(itemHasValue)) continue;
+    if (items.length > 0) continue;
+    addFieldMessage(fields, name, configuredMessage(state, "valueMissing") || builtInMessages.valueMissing || "");
+  }
+}
+
 function collectBuiltIn(form: HTMLFormElement, state: FormState): NormalizedErrors {
   const fields = new Map<string, string[]>();
   const seen = new Set<string>();
@@ -315,6 +351,7 @@ function collectBuiltIn(form: HTMLFormElement, state: FormState): NormalizedErro
     collectControlOrRadio(form, state, fields, input, seen);
   }
   collectSameAs(form, state, fields);
+  collectRepeatableRequired(form, state, fields);
   return { form: [], fields };
 }
 
@@ -358,7 +395,7 @@ export function ensureErrorUi(form: HTMLFormElement): void {
     banner.setAttribute("aria-live", "assertive");
     form.prepend(banner);
   }
-  for (const host of form.querySelectorAll("[data-repeatable-field-item], [data-field]")) {
+  for (const host of form.querySelectorAll("[data-repeatable-field-item], [data-repeatable-field], [data-field]")) {
     if (!(host instanceof HTMLElement) || host.querySelector(":scope > [data-field-error]")) continue;
     const slot = document.createElement("div");
     slot.className = "jdf-field-error";
@@ -389,7 +426,7 @@ function visibleLabelText(element: Element | null): string {
   if (!element) return "";
   const copy = element.cloneNode(true);
   if (!(copy instanceof Element)) return "";
-  for (const node of copy.querySelectorAll(".jdf-tooltip, .jdf-tooltip-trigger, .jdf-attribution-trigger")) node.remove();
+  for (const node of copy.querySelectorAll(".jdf-tooltip, .jdf-tooltip-trigger, .jdf-attribution-trigger, .jdf-required")) node.remove();
   return copy.textContent?.replace(/\s+/g, " ").trim() ?? "";
 }
 
@@ -403,6 +440,8 @@ function labelFrom(element: Element | null): string {
   if (labelled) return visibleLabelText(labelled);
   const text = [...(label?.childNodes ?? [])].find((node): node is Text => node instanceof Text && node.textContent.trim() !== "");
   if (text?.textContent.trim()) return text.textContent.trim();
+  const marked = label?.querySelector(":scope > span");
+  if (marked) return visibleLabelText(marked);
   const caption = element.querySelector(":scope > .jdf-trigger-frame .jdf-field-label, :scope > .jdf-field-label, :scope > .jdf-combined > .jdf-combined-label");
   return visibleLabelText(caption);
 }
@@ -432,7 +471,7 @@ function paintFieldError(form: HTMLFormElement, name: string, messages: readonly
     !SKIP_INPUT_TYPES.has(element.type) || element.hasAttribute("data-address-value")
   );
   const input = controls[0];
-  const host = input?.closest("[data-repeatable-field-item], [data-field]");
+  const host = input?.closest("[data-repeatable-field-item], [data-field]") ?? repeatableHost(form, name);
   const slot = host?.querySelector(":scope > [data-field-error]");
   if (!(host instanceof HTMLElement) || !(slot instanceof HTMLElement)) return null;
   host.classList.add("jdf-invalid");
@@ -572,7 +611,8 @@ function presentErrors(form: HTMLFormElement, errors: NormalizedErrors): void {
   const fields: BannerRow[] = [];
   for (const [name, messages] of errors.fields) {
     const input = paintFieldError(form, name, messages);
-    const label = input ? fieldLabel(input) : name;
+    const group = input ? null : repeatableHost(form, name);
+    const label = input ? fieldLabel(input) : (labelFrom(group) || name);
     for (const message of messages) {
       const row: BannerRow = { message, label };
       if (input) row.input = input;
@@ -587,6 +627,13 @@ function focusErrors(form: HTMLFormElement, name?: string): void {
   const input = marked instanceof HTMLElement
     ? marked
     : form.querySelector(".jdf-invalid input, .jdf-invalid select, .jdf-invalid textarea");
+  if (!(input instanceof HTMLElement)) {
+    const add = form.querySelector(".jdf-invalid[data-repeatable-field] > [data-repeatable-field-add]");
+    if (add instanceof HTMLElement) {
+      add.focus();
+      return;
+    }
+  }
   if (input instanceof HTMLElement) {
     const host = input.closest("[data-select-api]");
     const selectApi = host instanceof HTMLElement && host.dataset.appearance === "tags"

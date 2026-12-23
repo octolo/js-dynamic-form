@@ -467,3 +467,54 @@ try {
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("required repeatable fields need at least one value", async (t) => {
+  const executable = await browserPath();
+  if (!executable) {
+    t.skip("no Chrome, Chromium or Edge available");
+    return;
+  }
+  const directory = await mkdtemp(resolve(tmpdir(), "jdf-repeatable-required-"));
+  const file = resolve(directory, "repeatable-required.html");
+  const source = pathToFileURL(resolve(root, "packages/core/dist/index.js")).href;
+  try {
+    await writeFile(file, `<!doctype html><meta charset="utf-8"><div id="app"></div><pre id="out"></pre>
+<script type="module">
+import { renderForm, validateForm } from "${source}";
+try {
+  const form = renderForm(document.querySelector("#app"), { fields: [
+    { type: "field", inputType: "email", name: "emails", label: "E-mails", repeatable: true, required: true, minItems: 0 }
+  ] });
+  const host = form.querySelector('[data-repeatable-field="emails"]');
+  const emptyValid = validateForm(form, { focus: false });
+  const emptyError = host.querySelector(":scope > [data-field-error]")?.textContent.replace(/\\s+/g, " ").trim() ?? "";
+  const emptyBanner = form.querySelector("[data-form-errors]")?.textContent.replace(/\\s+/g, " ").trim() ?? "";
+  host.querySelector("[data-repeatable-field-add]").click();
+  const blankValid = validateForm(form, { focus: false });
+  host.querySelector("input").value = "a@b.fr";
+  const filledValid = validateForm(form, { focus: false });
+  document.querySelector("#out").textContent = JSON.stringify({
+    emptyValid, emptyError, emptyBanner, blankValid, filledValid,
+    mark: Boolean(host.querySelector(".jdf-required")),
+    minItems: host.dataset.minItems
+  });
+} catch (error) {
+  document.querySelector("#out").textContent = JSON.stringify({ error: String(error), stack: error.stack });
+}
+</script>`);
+    const stdout = await runBrowser(executable, pathToFileURL(file).href);
+    const match = stdout.match(/<pre id="out">([\s\S]*?)<\/pre>/);
+    assert.ok(match, stdout);
+    const result = JSON.parse(match[1]);
+    assert.equal(result.error, undefined, result.stack || result.error);
+    assert.equal(result.minItems, "0");
+    assert.equal(result.mark, true);
+    assert.equal(result.emptyValid, false);
+    assert.match(result.emptyError, /obligatoire/);
+    assert.match(result.emptyBanner, /E-mails/);
+    assert.equal(result.blankValid, false);
+    assert.equal(result.filledValid, true);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});

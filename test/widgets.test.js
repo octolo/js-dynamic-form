@@ -496,9 +496,12 @@ try {
       bottom: Math.abs(box(remove).bottom - box(right).bottom) <= 1.5
     };
   };
+  repeat("native").querySelector("[data-repeatable-field-add]").click();
+  repeat("dual").querySelector("[data-repeatable-field-add]").click();
   const native = item("native");
   const dual = item("dual");
   const before = { native: inspect(native, ".jdf-multiselect"), dual: inspect(dual, ".jdf-dual") };
+  repeat("dual").querySelectorAll("[data-repeatable-field-remove]")[1].click();
   const single = form.querySelector('[data-field="singleDual"] .jdf-dual');
   const singleInside = Boolean(single.querySelector(':scope > .jdf-combined-services-left [data-field-service="left"]'))
     && Boolean(single.querySelector(':scope > .jdf-combined-services-right [data-field-service="right"]'))

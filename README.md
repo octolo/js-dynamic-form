@@ -29,7 +29,9 @@ import "@octolo/js-overlay/style.css";
 ```
 
 `style.css` importe la structure, le thème par défaut et Glass. Le thème se
-choisit avec `{ theme: "glass" }` ; `none` retire le thème. Le rayon et
+choisit avec `{ theme: "glass" }` ; `none` retire le thème visuel et conserve
+les surfaces des contrôles composés. `themeColor` et `themeTextColor`
+colorent aussi `none`. Le rayon et
 l’épaisseur de bordure des champs se règlent avec les options `radius` et
 `borderWidth` de `renderForm`, ou sur un nœud pour un override local.
 

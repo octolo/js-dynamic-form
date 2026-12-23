@@ -413,7 +413,6 @@ form.style.setProperty("--jdf-focus-color", "rgb(110, 120, 130)");
         }
         for (const selector of [
           '[data-field="disabled"] .jdf-field-service:has([data-field-service="left"])',
-          '[data-repeatable-field="minimum"] [data-repeatable-field-up]',
           '[data-repeatable-field="minimum"] [data-repeatable-field-remove]'
         ]) {
           await tab.hover("#parking");
@@ -907,6 +906,134 @@ for (const size of ["normal", "small", "large"]) {
           assert.equal(styles.invalidFlag, "true");
         }
       }
+    });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("none theme keeps composite surfaces without the default theme chrome", async (t) => {
+  const executable = await browserPath();
+  if (!executable) {
+    t.skip("no Chrome, Chromium or Edge available");
+    return;
+  }
+  const directory = await mkdtemp(resolve(tmpdir(), "jdf-none-theme-"));
+  const file = resolve(directory, "none.html");
+  try {
+    await writeFile(file, `<!doctype html>
+<link rel="stylesheet" href="${baseCss}">
+<link rel="stylesheet" href="${defaultCss}">
+<div id="app"></div><script src="${coreScript}"></script>
+<script>
+JSDynamicForm.renderForm(document.querySelector("#app"), { fields: [
+  { type: "field", inputType: "text", name: "plain", label: "Plain" },
+  { type: "field", inputType: "password", name: "secret", label: "Secret", revealable: true },
+  { type: "field", inputType: "text", name: "email", label: "Email", repeatable: true, minItems: 1 },
+  { type: "field", inputType: "selectapi", name: "choice", label: "Choice", options: [{ value: "a", label: "A" }] },
+  { type: "field", inputType: "text", name: "served", label: "Served", services: [{ type: "checkbox", name: "flag", title: "Flag" }] }
+] }, { theme: "none" });
+</script>`);
+    await withBrowser(executable, async (browser) => {
+      const tab = await browser.open(pathToFileURL(file).href);
+      await tab.colorScheme("light");
+      const styles = await tab.evaluate(`(() => {
+        const form = document.querySelector("form");
+        const read = (element) => {
+          const style = getComputedStyle(element);
+          return {
+            background: style.backgroundColor,
+            border: style.borderTopWidth,
+            appearance: style.appearance,
+            radius: style.borderRadius,
+            padding: style.paddingTop
+          };
+        };
+        return {
+          theme: form.dataset.jdfTheme,
+          plain: read(form.querySelector('[name="plain"]')),
+          password: read(form.querySelector(".jdf-password-control")),
+          passwordOverflow: getComputedStyle(form.querySelector(".jdf-password-control")).overflow,
+          toggle: read(form.querySelector(".jdf-password-toggle")),
+          remove: {
+            ...read(form.querySelector("[data-repeatable-field-remove]")),
+            left: getComputedStyle(form.querySelector("[data-repeatable-field-remove]")).borderLeftWidth
+          },
+          add: read(form.querySelector("[data-repeatable-field-add]")),
+          api: read(form.querySelector(".jdf-select-api-button")),
+          service: {
+            ...read(form.querySelector(".jdf-field-service")),
+            left: getComputedStyle(form.querySelector(".jdf-field-service")).borderLeftWidth,
+            right: getComputedStyle(form.querySelector(".jdf-field-service")).borderRightWidth
+          },
+          fieldsetPad: form.querySelector("fieldset") ? getComputedStyle(form.querySelector("fieldset")).paddingTop : "0px"
+        };
+      })()`);
+      assert.equal(styles.theme, "none");
+      assert.equal(styles.plain.appearance, "auto");
+      assert.notEqual(styles.password.background, "rgba(0, 0, 0, 0)");
+      assert.notEqual(styles.password.border, "0px");
+      assert.equal(styles.password.radius, "0px");
+      assert.equal(styles.passwordOverflow, "hidden");
+      assert.equal(styles.toggle.appearance, "none");
+      assert.equal(styles.remove.border, "0px");
+      assert.notEqual(styles.remove.left, "0px");
+      assert.equal(styles.add.appearance, "none");
+      assert.equal(styles.add.border, "0px");
+      assert.notEqual(styles.api.background, "rgba(0, 0, 0, 0)");
+      assert.equal(styles.api.appearance, "none");
+      assert.notEqual(styles.service.background, "rgba(0, 0, 0, 0)");
+      assert.equal(styles.service.border, "0px");
+      assert.notEqual(styles.service.left, "0px");
+    });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("none theme follows theme colors", async (t) => {
+  const executable = await browserPath();
+  if (!executable) {
+    t.skip("no Chrome, Chromium or Edge available");
+    return;
+  }
+  const directory = await mkdtemp(resolve(tmpdir(), "jdf-none-colors-"));
+  const file = resolve(directory, "none-colors.html");
+  try {
+    await writeFile(file, `<!doctype html>
+<link rel="stylesheet" href="${baseCss}">
+<link rel="stylesheet" href="${defaultCss}">
+<div id="app"></div><script src="${coreScript}"></script>
+<script>
+JSDynamicForm.renderForm(document.querySelector("#app"), { fields: [
+  { type: "field", inputType: "text", name: "plain", label: "Plain" },
+  { type: "field", inputType: "password", name: "secret", label: "Secret", revealable: true }
+] }, { theme: "none", themeColor: "#1d4ed8", themeTextColor: "#f8fafc" });
+</script>`);
+    await withBrowser(executable, async (browser) => {
+      const tab = await browser.open(pathToFileURL(file).href);
+      await tab.colorScheme("light");
+      const styles = await tab.evaluate(`(() => {
+        const form = document.querySelector("form");
+        const frame = form.querySelector(".jdf-password-control");
+        const input = form.querySelector('[name="plain"]');
+        return {
+          theme: form.dataset.jdfTheme,
+          formColor: getComputedStyle(form).color,
+          frameBackground: getComputedStyle(frame).backgroundColor,
+          inputBackground: getComputedStyle(input).backgroundColor,
+          inputColor: getComputedStyle(input).color,
+          inputAppearance: getComputedStyle(input).appearance,
+          radius: getComputedStyle(frame).borderRadius
+        };
+      })()`);
+      assert.equal(styles.theme, "none");
+      assert.equal(styles.formColor, "rgb(248, 250, 252)");
+      assert.equal(styles.frameBackground, "rgb(29, 78, 216)");
+      assert.equal(styles.inputBackground, "rgb(29, 78, 216)");
+      assert.equal(styles.inputColor, "rgb(248, 250, 252)");
+      assert.equal(styles.inputAppearance, "auto");
+      assert.equal(styles.radius, "0px");
     });
   } finally {
     await rm(directory, { recursive: true, force: true });

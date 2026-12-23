@@ -100,8 +100,10 @@ choisit avec l’option `theme` (`default`, `glass` ou `none`), qui pose
 `data-jdf-theme` sur le formulaire. Glass donne aux contrôles un fond
 translucide, un flou et un rayon plus doux, sur le modèle des surfaces de
 js-overlay. Le formulaire reste transparent : le thème colore les champs, pas
-le canevas. `none` laisse la structure sans thème. La taille se règle avec
-`size` (`small`, `normal`, `large`). Les couleurs d’apparence se passent
+le canevas. `none` garde les surfaces, le placement et les actions des
+contrôles composés, sans le rayon ni les marges du thème. Les couleurs
+`themeColor` et `themeTextColor` s’appliquent aussi à `none`. La taille
+se règle avec `size` (`small`, `normal`, `large`). Les couleurs d’apparence se passent
 avec `themeColor`, `themeTextColor` et `tooltipColor`.
 
 Le thème visuel est distinct du mode de couleur.
@@ -580,9 +582,12 @@ Un champ peut produire directement un tableau de valeurs :
 ```
 
 `readForm` renvoie alors `{ emails: ["a@exemple.fr", "b@exemple.fr"] }`.
+`required` reste le même indicateur que pour les autres champs. Sur un champ
+répétable, il veut dire qu’au moins une valeur est obligatoire.
 Les actions de suppression et de déplacement se placent indépendamment avec
 `removePosition` et `orderPosition` (`"left"` ou `"right"`, à droite par
-défaut). Les boutons monter et descendre restent superposés. Ces options
+défaut). Les boutons monter et descendre restent superposés et n'apparaissent
+qu'à partir de deux éléments. Ces options
 s'appliquent aussi aux nœuds `repeater`. La période reste sous le contrôle.
 En disposition verticale, `removeVerticalPosition` et `orderVerticalPosition`
 acceptent `"top"` ou `"bottom"`. Par défaut, les boutons d'ordre sont en haut

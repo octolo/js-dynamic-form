@@ -26,6 +26,15 @@ function setButtonDisabled(button: HTMLButtonElement | null, disabled: boolean):
   if (button) button.disabled = disabled;
 }
 
+function setMovesHidden(item: HTMLElement, itemSelector: string, upSelector: string, hidden: boolean): void {
+  for (const button of item.querySelectorAll(upSelector)) {
+    if (!(button instanceof HTMLElement) || button.closest(itemSelector) !== item) continue;
+    const move = button.closest(".jdf-move");
+    if (move instanceof HTMLElement) move.hidden = hidden;
+    return;
+  }
+}
+
 export function updateRepeater(element: HTMLElement): void {
   const items = [...mustElement(element, ":scope > [data-repeater-items]").children];
   const minItems = positiveInteger(element.dataset.minItems, 0);
@@ -35,6 +44,7 @@ export function updateRepeater(element: HTMLElement): void {
   mustButton(element, ":scope > [data-repeater-add]").disabled = items.length >= maxItems;
   items.forEach((item, index) => {
     if (!(item instanceof HTMLElement)) return;
+    setMovesHidden(item, "[data-repeater-item]", "[data-repeater-up]", items.length <= 1);
     setButtonDisabled(ownButton(item, "[data-repeater-up]", "[data-repeater-item]"), index === 0);
     setButtonDisabled(ownButton(item, "[data-repeater-down]", "[data-repeater-item]"), index === items.length - 1);
     setButtonDisabled(ownButton(item, "[data-repeater-remove]", "[data-repeater-item]"), items.length <= minItems);
@@ -88,6 +98,7 @@ export function updateRepeatableField(element: HTMLElement): void {
   items.forEach((item, index) => {
     if (!(item instanceof HTMLElement)) return;
     const disabled = element.hasAttribute("data-disabled");
+    setMovesHidden(item, "[data-repeatable-field-item]", "[data-repeatable-field-up]", items.length <= 1);
     setButtonDisabled(ownButton(item, "[data-repeatable-field-up]", "[data-repeatable-field-item]"), disabled || index === 0);
     setButtonDisabled(ownButton(item, "[data-repeatable-field-down]", "[data-repeatable-field-item]"), disabled || index === items.length - 1);
     setButtonDisabled(ownButton(item, "[data-repeatable-field-remove]", "[data-repeatable-field-item]"), disabled || items.length <= minItems);

@@ -128,7 +128,7 @@ test("formHTML renders the config", () => {
   const html = formHTML(config);
 
   assert.match(html, /^<form name="Contact" class="jdf-form" data-jdf-theme="default" data-jdf-color-scheme="auto">/);
-  assert.match(html, /<div data-field="email"><label>Email &lt;work&gt;<small>Used to reply<\/small><input type="email" name="email" placeholder="a@b.c" required/);
+  assert.match(html, /<div data-field="email"><label><span>Email &lt;work&gt;<span class="jdf-required" aria-hidden="true">\*<\/span><\/span><small>Used to reply<\/small><input type="email" name="email" placeholder="a@b.c" required/);
   assert.match(html, /<div class="jdf-separator" data-separator role="separator"><\/div>/);
   assert.match(html, /<fieldset><legend>Address<\/legend><div data-field="city"><label>City<input type="text" name="city"/);
   assert.match(html, /<fieldset class="jdf-checkbox-group" data-field="ok"><legend>Agree<\/legend><label class="jdf-checkbox-option"><input type="checkbox" name="ok"><span class="jdf-checkbox-copy"><span>Agree<\/span><\/span><\/label><\/fieldset>/);
@@ -136,6 +136,7 @@ test("formHTML renders the config", () => {
   assert.match(html, /class="jdf-repeater-body" data-row-fields><p>Contact<\/p><div data-field="name"><label>Name<input type="text" name="name"/);
   assert.match(html, /data-repeater-up aria-label="Monter"/);
   assert.match(html, /data-repeater-down aria-label="Descendre"/);
+  assert.match(html, /class="jdf-move" hidden/);
   assert.match(html, /data-repeater-remove aria-label="Remove" title="Remove">×<\/button>/);
 });
 
@@ -493,8 +494,32 @@ test("formHTML renders a repeatable field", () => {
   assert.equal((html.match(/data-repeatable-field-item(?:\s|>)/g) ?? []).length, 3);
   assert.match(html, /data-repeatable-field-add>Add email<\/button>/);
   assert.match(html, /data-repeatable-field-remove aria-label="Remove" title="Remove">×<\/button>/);
+  assert.doesNotMatch(html, /class="jdf-move"[^>]* hidden/);
 });
 
+test("formHTML marks a required repeatable field on the group", () => {
+  const html = formHTML({
+    fields: [{
+      type: "field",
+      inputType: "email",
+      name: "emails",
+      label: "Emails",
+      repeatable: true,
+      required: true,
+      minItems: 0
+    }]
+  });
+  assert.match(html, /data-repeatable-field="emails" data-min-items="0"[^>]* data-required/);
+  assert.match(html, /<legend><span>Emails<span class="jdf-required" aria-hidden="true">\*<\/span><\/span><\/legend>/);
+  assert.equal((html.match(/data-repeatable-field-item(?:\s|>)/g) ?? []).length, 1);
+});
+
+test("formHTML hides order arrows until a repeatable field has two items", () => {
+  const html = formHTML({
+    fields: [{ type: "field", inputType: "email", name: "emails", label: "Emails", repeatable: true, minItems: 1 }]
+  });
+  assert.match(html, /class="jdf-move" hidden/);
+});
 
 test("formHTML renders icon services around one repeatable control", () => {
   const html = formHTML({
@@ -865,7 +890,7 @@ test("formHTML renders radio, checkbox, file and native attributes", () => {
     ]
   });
 
-  assert.match(html, /<fieldset class="jdf-radio-group" data-field="size"><legend>Size<\/legend><div class="jdf-radio-options">/);
+  assert.match(html, /<fieldset class="jdf-radio-group" data-field="size"><legend><span>Size<span class="jdf-required" aria-hidden="true">\*<\/span><\/span><\/legend><div class="jdf-radio-options">/);
   assert.match(html, /type="radio" name="size" required value="l" checked><span>Large<\/span>/);
   assert.match(html, /<fieldset class="jdf-checkbox-group" data-field="terms"><legend>Confirmation<\/legend><small>Required to continue<\/small>/);
   assert.match(html, /type="checkbox" name="terms" checked><span class="jdf-checkbox-copy"><span>Accept terms<\/span><\/span>/);

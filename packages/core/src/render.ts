@@ -33,7 +33,7 @@ import { isTagsField, selectApiControl } from "./select-api.ts";
 import { plainText, triggerLabel, triggerPreviewLines } from "./trigger-field.ts";
 import { escapeHtml } from "./text.ts";
 import { readOwn } from "./path.ts";
-import { labelledText, shownLabel } from "./tooltips.ts";
+import { labelledText, requiredMark, shownLabel } from "./tooltips.ts";
 import { activePeriod, renderFieldPeriod } from "./widgets/period.ts";
 import { fieldWidgetName, initialCheckboxState, widgetFor } from "./widgets/registry.ts";
 
@@ -351,11 +351,11 @@ function elementAttributes(node: NodeView | null | undefined, className = "", ex
   return `${classAttr}${styleAttr}${behaviorAttributes(node)}`;
 }
 
-function moveButtons(upLabel: string, downLabel: string, upName: string, downName: string, verticalPosition?: "top" | "bottom"): string {
+function moveButtons(upLabel: string, downLabel: string, upName: string, downName: string, verticalPosition?: "top" | "bottom", hidden = false): string {
   const up = escapeHtml(upLabel);
   const down = escapeHtml(downLabel);
   const caret = `<span class="jdf-move-caret" aria-hidden="true"></span>`;
-  return `<span class="jdf-move"${optionalAttribute("data-vertical-position", verticalPosition)}><button type="button" data-${upName} aria-label="${up}" title="${up}">${caret}</button><button type="button" data-${downName} aria-label="${down}" title="${down}">${caret}</button></span>`;
+  return `<span class="jdf-move"${optionalAttribute("data-vertical-position", verticalPosition)}${flag("hidden", hidden)}><button type="button" data-${upName} aria-label="${up}" title="${up}">${caret}</button><button type="button" data-${downName} aria-label="${down}" title="${down}">${caret}</button></span>`;
 }
 
 const builtInInput: TemplateFunction = ({ type, attributes }) => `<input type="${escapeHtml(type)}"${attributes}>`;
@@ -659,7 +659,8 @@ function checkboxOption(field: FieldView | undefined, control: string, help: str
   const labelClass = field?.hideCheckboxLabel ? ` class="jdf-checkbox-label jdf-visually-hidden"` : "";
   const captionHelp = button ? "" : help;
   const colors = button && field ? switchColorStyle(field) : "";
-  return `<label class="jdf-checkbox-option"${colors}>${control}${icons}<span class="jdf-checkbox-copy"><span${labelClass}${stateAttributes}>${escapeHtml(checkboxCaption(field, field?.label))}</span>${captionHelp}</span></label>`;
+  const captionMark = field?.hideLabel ? requiredMark(field.required) : "";
+  return `<label class="jdf-checkbox-option"${colors}>${control}${icons}<span class="jdf-checkbox-copy"><span${labelClass}${stateAttributes}>${escapeHtml(checkboxCaption(field, field?.label))}${captionMark}</span>${captionHelp}</span></label>`;
 }
 
 function checkboxCaption(field: FieldView | undefined, label: string | undefined): string {
@@ -746,7 +747,7 @@ function renderField(source: FieldConfig, templates: FormOptions, session: Rende
   const parsedMax = field.maxItems === undefined ? null : positiveInteger(field.maxItems, null);
   const maxItems = parsedMax === null ? null : Math.max(minItems, parsedMax);
   const removeLabel = escapeHtml(field.removeLabel || "Remove");
-  const moves = moveButtons(session.labels.moveUp, session.labels.moveDown, "repeatable-field-up", "repeatable-field-down", field.orderVerticalPosition);
+  const moves = moveButtons(session.labels.moveUp, session.labels.moveDown, "repeatable-field-up", "repeatable-field-down", field.orderVerticalPosition, minItems <= 1);
   const removeButton = `<button type="button" class="jdf-service-action" data-repeatable-field-remove aria-label="${removeLabel}" title="${removeLabel}"${optionalAttribute("data-vertical-position", field.removeVerticalPosition)}>×</button>`;
   const actions: PositionedAction[] = [
     { position: field.orderPosition, verticalPosition: field.orderVerticalPosition, markup: moves },
@@ -830,7 +831,7 @@ function renderField(source: FieldConfig, templates: FormOptions, session: Rende
   const legend = field.hideLabel ? "" : `<legend>${shownLabel(field, configured.context.label ?? "")}</legend>`;
   const locked = field.disabled ? " data-disabled" : "";
   const addDisabled = field.disabled ? " disabled" : "";
-  return `<fieldset${elementAttributes(field, "jdf-repeatable-field")} data-repeatable-field="${configured.context.name}" data-min-items="${minItems}"${maxAttr}${locked}>${legend}${configured.context.help}<div class="jdf-repeatable-field-items" data-repeatable-field-items>${initialItems}</div><template>${emptyItem}</template><button type="button" data-repeatable-field-add${addDisabled}>${escapeHtml(field.addLabel || "Add")}</button></fieldset>`;
+  return `<fieldset${elementAttributes(field, "jdf-repeatable-field")} data-repeatable-field="${configured.context.name}" data-min-items="${minItems}"${maxAttr}${locked}${flag("data-required", field.required)}>${legend}${configured.context.help}<div class="jdf-repeatable-field-items" data-repeatable-field-items>${initialItems}</div><template>${emptyItem}</template><button type="button" data-repeatable-field-add${addDisabled}>${escapeHtml(field.addLabel || "Add")}</button></fieldset>`;
 }
 
 
@@ -997,7 +998,7 @@ function renderRepeater(node: RepeaterConfig, templates: FormOptions, session: R
   const maxItems = parsedMax === null ? null : Math.max(minItems, parsedMax);
   const title = node.form?.name ? `<p>${escapeHtml(node.form.name)}</p>` : "";
   const removeLabel = escapeHtml(node.removeLabel || "Remove");
-  const moves = moveButtons(session.labels.moveUp, session.labels.moveDown, "repeater-up", "repeater-down", node.orderVerticalPosition);
+  const moves = moveButtons(session.labels.moveUp, session.labels.moveDown, "repeater-up", "repeater-down", node.orderVerticalPosition, minItems <= 1);
   const body = `<div class="jdf-repeater-body" data-row-fields>${title}${renderNodes(node.form?.fields, templates, session)}</div>`;
   const remove = `<button type="button" class="jdf-service-action" data-repeater-remove aria-label="${removeLabel}" title="${removeLabel}"${optionalAttribute("data-vertical-position", node.removeVerticalPosition)}>×</button>`;
   const groups = serviceGroups({}, [

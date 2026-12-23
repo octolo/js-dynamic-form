@@ -362,6 +362,10 @@ try {
       period: rect(host.querySelector(".jdf-period")).top >= rect(row).bottom - 1
     };
   };
+  for (const name of ["note", "defaultNote", "opposite", "override", "singleLine"]) {
+    form.querySelector('[data-repeatable-field="' + name + '"] [data-repeatable-field-add]').click();
+  }
+  form.querySelector('[data-repeater="rows"] [data-repeater-add]').click();
   const note = form.querySelector('[data-repeatable-field="note"] [data-repeatable-field-item]');
   const left = note.querySelector(".jdf-combined-services-left");
   const row = note.querySelector(".jdf-combined-row");
@@ -402,7 +406,6 @@ try {
     custom: inspect(form.querySelector('[data-field="custom"]'))
   };
   note.querySelector('[data-field-service="bottom"]').click();
-  form.querySelector('[data-repeatable-field="note"] [data-repeatable-field-add]').click();
   const items = form.querySelectorAll('[data-repeatable-field="note"] [data-repeatable-field-item]');
   items[1].querySelector("[data-repeatable-field-up]").click();
   const moved = readForm(form).note.map(value => value.bottom);

@@ -2,7 +2,7 @@ import { defaultAddressParts, resolveAddressApi } from "./providers.ts";
 import { bindAddressSession } from "./session.ts";
 import type { AddressField, AddressPartConfig, AddressValue, FormWidget, TemplateContext, WidgetContext } from "../types.ts";
 import { escapeHtml } from "../text.ts";
-import { addressAttribution } from "../tooltips.ts";
+import { addressAttribution, requiredMark } from "../tooltips.ts";
 
 function isAddressPart(value: unknown): value is AddressPartConfig {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
@@ -91,7 +91,7 @@ function partMarkup(part: AddressPartConfig, value: AddressValue, disabled: bool
     part.required ? " required" : "",
     type === "number" ? ' step="any"' : ""
   ].join("");
-  return `<label class="jdf-address-part"><span>${escapeHtml(part.label)}</span><input type="${type}" value="${escapeHtml(current)}" data-widget-ui data-address-part="${escapeHtml(part.key)}"${flags}></label>`;
+  return `<label class="jdf-address-part"><span>${escapeHtml(part.label)}${requiredMark(part.required)}</span><input type="${type}" value="${escapeHtml(current)}" data-widget-ui data-address-part="${escapeHtml(part.key)}"${flags}></label>`;
 }
 
 function groupMarkup(
