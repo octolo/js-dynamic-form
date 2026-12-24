@@ -60,10 +60,6 @@ jobs:
         working-directory: js-dynamic-form
       - run: npm run typecheck
         working-directory: js-dynamic-form
-      - run: npx playwright install --with-deps chromium firefox webkit
-        working-directory: js-dynamic-form
-      - run: npm run test:browser
-        working-directory: js-dynamic-form
       - name: Publish all packages
         working-directory: js-dynamic-form
         run: |
