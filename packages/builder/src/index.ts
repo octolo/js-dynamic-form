@@ -2,7 +2,8 @@ import { isValidRadius } from "@octolo/js-dynamic-form";
 import type { ColorScheme, FormConfig } from "@octolo/js-dynamic-form";
 import { addIds, cloneConfig, findNode, getList, publishedConfig, removeNode } from "./model.ts";
 import type { BuilderView, EditableConfig, FormBuilder, FormBuilderOptions, ThemeColors } from "./types.ts";
-import { builderShell, queryElement, renderRoot } from "./builder-view.ts";
+import { query } from "@octolo/js-builder";
+import { builderShell, renderRoot } from "./builder-view.ts";
 import { setBorderClass, setFieldPeriod, setHelpVisible, setInputFlag, setLabelsVisible, setRepeatable, setSizeClass, setTooltipsVisible, setUnicodeServices } from "./builder-controls.ts";
 import { bindDrag } from "./drag-drop.ts";
 import { bindEditor } from "./editor.ts";
@@ -20,8 +21,8 @@ export {
   appearanceColorPresets,
   appearancePresetRadiusPx,
   matchAppearanceColorPreset
-} from "./appearance-presets.ts";
-export type { AppearanceColorPreset } from "./appearance-presets.ts";
+} from "@octolo/js-builder";
+export type { AppearanceColorPreset } from "@octolo/js-builder";
 
 let instanceNumber = 0;
 
@@ -71,12 +72,11 @@ export function createFormBuilder(container: HTMLElement, initialConfig: FormCon
   addIds(config.fields, nextNodeId);
   container.innerHTML = builderShell(options, config.name);
 
-  const dialogHost = container.querySelector("[data-dialog]");
   const editorForm = container.querySelector("[data-editor-form]");
-  if (!(dialogHost instanceof HTMLElement) || !(editorForm instanceof HTMLFormElement)) {
+  if (!(editorForm instanceof HTMLFormElement)) {
     throw new TypeError("Missing builder dialog");
   }
-  const editorDialog = bindEditorDialog(dialogHost, builderOverlayAppearance(options));
+  const editorDialog = bindEditorDialog(editorForm, builderOverlayAppearance(options));
   const view: BuilderView = {
     config,
     options,
@@ -85,10 +85,10 @@ export function createFormBuilder(container: HTMLElement, initialConfig: FormCon
     borderWidth: options.formOptions?.borderWidth,
     palette: {},
     container,
-    builder: queryElement(container, "[data-builder]"),
-    preview: queryElement(container, "[data-preview]"),
-    output: queryElement(container, "[data-json]"),
-    formData: queryElement(container, "[data-form-json]"),
+    builder: query(container, "[data-builder]"),
+    preview: query(container, "[data-preview]"),
+    output: query(container, "[data-json]"),
+    formData: query(container, "[data-form-json]"),
     checkBuiltIn: false
   };
   const session = {
@@ -96,7 +96,7 @@ export function createFormBuilder(container: HTMLElement, initialConfig: FormCon
     insert: null,
     dialog: editorDialog.dialog,
     editorForm,
-    editorFields: queryElement(dialogHost, "[data-editor-fields]"),
+    editorFields: query(editorForm, "[data-editor-fields]"),
     container,
     overlayAppearance: () => builderOverlayAppearance(view.options, {
       theme: selectedTheme(view.options),

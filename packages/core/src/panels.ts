@@ -5,20 +5,10 @@ import {
   type OverlayTheme,
   type Popover
 } from "@octolo/js-overlay";
-import { overlayAppearanceFrom, type FormOverlayAppearance } from "./overlay-appearance.ts";
+import { overlayAppearanceFrom } from "./overlay-appearance.ts";
 
 const panelPopovers = new WeakMap<HTMLElement, Popover>();
 const panelMounts = new WeakMap<HTMLElement, HTMLElement>();
-
-function silentTrigger(panel: HTMLElement, mount: HTMLElement): HTMLButtonElement {
-  const trigger = mount.ownerDocument.createElement("button");
-  trigger.type = "button";
-  trigger.hidden = true;
-  trigger.tabIndex = -1;
-  trigger.setAttribute("aria-hidden", "true");
-  mount.append(trigger);
-  return trigger;
-}
 
 function fitPanel(panel: HTMLElement): void {
   const popover = panelPopovers.get(panel);
@@ -26,17 +16,7 @@ function fitPanel(panel: HTMLElement): void {
   if (!popover || !mount) return;
   const width = mount.getBoundingClientRect().width;
   if (width <= 0) return;
-  popover.element.style.width = `${width}px`;
-  popover.element.style.setProperty("--jso-width", `${width}px`);
-}
-
-function applyItemStyle(element: HTMLElement, appearance: FormOverlayAppearance): void {
-  const background = appearance.itemStyle?.background;
-  const color = appearance.itemStyle?.color;
-  if (background) element.style.setProperty("--jso-custom-bg", background);
-  else element.style.removeProperty("--jso-custom-bg");
-  if (color) element.style.setProperty("--jso-item-color", color);
-  else element.style.removeProperty("--jso-item-color");
+  popover.setWidth(`${width}px`);
 }
 
 function syncPanelAppearance(panel: HTMLElement): void {
@@ -50,21 +30,21 @@ function syncPanelAppearance(panel: HTMLElement): void {
     popover.setColorScheme(appearance.colorScheme as OverlayColorScheme);
   }
   popover.setRadius(appearance.radius);
-  applyItemStyle(popover.element, appearance);
+  popover.setItemStyle(appearance.itemStyle);
 }
 
 export function mountPanel(
   panel: HTMLElement,
   label: string,
   mount: HTMLElement,
-  trigger?: HTMLElement
+  trigger: HTMLElement
 ): Popover {
   panelPopovers.get(panel)?.destroy();
-  const host = trigger ?? silentTrigger(panel, mount);
-  const popover = createPopover(host, panel, {
+  const popover = createPopover(trigger, panel, {
     label,
     mount,
     offset: 0,
+    manual: true,
     ...overlayAppearanceFrom(mount)
   });
   panel.hidden = true;

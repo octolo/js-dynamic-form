@@ -3,9 +3,10 @@ import * as JSDynamicFormBuilder from "../src/index.ts";
 import { initializeDemoShell } from "./demo-shell.ts";
 import * as JSDynamicFormReactPreview from "./framework-preview-react.tsx";
 import * as JSDynamicFormVuePreview from "./framework-preview-vue.ts";
+import { bootDemoPage } from "@octolo/js-builder";
 import {
+  formDemoCodeSources,
   initializePresetPage,
-  showInitializationError,
   validatePresets
 } from "./page.js";
 
@@ -25,11 +26,10 @@ Object.assign(globalThis, {
 await import("./presets-data.js");
 await import("./catalog.js");
 
-try {
-  const presets = validatePresets(
-    (globalThis as { JSDynamicFormPresetCatalog?: unknown }).JSDynamicFormPresetCatalog
-  );
-  initializePresetPage(initializeDemoShell(), presets);
-} catch (error) {
-  showInitializationError(error);
-}
+bootDemoPage({
+  sources: formDemoCodeSources,
+  initializeDemoShell,
+  catalog: (globalThis as { JSDynamicFormPresetCatalog?: unknown }).JSDynamicFormPresetCatalog,
+  validatePresets,
+  initializePresetPage
+});

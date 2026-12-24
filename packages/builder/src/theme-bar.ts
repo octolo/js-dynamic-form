@@ -1,5 +1,6 @@
 import { contrastColor, createSemanticPalette, destroyForm, isValidRadius, renderForm } from "@octolo/js-dynamic-form";
 import type { ColorScheme, FormConfig } from "@octolo/js-dynamic-form";
+import { normalizeColorScheme as sharedColorScheme } from "@octolo/js-builder";
 import type { BuilderApi, BuilderView, FormBuilderOptions, FormBuilderTheme, ThemeColors } from "./types.ts";
 import { formControl } from "./builder-view.ts";
 import { bindPalette, paletteFields } from "./palette-controls.ts";
@@ -57,14 +58,18 @@ export function hexColor(value: unknown, fallback: string): string {
 }
 
 export function normalizeColorScheme(value: unknown): ColorScheme {
-  return value === "light" || value === "dark" ? value : "auto";
+  return sharedColorScheme(value);
 }
 
 export function applyColorScheme(view: BuilderView, scheme: unknown, notify = false): void {
   const colorScheme = normalizeColorScheme(scheme);
   view.colors.colorScheme = colorScheme;
   const root = view.container.querySelector(".jdfb");
-  if (root instanceof HTMLElement) root.dataset.jdfColorScheme = colorScheme;
+  if (root instanceof HTMLElement) {
+    root.dataset.jdfColorScheme = colorScheme;
+    if (colorScheme === "auto") delete root.dataset.builderScheme;
+    else root.dataset.builderScheme = colorScheme;
+  }
   for (const form of view.container.querySelectorAll(".jdf-form")) {
     if (form instanceof HTMLElement) form.dataset.jdfColorScheme = colorScheme;
   }

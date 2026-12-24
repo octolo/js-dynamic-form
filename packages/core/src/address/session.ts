@@ -270,7 +270,7 @@ function bindAddressEvents(ui: AddressUi): () => void {
     }, 0);
   };
 
-  mountPanel(ui.results, "Adresses", ui.root);
+  mountPanel(ui.results, "Adresses", ui.root, ui.search);
   paintAddressValue(ui, parseHidden(ui.input));
   setExpanded(ui, ui.initiallyExpanded);
   ui.search.addEventListener("input", onSearch);

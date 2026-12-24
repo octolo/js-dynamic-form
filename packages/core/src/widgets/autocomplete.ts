@@ -101,7 +101,7 @@ function mountAutocomplete(context: WidgetContext): () => void {
   const input = root?.querySelector("input");
   if (!(root instanceof HTMLElement) || !(input instanceof HTMLInputElement)) return () => undefined;
   const list = root.querySelector(".jdf-autocomplete-options");
-  if (list instanceof HTMLElement) mountPanel(list, "Suggestions", root);
+  if (list instanceof HTMLElement) mountPanel(list, "Suggestions", root, input);
   let blurTimer = 0;
   let blurGeneration = 0;
   let active = true;

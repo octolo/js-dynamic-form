@@ -63,16 +63,7 @@ export function applyOverlayAppearance(
   if (appearance.size) overlay.setSize(appearance.size);
   if (appearance.colorScheme) overlay.setColorScheme(appearance.colorScheme);
   overlay.setRadius(appearance.radius);
-  if (appearance.itemStyle?.background) {
-    overlay.element.style.setProperty("--jso-custom-bg", appearance.itemStyle.background);
-  } else {
-    overlay.element.style.removeProperty("--jso-custom-bg");
-  }
-  if (appearance.itemStyle?.color) {
-    overlay.element.style.setProperty("--jso-item-color", appearance.itemStyle.color);
-  } else {
-    overlay.element.style.removeProperty("--jso-item-color");
-  }
+  overlay.setItemStyle(appearance.itemStyle);
 }
 
 export function bindEditorDialog(
@@ -88,6 +79,7 @@ export function bindEditorDialog(
       if (!open) for (const listener of listeners) listener();
     }
   });
+  overlay.element.style.setProperty("--jso-dialog-width", "min(34rem, calc(100% - 2rem))");
   content.dataset.dialog = "";
   overlay.element.dataset.dialog = "";
   const cancel = content.querySelector('[value="cancel"]');

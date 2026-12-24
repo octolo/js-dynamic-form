@@ -42,29 +42,12 @@
   box-shadow: var(--jdf-glass-shadow);
 }
 
-/* List panels live in js-overlay popovers; keep glass chrome on the popover only. */
-.jdf-form[data-jdf-theme="glass"] :is(
-  .jdf-select-api-panel,
-  .jdf-phone-menu,
-  .jdf-address-results,
-  .jdf-autocomplete-options
-):not(:where(.jso-popover *)) {
-  -webkit-backdrop-filter: var(--jdf-glass-blur);
-  backdrop-filter: var(--jdf-glass-blur);
-  box-shadow: var(--jdf-glass-shadow);
-}
-
 .jdf-form[data-jdf-theme="glass"] fieldset,
 .jdf-form[data-jdf-theme="glass"] [data-repeater-item] {
   background: transparent;
   box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-}
-
-.jdf-form[data-jdf-theme="glass"] .jdf-phone-menu:not(:where(.jso-popover *)),
-.jdf-form[data-jdf-theme="glass"] .jdf-phone-search:not(:where(.jso-popover *)) {
-  background: color-mix(in srgb, var(--jdf-theme-color) 88%, transparent);
 }
 
 .jdf-form[data-jdf-theme="glass"] .jdf-control-frame > .jdf-move,

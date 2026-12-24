@@ -193,8 +193,8 @@ function mountPhone(context: WidgetContext): () => void {
   };
 
   const onToggle = () => {
-    if (panelPopover(menu)?.isOpen()) open();
-    else close();
+    if (panelPopover(menu)?.isOpen()) close();
+    else open();
   };
   const onToggleKey = (event: KeyboardEvent) => {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;

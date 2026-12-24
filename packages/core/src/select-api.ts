@@ -492,25 +492,15 @@ function loadSelectApi(widget: HTMLElement, query = ""): void {
 }
 
 function selectApiPanelTrigger(widget: HTMLElement): HTMLElement | undefined {
-  const toggle = widget.querySelector("[data-select-api-toggle]");
-  if (toggle instanceof HTMLElement) return toggle;
-  const control = widget.querySelector(".jdf-tags-control");
-  if (!(control instanceof HTMLElement)) return undefined;
-  const existing = control.querySelector("[data-jdf-panel-anchor]");
-  if (existing instanceof HTMLElement) return existing;
-  const anchor = widget.ownerDocument.createElement("button");
-  anchor.type = "button";
-  anchor.tabIndex = -1;
-  anchor.dataset.jdfPanelAnchor = "";
-  anchor.setAttribute("aria-hidden", "true");
-  control.append(anchor);
-  return anchor;
+  const toggle = widget.querySelector("[data-select-api-toggle], [data-select-api-search]");
+  return toggle instanceof HTMLElement ? toggle : undefined;
 }
 
 function ensureSelectApiPanel(widget: HTMLElement): void {
   const panel = widget.querySelector("[data-select-api-panel]");
-  if (!(panel instanceof HTMLElement) || panelPopover(panel)) return;
-  mountPanel(panel, "Liste", widget, selectApiPanelTrigger(widget));
+  const trigger = selectApiPanelTrigger(widget);
+  if (!(panel instanceof HTMLElement) || !trigger || panelPopover(panel)) return;
+  mountPanel(panel, "Liste", widget, trigger);
 }
 
 export function mountSelectApis(root: ParentNode): void {
@@ -584,13 +574,8 @@ export function toggleSelectApi(widget: HTMLElement): void {
   const panel = widget.querySelector("[data-select-api-panel]");
   if (!(panel instanceof HTMLElement)) return;
   ensureSelectApiPanel(widget);
-  if (panelPopover(panel)?.isOpen()) {
-    openPanel(panel);
-    setSelectApiExpanded(widget, true);
-    focusSelectApiSearch(widget);
-    return;
-  }
-  closeSelectApi(widget);
+  if (panelPopover(panel)?.isOpen()) closeSelectApi(widget);
+  else openSelectApi(widget);
 }
 
 export function chooseSelectApi(widget: HTMLElement, value: string | undefined): void {
@@ -672,6 +657,5 @@ export function releaseSelectApi(form: HTMLFormElement): void {
     selectApiControllers.delete(widget);
     const panel = widget.querySelector("[data-select-api-panel]");
     if (panel instanceof HTMLElement) destroyPanel(panel);
-    widget.querySelector("[data-jdf-panel-anchor]")?.remove();
   }
 }

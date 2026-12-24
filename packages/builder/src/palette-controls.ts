@@ -1,4 +1,5 @@
 import { contrastColor, createSemanticPalette } from "@octolo/js-dynamic-form";
+import { sampleAncestorBackground } from "@octolo/js-builder";
 import { createSurfacePalette, parseHexColor, toHex } from "./palette.ts";
 import type { RGB, SurfacePalette } from "./palette.ts";
 import type { BuilderView, FormPalette } from "./types.ts";
@@ -46,33 +47,8 @@ export function bindPalette(view: BuilderView, form: HTMLFormElement) {
     return input;
   }
 
-  function resolvedColor(value: string, preview: HTMLElement): string {
-    const sample = document.createElement("span");
-    sample.style.color = value;
-    preview.append(sample);
-    const color = getComputedStyle(sample).color;
-    sample.remove();
-    return color;
-  }
-
   function renderedBackground(background: string, preview: HTMLElement): RGB {
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 1;
-    const context = canvas.getContext("2d");
-    if (!context) throw new Error("Impossible de calculer les couleurs de la palette");
-    context.fillStyle = "#ffffff";
-    context.fillRect(0, 0, 1, 1);
-    const ancestors: HTMLElement[] = [];
-    for (let element: HTMLElement | null = preview; element; element = element.parentElement) ancestors.push(element);
-    for (const element of ancestors.reverse()) {
-      context.fillStyle = getComputedStyle(element).backgroundColor;
-      context.fillRect(0, 0, 1, 1);
-    }
-    context.fillStyle = resolvedColor(background, preview);
-    context.fillRect(0, 0, 1, 1);
-    const [red, green, blue] = context.getImageData(0, 0, 1, 1).data;
-    if (red === undefined || green === undefined || blue === undefined) throw new Error("Impossible de lire la couleur");
-    return [red, green, blue];
+    return sampleAncestorBackground(background, preview);
   }
 
   function refresh(): void {

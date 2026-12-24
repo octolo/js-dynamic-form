@@ -1,5 +1,5 @@
 import { escapeHtml } from "@octolo/js-dynamic-form";
-import { query, sanitizeHref } from "@octolo/js-builder";
+import { safeHref } from "@octolo/js-builder";
 import { readOwn } from "./model.ts";
 import type { EditableConfig, EditableNode, FormBuilderOptions } from "./types.ts";
 
@@ -36,8 +36,6 @@ export const FIELD_TYPES = {
   image: "Bouton image"
 };
 
-export const queryElement = query;
-
 export function clicked(event: Event, selector: string): HTMLElement | null {
   if (!(event.target instanceof Element)) return null;
   const found = event.target.closest(selector);
@@ -50,10 +48,6 @@ export function formControl(event: Event): HTMLInputElement | HTMLSelectElement 
   return null;
 }
 
-
-export function safeHref(value: unknown) {
-  return sanitizeHref(String(value ?? "")) ?? "";
-}
 
 export function textInput(name: string, label: string, value: unknown = "", attributes: string = "") {
   return `<label>${label}<input name="${name}" value="${escapeHtml(value)}" ${attributes}></label>`;
@@ -269,16 +263,14 @@ export function builderShell(options: FormBuilderOptions, name: string) {
         <summary>Palette CSS JSON</summary>
         <pre class="jdfb-json" data-palette-json>{}</pre>
       </details>
-      <div class="jdfb-dialog" data-dialog>
-        <form data-editor-form>
-          <h2 data-editor-title></h2>
-          <div data-editor-fields></div>
-          <menu>
-            <button type="button" value="cancel">Annuler</button>
-            <button value="save">Enregistrer</button>
-          </menu>
-        </form>
-      </div>
+      <form class="jdfb-dialog" data-dialog data-editor-form>
+        <h2 data-editor-title></h2>
+        <div data-editor-fields></div>
+        <menu>
+          <button type="button" value="cancel">Annuler</button>
+          <button value="save">Enregistrer</button>
+        </menu>
+      </form>
       ${addMenu()}
     </div>`;
 }

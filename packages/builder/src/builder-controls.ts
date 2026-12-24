@@ -222,6 +222,118 @@ export function setUnicodeServices(config: EditableConfig, render: () => void, e
   render();
 }
 
+type PlaygroundNode = {
+  type?: string;
+  inputType?: string;
+  widget?: string;
+  hideLabel?: boolean;
+  hideHelp?: boolean;
+  hideTooltip?: boolean;
+  tooltip?: string;
+  help?: unknown;
+  disabled?: boolean;
+  required?: boolean;
+  clearable?: boolean;
+  repeatable?: boolean;
+  minItems?: number | null;
+  addLabel?: string;
+  removeLabel?: string;
+  period?: unknown;
+  services?: unknown;
+  valueKey?: string;
+  fields?: PlaygroundNode[];
+  form?: { fields?: PlaygroundNode[] };
+};
+
+function visitPlaygroundNodes(
+  fields: PlaygroundNode[] | undefined,
+  visit: (node: PlaygroundNode) => void
+): void {
+  for (const node of fields ?? []) {
+    visit(node);
+    visitPlaygroundNodes(node.fields, visit);
+    visitPlaygroundNodes(node.form?.fields, visit);
+  }
+}
+
+function setHiddenFlag(node: PlaygroundNode, key: "hideLabel" | "hideHelp" | "hideTooltip", hidden: boolean): void {
+  if (hidden) node[key] = true;
+  else delete node[key];
+}
+
+function applyPlaygroundDisplay(node: PlaygroundNode, options: Record<string, unknown>): void {
+  if (typeof options.labels === "boolean" && (node.type === "field" || node.type === "repeater") && node.inputType !== "hidden") {
+    setHiddenFlag(node, "hideLabel", !options.labels);
+  }
+  if (typeof options.help === "boolean" && node.type === "field") {
+    setHiddenFlag(node, "hideHelp", !options.help);
+  }
+  if (typeof options.tooltips === "boolean" && node.inputType !== "hidden") {
+    setHiddenFlag(node, "hideTooltip", !options.tooltips);
+  }
+}
+
+function applyPlaygroundFlag(node: PlaygroundNode, key: "disabled" | "required" | "clearable", enabled: boolean): void {
+  if (enabled) node[key] = true;
+  else delete node[key];
+}
+
+function applyPlaygroundRepeatable(node: PlaygroundNode, enabled: boolean): void {
+  if (!enabled) {
+    delete node.repeatable;
+    return;
+  }
+  node.repeatable = true;
+  if (node.minItems == null) node.minItems = 1;
+  if (!node.addLabel) node.addLabel = "Ajouter";
+  if (!node.removeLabel) node.removeLabel = "Supprimer";
+}
+
+function applyPlaygroundPeriod(node: PlaygroundNode, enabled: boolean): void {
+  if (node.inputType && PERIOD_SKIPPED_INPUTS.has(node.inputType)) return;
+  if (enabled) {
+    if (node.period == null || node.period === false) node.period = true;
+    return;
+  }
+  if (node.period != null && node.period !== false) delete node.period;
+}
+
+function applyPlaygroundField(node: PlaygroundNode, options: Record<string, unknown>): void {
+  if (node.type !== "field" || (node.inputType && DISPLAY_SKIPPED_INPUTS.has(node.inputType))) return;
+  if (typeof options.clearable === "boolean" && (!node.widget || node.widget === "address")) {
+    applyPlaygroundFlag(node, "clearable", options.clearable);
+  }
+  if (typeof options.inputsDisabled === "boolean") {
+    applyPlaygroundFlag(node, "disabled", options.inputsDisabled);
+  }
+  if (typeof options.inputsRequired === "boolean") {
+    applyPlaygroundFlag(node, "required", options.inputsRequired);
+  }
+  if (typeof options.repeatable === "boolean") applyPlaygroundRepeatable(node, options.repeatable);
+  if (typeof options.period === "boolean") applyPlaygroundPeriod(node, options.period);
+  if (options.unicode === true) {
+    node.services = unicodeServices();
+    if (!node.valueKey) node.valueKey = "value";
+  }
+}
+
+function revealPlaygroundTooltip(node: PlaygroundNode): void {
+  if (node.hideTooltip === true || node.hideLabel === true || node.tooltip) return;
+  const help = typeof node.help === "string" ? node.help.trim() : "";
+  if (help) node.tooltip = help;
+}
+
+export function applyPlaygroundOptions(
+  config: { fields?: PlaygroundNode[] },
+  options: Record<string, unknown>
+): void {
+  visitPlaygroundNodes(config.fields, (node) => {
+    applyPlaygroundDisplay(node, options);
+    applyPlaygroundField(node, options);
+    revealPlaygroundTooltip(node);
+  });
+}
+
 export function setFieldPeriod(config: EditableConfig, render: () => void, enabled: boolean) {
   visitEditableNodes(config.fields, (node) => {
     if (node.type !== "field" || (node.inputType && PERIOD_SKIPPED_INPUTS.has(node.inputType))) return;

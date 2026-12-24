@@ -897,9 +897,13 @@ function controlMarkup(field: FieldView, name: string): ControlMarkup {
 }
 
 function namedControlAttributes(field: FieldView, actions: PositionedAction[], label: string, attributes: string): string {
-  const labeled = label && (field.hideLabel || (hasServiceChrome(field, actions)
-    && field.inputType !== "address" && field.inputType !== "selectapi" && field.inputType !== "trigger"
-    && !(field.inputType === "select" && field.multiple)));
+  const labeled = label && (
+    field.hideLabel ||
+    (field.inputType === "select" && !field.multiple) ||
+    (hasServiceChrome(field, actions)
+      && field.inputType !== "address" && field.inputType !== "selectapi" && field.inputType !== "trigger"
+      && !(field.inputType === "select" && field.multiple))
+  );
   return labeled ? `${attributes} aria-label="${label}"` : attributes;
 }
 
