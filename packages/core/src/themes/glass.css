@@ -27,7 +27,7 @@
   input:not([type="checkbox"], [type="radio"], [type="image"], [type="hidden"], .jdf-select-api-panel-search, .jdf-visually-hidden),
   select,
   textarea
-):not(:where(.jdf-control-frame *, .jdf-tags-control *, .jdf-multiselect *, .jdf-dual *)),
+):not(:where(.jdf-control-frame *, .jdf-tags-control *, .jdf-multiselect *, .jdf-dual *, .jdf-choice-native)),
 .jdf-form[data-jdf-theme="glass"] .jdf-select-api-button:not(:where(.jdf-control-frame *)),
 .jdf-form[data-jdf-theme="glass"] .jdf-tags-control:not(:where(.jdf-control-frame *)),
 .jdf-form[data-jdf-theme="glass"] .jdf-control-frame,

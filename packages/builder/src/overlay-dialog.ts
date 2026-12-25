@@ -34,7 +34,13 @@ export function builderOverlayAppearance(
 ): BuilderOverlayAppearance {
   const themeValue = extras.theme ?? selectedTheme(options);
   const theme: OverlayTheme =
-    themeValue === "none" || themeValue === "glass" ? themeValue : "default";
+    themeValue === "none" ||
+    themeValue === "glass" ||
+    themeValue === "octolo" ||
+    themeValue === "octolo-primary" ||
+    themeValue === "octolo-secondary"
+      ? themeValue
+      : "default";
   const sizeValue = extras.size ?? options.formOptions?.size;
   const size: OverlaySize =
     sizeValue === "small" || sizeValue === "large" ? sizeValue : "normal";

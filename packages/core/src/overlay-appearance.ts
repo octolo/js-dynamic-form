@@ -11,7 +11,14 @@ export interface FormOverlayAppearance extends OverlayAppearanceOptions {
 }
 
 function overlayTheme(value: string | undefined): OverlayTheme | undefined {
-  return value === "none" || value === "default" || value === "glass" ? value : undefined;
+  return value === "none" ||
+    value === "default" ||
+    value === "glass" ||
+    value === "octolo" ||
+    value === "octolo-primary" ||
+    value === "octolo-secondary"
+    ? value
+    : undefined;
 }
 
 function overlayScheme(value: string | undefined): OverlayColorScheme {

@@ -1,0 +1,36 @@
+@import "./default.css";
+
+/* Secondary Octolo form: navy surfaces. */
+.jdf-form[data-jdf-theme="octolo-secondary"] {
+  --jdf-theme-color: #f5f6fb;
+  --jdf-theme-contrast: var(--jsu-octolo-secondary, #273583);
+  --jdf-content-color: var(--jsu-octolo-secondary, #273583);
+  --jdf-theme-focus: var(--jsu-octolo-secondary, #273583);
+  --jdf-on-accent: var(--jsu-octolo-on-secondary, #ffffff);
+}
+
+@media (prefers-color-scheme: dark) {
+  .jdf-form[data-jdf-theme="octolo-secondary"]:not([data-jdf-color-scheme="light"]) {
+    --jdf-theme-color: #171e45;
+    --jdf-theme-contrast: #eef1fb;
+    --jdf-content-color: #eef1fb;
+    --jdf-theme-focus: #8b9ae6;
+    --jdf-on-accent: #121833;
+  }
+}
+
+.jdf-form[data-jdf-theme="octolo-secondary"][data-jdf-color-scheme="light"] {
+  --jdf-theme-color: #f5f6fb;
+  --jdf-theme-contrast: var(--jsu-octolo-secondary, #273583);
+  --jdf-content-color: var(--jsu-octolo-secondary, #273583);
+  --jdf-theme-focus: var(--jsu-octolo-secondary, #273583);
+  --jdf-on-accent: var(--jsu-octolo-on-secondary, #ffffff);
+}
+
+.jdf-form[data-jdf-theme="octolo-secondary"][data-jdf-color-scheme="dark"] {
+  --jdf-theme-color: #171e45;
+  --jdf-theme-contrast: #eef1fb;
+  --jdf-content-color: #eef1fb;
+  --jdf-theme-focus: #8b9ae6;
+  --jdf-on-accent: #121833;
+}

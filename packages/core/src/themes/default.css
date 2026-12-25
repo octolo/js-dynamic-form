@@ -264,12 +264,14 @@
 }
 
 .jdf-form:where(:not([data-jdf-theme="none"])) [data-widget="checkbox-switch"] input[type="checkbox"],
+.jdf-form:where(:not([data-jdf-theme="none"])) .jdf-switch,
 .jdf-form:where(:not([data-jdf-theme="none"])) [data-widget="checkbox-tristate"] input[role="switch"] {
   background: var(--jdf-background);
   border-color: var(--jdf-border-color);
 }
 
 .jdf-form:where(:not([data-jdf-theme="none"])) [data-widget="checkbox-switch"] input[type="checkbox"]::before,
+.jdf-form:where(:not([data-jdf-theme="none"])) .jdf-switch::before,
 .jdf-form:where(:not([data-jdf-theme="none"])) [data-widget="checkbox-tristate"] input[role="switch"][aria-checked="false"]::before,
 .jdf-form:where(:not([data-jdf-theme="none"])) [data-widget="checkbox-tristate"] input[role="switch"][aria-checked="true"]::before {
   background: var(--jdf-background);
@@ -296,6 +298,9 @@
 }
 
 .jdf-form:where(:not([data-jdf-theme="none"])) [data-widget="checkbox-switch"] input:focus-visible,
+.jdf-form:where(:not([data-jdf-theme="none"])) .jdf-switch:focus-visible,
+.jdf-form:where(:not([data-jdf-theme="none"])) .jdf-tree-toggle:focus-visible,
+.jdf-form:where(:not([data-jdf-theme="none"])) .jdf-order-actions button:focus-visible,
 .jdf-form:where(:not([data-jdf-theme="none"])) [data-widget="checkbox-tristate"] input[role="switch"]:focus-visible,
 .jdf-form:where(:not([data-jdf-theme="none"])) [data-appearance="button"] .jdf-checkbox-option:focus-within,
 .jdf-form:where(:not([data-jdf-theme="none"])) [data-appearance="icon"] .jdf-checkbox-option:focus-within,

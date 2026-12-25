@@ -38,7 +38,22 @@ import type {
   DemoView
 } from "@octolo/js-builder";
 
-type FormTheme = "none" | "default" | "glass";
+type FormTheme =
+  | "none"
+  | "default"
+  | "glass"
+  | "octolo"
+  | "octolo-primary"
+  | "octolo-secondary";
+
+const formThemes = [
+  "none",
+  "default",
+  "glass",
+  "octolo",
+  "octolo-primary",
+  "octolo-secondary"
+] as const;
 type FormSize = "small" | "normal" | "large";
 
 interface DemoPreferences {
@@ -109,7 +124,7 @@ function readPreferences(): DemoPreferences {
       "Invalid demo interface color mode"
     ),
     theme: readPreferenceChoice(
-      parsed.theme, ["none", "default", "glass"], "Invalid form theme preference"
+      parsed.theme, formThemes, "Invalid form theme preference"
     ),
     size: readPreferenceChoice(
       parsed.size, ["small", "normal", "large"], "Invalid form size preference"
@@ -128,7 +143,20 @@ function readPreferences(): DemoPreferences {
     preferences.view = parsed.view;
   }
   readPreferenceFlags(parsed, preferences);
+  migrateLegacyOctoloTheme(preferences);
   return preferences;
+}
+
+function migrateLegacyOctoloTheme(preferences: DemoPreferences): void {
+  if (preferences.theme !== "octolo-primary" && preferences.theme !== "octolo-secondary") {
+    return;
+  }
+  const preset = appearanceColorPreset(preferences.theme);
+  if (!preferences.primaryColor && preset) preferences.primaryColor = preset.primaryColor;
+  if (!preferences.secondaryColor && preset) {
+    preferences.secondaryColor = preset.secondaryColor;
+  }
+  preferences.theme = "octolo";
 }
 
 function displayedFormFlag(preferences: DemoPreferences, name: FormFlagName): boolean {
@@ -234,7 +262,7 @@ function applyColorPresetValues(
 function settingsToOptions(values: FormValues): DemoFormOptions {
   const theme = values.theme;
   const size = values.size;
-  if (!isOneOf(theme, ["none", "default", "glass"])) {
+  if (!isOneOf(theme, formThemes)) {
     throw new TypeError("Invalid form theme setting");
   }
   if (!isOneOf(size, ["small", "normal", "large"])) {

@@ -18,7 +18,24 @@ function formShadowStyles(styles: HTMLLinkElement[]): string[] {
     const palette = hrefs.find(href => href.endsWith("/palette.css"))
       ?? defaultTheme.replace(/\/themes\/default\.css$/, "/themes/palette.css");
     const glassTheme = defaultTheme.replace(/\/themes\/default\.css$/, "/themes/glass.css");
-    return [base, palette, defaultTheme, glassTheme];
+    const octoloTheme = defaultTheme.replace(/\/themes\/default\.css$/, "/themes/octolo.css");
+    const octoloPrimaryTheme = defaultTheme.replace(
+      /\/themes\/default\.css$/,
+      "/themes/octolo-primary.css"
+    );
+    const octoloSecondaryTheme = defaultTheme.replace(
+      /\/themes\/default\.css$/,
+      "/themes/octolo-secondary.css"
+    );
+    return [
+      base,
+      palette,
+      defaultTheme,
+      glassTheme,
+      octoloTheme,
+      octoloPrimaryTheme,
+      octoloSecondaryTheme
+    ];
   }
   const styleSheet = hrefs.find(href =>
     href.endsWith("/style.css") && !href.includes("/builder/")
@@ -86,7 +103,8 @@ export function applyColorScheme(view: BuilderView, scheme: unknown, notify = fa
 
 const DEFAULT_THEMES: readonly FormBuilderTheme[] = [
   { value: "default", label: "Défaut" },
-  { value: "glass", label: "Glass" }
+  { value: "glass", label: "Glass" },
+  { value: "octolo", label: "Octolo" }
 ];
 
 function themeList(options: FormBuilderOptions): readonly FormBuilderTheme[] {
@@ -110,7 +128,16 @@ function visitForms(root: ParentNode, visit: (form: HTMLElement) => void): void 
 }
 
 export function applyFormTheme(theme: string, root: ParentNode = document): void {
-  if (theme !== "none" && theme !== "default" && theme !== "glass") return;
+  if (
+    theme !== "none" &&
+    theme !== "default" &&
+    theme !== "glass" &&
+    theme !== "octolo" &&
+    theme !== "octolo-primary" &&
+    theme !== "octolo-secondary"
+  ) {
+    return;
+  }
   visitForms(root, (form) => {
     form.dataset.jdfTheme = theme;
   });

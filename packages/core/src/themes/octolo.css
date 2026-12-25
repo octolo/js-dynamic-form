@@ -1,0 +1,62 @@
+@import "./default.css";
+
+/* Principal Octolo form: mint fields with navy text and focus. */
+.jdf-form[data-jdf-theme="octolo"] {
+  --jdf-theme-color: var(--jsu-octolo-primary, #69dfa4);
+  --jdf-theme-contrast: var(--jsu-octolo-secondary, #273583);
+  --jdf-content-color: var(--jsu-octolo-secondary, #273583);
+  --jdf-theme-focus: var(--jsu-octolo-secondary, #273583);
+  --jdf-on-accent: var(--jsu-octolo-on-secondary, #ffffff);
+}
+
+@media (prefers-color-scheme: dark) {
+  .jdf-form[data-jdf-theme="octolo"]:not([data-jdf-color-scheme="light"]) {
+    --jdf-theme-color: var(--jsu-octolo-secondary, #273583);
+    --jdf-theme-contrast: var(--jsu-octolo-primary, #69dfa4);
+    --jdf-content-color: var(--jsu-octolo-primary, #69dfa4);
+    --jdf-theme-focus: var(--jsu-octolo-primary, #69dfa4);
+    --jdf-on-accent: var(--jsu-octolo-on-primary, #143528);
+  }
+}
+
+.jdf-form[data-jdf-theme="octolo"][data-jdf-color-scheme="light"] {
+  --jdf-theme-color: var(--jsu-octolo-primary, #69dfa4);
+  --jdf-theme-contrast: var(--jsu-octolo-secondary, #273583);
+  --jdf-content-color: var(--jsu-octolo-secondary, #273583);
+  --jdf-theme-focus: var(--jsu-octolo-secondary, #273583);
+  --jdf-on-accent: var(--jsu-octolo-on-secondary, #ffffff);
+}
+
+.jdf-form[data-jdf-theme="octolo"][data-jdf-color-scheme="dark"] {
+  --jdf-theme-color: var(--jsu-octolo-secondary, #273583);
+  --jdf-theme-contrast: var(--jsu-octolo-primary, #69dfa4);
+  --jdf-content-color: var(--jsu-octolo-primary, #69dfa4);
+  --jdf-theme-focus: var(--jsu-octolo-primary, #69dfa4);
+  --jdf-on-accent: var(--jsu-octolo-on-primary, #143528);
+}
+
+.jdf-form:is(
+  [data-jdf-theme="octolo"],
+  [data-jdf-theme="octolo-primary"],
+  [data-jdf-theme="octolo-secondary"]
+) {
+  --jdf-border-width: var(--jdf-custom-border-width, 1px);
+  --jdf-border-width-small: var(--jdf-custom-border-width, 1px);
+  --jdf-border-width-large: var(--jdf-custom-border-width, 1px);
+  --jdf-focus-width: 2px;
+  --jdf-radius: var(--jdf-custom-radius, 0.7rem);
+  --jdf-radius-small: var(--jdf-custom-radius, 0.45rem);
+  --jdf-radius-large: var(--jdf-custom-radius, 0.9rem);
+  --jdf-theme-border: color-mix(
+    in srgb,
+    var(--jdf-theme-contrast) 28%,
+    var(--jdf-theme-color)
+  );
+  --jdf-theme-background: color-mix(
+    in srgb,
+    var(--jdf-theme-color) 88%,
+    #ffffff
+  );
+  box-shadow: 0 12px 28px
+    color-mix(in srgb, var(--jdf-theme-contrast) 12%, transparent);
+}

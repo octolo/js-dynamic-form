@@ -5,6 +5,9 @@ import { autocompleteWidget } from "./autocomplete.ts";
 import { mountButton, mountSwitch, mountTristate } from "./checkbox.ts";
 import { renderDropzone, mountDropzone } from "./dropzone.ts";
 import { renderDualList, mountDualList } from "./dual-list.ts";
+import { renderOrderList, mountOrderList } from "./order.ts";
+import { renderToggleList, mountToggleList } from "./toggles.ts";
+import { renderTree, mountTree } from "./tree.ts";
 import { formatWidget } from "./format.ts";
 import { dateRangeWidget } from "./interval.ts";
 import { otpWidget } from "./otp.ts";
@@ -58,6 +61,15 @@ export function fieldWidgetName(field: AppearanceField): string {
   if (field.inputType === "select" && field.appearance === "dual-list" && !field.multiple) {
     throw new TypeError("A dual-list requires multiple selection");
   }
+  if (field.inputType === "select" && field.appearance === "tree" && !field.multiple) {
+    throw new TypeError("A tree requires multiple selection");
+  }
+  if (field.inputType === "select" && field.appearance === "order" && !field.multiple) {
+    throw new TypeError("An order list requires multiple selection");
+  }
+  if (field.inputType === "select" && field.appearance === "toggles" && !field.multiple) {
+    throw new TypeError("A toggle list requires multiple selection");
+  }
   const checkbox = checkboxWidgetName(field);
   if (checkbox) return checkbox;
   if (field.inputType === "radio" && field.appearance === "button") return "radio-button";
@@ -69,6 +81,9 @@ export function fieldWidgetName(field: AppearanceField): string {
   if (text) return text;
   if (field.inputType === "file" && field.appearance === "dropzone") return "file-dropzone";
   if (field.inputType === "select" && field.appearance === "dual-list") return "select-dual-list";
+  if (field.inputType === "select" && field.appearance === "tree") return "select-tree";
+  if (field.inputType === "select" && field.appearance === "order") return "select-order";
+  if (field.inputType === "select" && field.appearance === "toggles") return "select-toggles";
   return "";
 }
 
@@ -104,5 +119,8 @@ export const builtInWidgets: Record<string, FormWidget> = {
   "checkbox-tristate": { mount: mountTristate },
   "radio-button": { mount: mountRadioButton },
   "file-dropzone": { render: renderDropzone, mount: mountDropzone },
-  "select-dual-list": { render: renderDualList, mount: mountDualList }
+  "select-dual-list": { render: renderDualList, mount: mountDualList },
+  "select-tree": { render: renderTree, mount: mountTree },
+  "select-order": { render: renderOrderList, mount: mountOrderList },
+  "select-toggles": { render: renderToggleList, mount: mountToggleList }
 };

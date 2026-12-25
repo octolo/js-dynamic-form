@@ -258,7 +258,16 @@ function colorSchemeAttribute(value: unknown): string {
 
 function formTheme(value: unknown): FormTheme {
   if (value === undefined) return "default";
-  if (value === "none" || value === "default" || value === "glass") return value;
+  if (
+    value === "none" ||
+    value === "default" ||
+    value === "glass" ||
+    value === "octolo" ||
+    value === "octolo-primary" ||
+    value === "octolo-secondary"
+  ) {
+    return value;
+  }
   throw new TypeError(`Invalid form theme: ${String(value)}`);
 }
 

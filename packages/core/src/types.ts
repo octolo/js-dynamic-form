@@ -48,6 +48,14 @@ export interface FieldOption {
   label: string;
   selected?: boolean;
   checked?: boolean;
+  /** Optional count shown beside a tree or list choice. */
+  count?: number;
+  /** Secondary text for a toggle or list choice. */
+  help?: string;
+  /** CSS color used as a swatch on a toggle choice. */
+  color?: string;
+  /** Nested choices for `appearance: "tree"`. Parent values stay visual only. */
+  children?: FieldOption[];
 }
 
 export interface CheckboxIcon {
@@ -144,7 +152,13 @@ export interface FormWidget {
 }
 
 export type ColorScheme = "auto" | "light" | "dark";
-export type FormTheme = "none" | "default" | "glass";
+export type FormTheme =
+  | "none"
+  | "default"
+  | "glass"
+  | "octolo"
+  | "octolo-primary"
+  | "octolo-secondary";
 export type FormSize = "small" | "normal" | "large";
 
 export interface FormOptions {
@@ -398,7 +412,7 @@ export interface SingleSelectField extends SelectCommon {
 
 export interface MultipleSelectField extends SelectCommon {
   multiple: true;
-  appearance?: "native" | "dual-list";
+  appearance?: "native" | "dual-list" | "tree" | "order" | "toggles";
   availableLabel?: string;
   selectedLabel?: string;
   availableSearchLabel?: string;

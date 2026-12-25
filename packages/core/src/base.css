@@ -1314,6 +1314,7 @@ input.jdf-select-api-panel-search:focus {
 }
 
 .jdf-form [data-widget="checkbox-switch"] input[type="checkbox"],
+.jdf-form .jdf-switch,
 .jdf-form [data-widget="checkbox-tristate"] input[role="switch"] {
   appearance: none;
   position: relative;
@@ -1325,6 +1326,7 @@ input.jdf-select-api-panel-search:focus {
 }
 
 .jdf-form [data-widget="checkbox-switch"] input[type="checkbox"]::before,
+.jdf-form .jdf-switch::before,
 .jdf-form [data-widget="checkbox-tristate"] input[role="switch"]::before {
   content: "";
   position: absolute;
@@ -1337,7 +1339,8 @@ input.jdf-select-api-panel-search:focus {
   background: currentColor;
 }
 
-.jdf-form [data-widget="checkbox-switch"] input[type="checkbox"]:checked::before {
+.jdf-form [data-widget="checkbox-switch"] input[type="checkbox"]:checked::before,
+.jdf-form .jdf-switch:checked::before {
   transform: translateX(1.15rem);
 }
 
@@ -1978,12 +1981,14 @@ input.jdf-select-api-panel-search:focus {
   border-color: var(--jdf-switch-null);
 }
 
-.jdf-form [data-widget="checkbox-switch"] input[type="checkbox"]:not(:checked) {
+.jdf-form [data-widget="checkbox-switch"] input[type="checkbox"]:not(:checked),
+.jdf-form .jdf-switch:not(:checked) {
   background: var(--jdf-switch-false);
   border-color: var(--jdf-switch-false);
 }
 
-.jdf-form [data-widget="checkbox-switch"] input[type="checkbox"]:checked {
+.jdf-form [data-widget="checkbox-switch"] input[type="checkbox"]:checked,
+.jdf-form .jdf-switch:checked {
   background: var(--jdf-switch-true);
   border-color: var(--jdf-switch-true);
 }
@@ -2039,6 +2044,7 @@ input.jdf-select-api-panel-search:focus {
 }
 
 .jdf-form [data-widget="checkbox-switch"] input:disabled,
+.jdf-form .jdf-switch:disabled,
 .jdf-form [data-widget="checkbox-tristate"] input[role="switch"]:disabled,
 .jdf-form .jdf-dropzone:has(input:disabled),
 .jdf-form .jdf-dual:has(select:disabled) {
@@ -2645,6 +2651,178 @@ input.jdf-select-api-panel-search:focus {
   border-color: var(--jdf-danger-border);
   background: var(--jdf-danger-background);
   color: var(--jdf-danger-text);
+}
+
+.jdf-form .jdf-choice-native {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.jdf-form .jdf-tree,
+.jdf-form .jdf-order,
+.jdf-form .jdf-toggles {
+  position: relative;
+  display: block;
+  min-width: 0;
+  padding: 0.2rem;
+  border: var(--jdf-border-width, 1px) solid var(--jdf-border-soft, color-mix(in oklch, currentColor 18%, transparent));
+  border-radius: var(--jdf-custom-radius, var(--jdf-radius, 0.5rem));
+  background: color-mix(in oklch, var(--jdf-background, canvas) 82%, var(--jdf-color, canvastext) 6%);
+}
+
+.jdf-form .jdf-tree-list,
+.jdf-form .jdf-tree-children,
+.jdf-form .jdf-order-list,
+.jdf-form .jdf-toggle-list {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jdf-form .jdf-tree-item {
+  display: grid;
+  grid-template-columns: 1.4rem minmax(0, 1fr);
+  align-items: start;
+}
+
+.jdf-form .jdf-tree-children {
+  grid-column: 1 / -1;
+  padding-inline-start: 1.15rem;
+}
+
+.jdf-form .jdf-tree-toggle,
+.jdf-form .jdf-tree-spacer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.4rem;
+  height: 1.9rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.jdf-form .jdf-tree-toggle::before {
+  content: "";
+  width: 0.38rem;
+  height: 0.38rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+.jdf-form .jdf-tree-toggle[aria-expanded="true"]::before {
+  transform: rotate(45deg);
+}
+
+.jdf-form .jdf-tree-row,
+.jdf-form .jdf-order-item,
+.jdf-form .jdf-toggle-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 1.9rem;
+  margin: 0;
+  padding: 0.15rem 0.4rem;
+  border-radius: calc(var(--jdf-radius, 0.5rem) - 2px);
+}
+
+.jdf-form .jdf-tree-row:hover,
+.jdf-form .jdf-order-item:hover,
+.jdf-form .jdf-toggle-item:hover {
+  background: var(--jdf-hover, color-mix(in oklch, canvastext 8%, canvas));
+}
+
+.jdf-form .jdf-tree-row {
+  cursor: pointer;
+}
+
+.jdf-form .jdf-tree-row input {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+.jdf-form .jdf-tree-label,
+.jdf-form .jdf-order-label,
+.jdf-form .jdf-toggle-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.jdf-form .jdf-tree-count {
+  flex: 0 0 auto;
+  min-width: 1.4rem;
+  padding: 0.05rem 0.35rem;
+  border-radius: 999px;
+  background: color-mix(in oklch, currentColor 10%, transparent);
+  color: var(--jdf-muted, currentColor);
+  font-size: 0.75em;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.jdf-form .jdf-order-item {
+  justify-content: space-between;
+}
+
+.jdf-form .jdf-order-actions {
+  display: inline-flex;
+  gap: 0.2rem;
+}
+
+.jdf-form .jdf-order-actions button,
+.jdf-form .jdf-tree-toggle {
+  font: inherit;
+}
+
+.jdf-form .jdf-order-actions button {
+  width: 1.7rem;
+  height: 1.7rem;
+  padding: 0;
+  border: var(--jdf-border-width, 1px) solid var(--jdf-border-soft, currentColor);
+  border-radius: var(--jdf-radius, 0.4rem);
+  background: var(--jdf-background, canvas);
+  color: inherit;
+  cursor: pointer;
+}
+
+.jdf-form .jdf-order-actions button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.jdf-form .jdf-toggle-item {
+  min-height: 2.35rem;
+}
+
+.jdf-form .jdf-toggle-swatch {
+  flex: 0 0 auto;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+}
+
+.jdf-form .jdf-toggle-copy {
+  display: grid;
+  gap: 0.05rem;
+}
+
+.jdf-form .jdf-toggle-help {
+  color: var(--jdf-muted, currentColor);
+  font-size: 0.78em;
+}
+
+.jdf-form .jdf-switch {
+  flex: 0 0 auto;
+  cursor: pointer;
 }
 
 .jdf-form [data-field][data-jdf-hidden],

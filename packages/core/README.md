@@ -299,6 +299,9 @@ Aucune n’envoie de fichier vers un serveur.
 { type: "field", inputType: "checkbox", name: "preferred", label: "Préféré", appearance: "icon", hideCheckboxLabel: true }
 { type: "field", inputType: "file", name: "documents", label: "Documents", appearance: "dropzone", multiple: true }
 { type: "field", inputType: "select", name: "cities", label: "Villes", multiple: true, appearance: "dual-list", searchable: true, options: [] }
+{ type: "field", inputType: "select", name: "places", label: "Lieux", multiple: true, appearance: "tree", options: [{ value: "fr", label: "France", count: 2, children: [{ value: "paris", label: "Paris", selected: true }] }] }
+{ type: "field", inputType: "select", name: "steps", label: "Étapes", multiple: true, appearance: "order", options: [{ value: "one", label: "Un", selected: true }, { value: "two", label: "Deux", selected: true }] }
+{ type: "field", inputType: "select", name: "layers", label: "Calques", multiple: true, appearance: "toggles", options: [{ value: "work", label: "Travail", selected: true, help: "Chargé", color: "#216b64" }] }
 { type: "field", inputType: "selectapi", name: "skills", label: "Compétences", appearance: "tags", options: [{ value: "design", label: "Design", selected: true }, { value: "api", label: "API" }] }
 { type: "field", inputType: "selectapi", name: "people", label: "Personnes", appearance: "tags", url: "/api/people", listPath: "results", valuePath: "id", displayPath: "name", search: true }
 ```

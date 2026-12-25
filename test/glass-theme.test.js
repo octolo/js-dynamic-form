@@ -137,7 +137,11 @@ JSDynamicFormBuilder.createFormBuilder(document.querySelector("#builder"), {
           blur: input.backdropFilter || input.webkitBackdropFilter
         };
       })()`);
-      assert.deepEqual(switched.labels, ["Défaut", "Glass"]);
+      assert.deepEqual(switched.labels, [
+        "Défaut",
+        "Glass",
+        "Octolo"
+      ]);
       assert.equal(switched.before, "0px");
       assert.equal(switched.theme, "glass");
       assert.equal(switched.border, "0px");

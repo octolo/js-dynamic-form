@@ -96,6 +96,7 @@ test("formHTML applies field radius and border width overrides", () => {
 
 test("formHTML records theme, size and appearance colors", () => {
   assert.match(formHTML({}, { theme: "glass" }), /data-jdf-theme="glass"/);
+  assert.match(formHTML({}, { theme: "octolo" }), /data-jdf-theme="octolo"/);
   assert.match(formHTML({}, { theme: "none" }), /data-jdf-theme="none"/);
   assert.match(formHTML({}, { size: "small" }), /<form class="jdf-form small"/);
   assert.match(formHTML({}, { size: "large" }), /<form class="jdf-form large"/);
@@ -1055,13 +1056,28 @@ test("advanced appearances keep their value contracts", () => {
     () => formHTML({ fields: [{ type: "field", inputType: "select", name: "cities", label: "Cities", appearance: "dual-list", options: [] }] }),
     /dual-list requires multiple/
   );
+  assert.throws(
+    () => formHTML({ fields: [{ type: "field", inputType: "select", name: "places", label: "Places", appearance: "tree", options: [] }] }),
+    /tree requires multiple/
+  );
+  assert.throws(
+    () => formHTML({ fields: [{ type: "field", inputType: "select", name: "steps", label: "Steps", appearance: "order", options: [] }] }),
+    /order list requires multiple/
+  );
+  assert.throws(
+    () => formHTML({ fields: [{ type: "field", inputType: "select", name: "layers", label: "Layers", appearance: "toggles", options: [] }] }),
+    /toggle list requires multiple/
+  );
   const html = formHTML({
     fields: [
       { type: "field", inputType: "checkbox", name: "enabled", label: "Enabled", appearance: "switch" },
       { type: "field", inputType: "checkbox", name: "state", label: "State", tristate: true, checked: null, appearance: "switch" },
       { type: "field", inputType: "checkbox", name: "published", label: "Published", appearance: "button", tristate: true, checked: null, checkboxLabel: "Live", stateLabels: { true: "Actif", false: "Inactif", null: "Neutre" } },
       { type: "field", inputType: "file", name: "document", label: "Document", appearance: "dropzone", accept: ".pdf" },
-      { type: "field", inputType: "select", name: "cities", label: "Cities", multiple: true, appearance: "dual-list", options: [{ value: "paris", label: "Paris" }] }
+      { type: "field", inputType: "select", name: "cities", label: "Cities", multiple: true, appearance: "dual-list", options: [{ value: "paris", label: "Paris" }] },
+      { type: "field", inputType: "select", name: "places", label: "Places", multiple: true, appearance: "tree", options: [{ value: "fr", label: "France", count: 1, children: [{ value: "paris", label: "Paris", selected: true }] }] },
+      { type: "field", inputType: "select", name: "steps", label: "Steps", multiple: true, appearance: "order", options: [{ value: "one", label: "One", selected: true }] },
+      { type: "field", inputType: "select", name: "layers", label: "Layers", multiple: true, appearance: "toggles", options: [{ value: "work", label: "Work", selected: true, help: "Ready", color: "#216b64" }] }
     ]
   });
   assert.match(html, /data-widget="checkbox-switch"/);
@@ -1074,6 +1090,12 @@ test("advanced appearances keep their value contracts", () => {
   assert.match(html, /data-dropzone/);
   assert.match(html, /accept="\.pdf"/);
   assert.match(html, /data-widget="select-dual-list"/);
+  assert.match(html, /data-widget="select-tree"/);
+  assert.match(html, /data-tree-leaf="paris"/);
+  assert.match(html, /data-widget="select-order"/);
+  assert.match(html, /data-order-value="one"/);
+  assert.match(html, /data-widget="select-toggles"/);
+  assert.match(html, /data-toggle-value="work"/);
   const withServices = formHTML({
     fields: [{
       type: "field",

@@ -279,7 +279,14 @@ export function mountPreview(view: BuilderView, publicConfig: FormConfig = clone
   const previewForm = renderForm(view.preview, normalized.config, {
     ...formOptions,
     colorScheme: view.colors.colorScheme,
-    ...(theme === "none" || theme === "default" || theme === "glass" ? { theme } : {}),
+    ...(theme === "none" ||
+    theme === "default" ||
+    theme === "glass" ||
+    theme === "octolo" ||
+    theme === "octolo-primary" ||
+    theme === "octolo-secondary"
+      ? { theme }
+      : {}),
     ...(view.colors.themeColorCustom ? { themeColor: view.colors.themeColor } : {}),
     ...(view.colors.themeTextCustom ? { themeTextColor: view.colors.themeTextColor } : {}),
     ...(view.colors.tooltipColorCustom ? { tooltipColor: view.colors.tooltipColor } : {})
