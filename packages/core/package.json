@@ -46,7 +46,7 @@
     "**/*.css"
   ],
   "dependencies": {
-    "@octolo/js-overlay": "^0.8.4",
-    "@octolo/js-ui": "^0.1.2"
+    "@octolo/js-overlay": "^0.8.5",
+    "@octolo/js-ui": "^0.1.3"
   }
 }

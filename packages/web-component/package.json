@@ -23,7 +23,7 @@
   ],
   "dependencies": {
     "@octolo/js-dynamic-form": "^0.4.0",
-    "@octolo/js-overlay": "^0.8.4"
+    "@octolo/js-overlay": "^0.8.5"
   },
   "license": "MIT",
   "sideEffects": true
