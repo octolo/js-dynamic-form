@@ -8,6 +8,8 @@ import { renderDualList, mountDualList } from "./dual-list.ts";
 import { formatWidget } from "./format.ts";
 import { dateRangeWidget } from "./interval.ts";
 import { otpWidget } from "./otp.ts";
+import { calendarWidget } from "./calendar.ts";
+import { timezoneWidget } from "./timezone.ts";
 
 interface AppearanceField {
   widget?: string;
@@ -60,6 +62,8 @@ export function fieldWidgetName(field: AppearanceField): string {
   if (checkbox) return checkbox;
   if (field.inputType === "radio" && field.appearance === "button") return "radio-button";
   if (field.inputType === "address") return "address";
+  if (field.inputType === "calendar") return "calendar";
+  if (field.inputType === "timezone") return "timezone";
   if (field.inputType === "date-range" || field.inputType === "time-range" || field.inputType === "datetime-range") return field.inputType;
   const text = textWidgetName(field);
   if (text) return text;
@@ -86,6 +90,8 @@ function mountRadioButton(): void {}
 
 export const builtInWidgets: Record<string, FormWidget> = {
   address: addressWidget,
+  calendar: calendarWidget,
+  timezone: timezoneWidget,
   "date-range": dateRangeWidget,
   "time-range": dateRangeWidget,
   "datetime-range": dateRangeWidget,

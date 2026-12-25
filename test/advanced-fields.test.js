@@ -132,7 +132,7 @@ try {
   document.querySelector("#out").textContent = JSON.stringify({
     value: readForm(form).address,
     search: search.value,
-    hidden: form.querySelector("[data-address-results]").hidden,
+    hidden: document.querySelector("[data-address-results]").hidden,
     expanded: search.getAttribute("aria-expanded")
   });
 } catch (error) {
@@ -508,7 +508,7 @@ try {
   const start = form.querySelector("[data-range-start]");
   const shiftStart = form.querySelector('[name="shift"]').closest("[data-field]").querySelector("[data-range-start]");
   const slotStart = form.querySelector('[name="slot"]').closest("[data-field]").querySelector("[data-range-start]");
-  const list = form.querySelector(".jdf-autocomplete-options");
+  const list = document.querySelector(".jdf-autocomplete-options");
   const resetChanges = changes.length;
   const cityAfterReset = readForm(form).city;
   let lateChange = 0;

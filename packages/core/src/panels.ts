@@ -9,6 +9,7 @@ import { overlayAppearanceFrom } from "./overlay-appearance.ts";
 
 const panelPopovers = new WeakMap<HTMLElement, Popover>();
 const panelMounts = new WeakMap<HTMLElement, HTMLElement>();
+const panelOwners = new WeakMap<HTMLElement, HTMLElement>();
 
 function fitPanel(panel: HTMLElement): void {
   const popover = panelPopovers.get(panel);
@@ -18,6 +19,27 @@ function fitPanel(panel: HTMLElement): void {
   if (width <= 0) return;
   popover.setWidth(`${width}px`);
 }
+
+const formTokens = [
+  "--jdf-border-width",
+  "--jdf-color",
+  "--jdf-background",
+  "--jdf-muted",
+  "--jdf-border-color",
+  "--jdf-border-soft",
+  "--jdf-focus-color",
+  "--jdf-hover",
+  "--jdf-hover-text",
+  "--jdf-radius",
+  "--jdf-padding-block",
+  "--jdf-padding-inline",
+  "--jdf-control-height",
+  "--jdf-content-color",
+  "--jdf-theme-color",
+  "--jdf-theme-text",
+  "--jdf-theme-contrast",
+  "--jdf-custom-radius"
+] as const;
 
 function syncPanelAppearance(panel: HTMLElement): void {
   const popover = panelPopovers.get(panel);
@@ -31,6 +53,16 @@ function syncPanelAppearance(panel: HTMLElement): void {
   }
   popover.setRadius(appearance.radius);
   popover.setItemStyle(appearance.itemStyle);
+  const form = mount.closest(".jdf-form");
+  const view = mount.ownerDocument.defaultView;
+  if (!(form instanceof HTMLElement) || !view) return;
+  const computed = view.getComputedStyle(form);
+  for (const name of formTokens) {
+    const value = computed.getPropertyValue(name).trim();
+    if (value) popover.element.style.setProperty(name, value);
+  }
+  popover.element.style.color = computed.color;
+  popover.element.style.font = computed.font;
 }
 
 export function mountPanel(
@@ -42,15 +74,20 @@ export function mountPanel(
   panelPopovers.get(panel)?.destroy();
   const popover = createPopover(trigger, panel, {
     label,
-    mount,
     offset: 0,
     manual: true,
     ...overlayAppearanceFrom(mount)
   });
   panel.hidden = true;
+  if (mount.dataset.truncate) panel.dataset.truncate = mount.dataset.truncate;
   panelPopovers.set(panel, popover);
   panelMounts.set(panel, mount);
+  panelOwners.set(panel, mount);
   return popover;
+}
+
+export function panelOwner(panel: HTMLElement): HTMLElement | undefined {
+  return panelOwners.get(panel);
 }
 
 export function panelPopover(panel: HTMLElement): Popover | undefined {
@@ -73,4 +110,5 @@ export function destroyPanel(panel: HTMLElement): void {
   panelPopovers.get(panel)?.destroy();
   panelPopovers.delete(panel);
   panelMounts.delete(panel);
+  panelOwners.delete(panel);
 }

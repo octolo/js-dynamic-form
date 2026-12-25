@@ -36,8 +36,22 @@ function autocompleteOptions(root: HTMLElement): FieldOption[] {
   }
 }
 
+function autocompleteList(root: HTMLElement): HTMLElement | null {
+  const local = root.querySelector(".jdf-autocomplete-options");
+  if (local instanceof HTMLElement) return local;
+  const ids = (root.querySelector("input")?.getAttribute("aria-controls") ?? "").split(/\s+/).filter(Boolean);
+  for (const id of ids) {
+    const hosted = root.ownerDocument.getElementById(id);
+    if (!(hosted instanceof HTMLElement)) continue;
+    if (hosted.classList.contains("jdf-autocomplete-options")) return hosted;
+    const nested = hosted.querySelector(".jdf-autocomplete-options");
+    if (nested instanceof HTMLElement) return nested;
+  }
+  return null;
+}
+
 function paintAutocomplete(root: HTMLElement, input: HTMLInputElement, active: number): void {
-  const list = root.querySelector(".jdf-autocomplete-options");
+  const list = autocompleteList(root);
   if (!(list instanceof HTMLElement)) return;
   const query = input.value.trim().toLowerCase();
   const matches = autocompleteOptions(root).filter(option => {
@@ -62,7 +76,7 @@ function paintAutocomplete(root: HTMLElement, input: HTMLInputElement, active: n
 }
 
 function closeAutocomplete(root: HTMLElement, input: HTMLInputElement): void {
-  const list = root.querySelector(".jdf-autocomplete-options");
+  const list = autocompleteList(root);
   if (list instanceof HTMLElement) {
     list.replaceChildren();
     closePanel(list);
@@ -77,7 +91,7 @@ function handleAutocompleteKey(
   input: HTMLInputElement,
   choose: (value: string) => void
 ): void {
-  const list = root.querySelector(".jdf-autocomplete-options");
+  const list = autocompleteList(root);
   const buttons = list instanceof HTMLElement ? [...list.querySelectorAll("button")] : [];
   const activeIndex = Number(root.dataset.activeIndex ?? -1);
   if (event.key === "ArrowDown" || event.key === "ArrowUp") {

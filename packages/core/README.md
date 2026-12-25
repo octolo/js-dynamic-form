@@ -348,6 +348,8 @@ changent pas les valeurs renvoyées ; sans `hintPath`, seul le titre est affich�
 { type: "field", inputType: "text", name: "amount", label: "Montant", format: "currency", currency: "EUR" }
 { type: "field", inputType: "text", name: "share", label: "Part", format: "percent" }
 { type: "field", inputType: "text", name: "iban", label: "IBAN", format: "iban" }
+{ type: "field", inputType: "calendar", name: "visit", label: "Visite", value: "2026-11-09", weekStartsOn: 1 }
+{ type: "field", inputType: "timezone", name: "zone", label: "Zone géographique", value: "Europe/Paris" }
 { type: "field", inputType: "date-range", name: "stay", label: "Séjour", value: { start: "2026-11-09", end: "2026-11-16" } }
 { type: "field", inputType: "time-range", name: "shift", label: "Horaire", value: { start: "09:00", end: "12:30" } }
 { type: "field", inputType: "datetime-range", name: "slot", label: "Créneau", value: { start: "2026-11-09T09:00", end: "2026-11-09T12:30" } }
@@ -363,7 +365,10 @@ le côté du symbole ; sans cette option, le placement habituel est conservé.
 drapeau emoji) et normalise le numéro en E.164 : avec
 FR +33, `06 12 34 56 78` devient `+33612345678`. `country` fixe le pays par
 défaut, `FR` sinon. Les autres formats renvoient un montant décimal, un
-pourcentage décimal, ou un IBAN en majuscules sans espaces. `date-range`, `time-range` et
+pourcentage décimal, ou un IBAN en majuscules sans espaces. `calendar` ouvre
+une grille mensuelle grégorienne et `readForm` renvoie une date civile
+`YYYY-MM-DD`. `timezone` choisit un fuseau IANA et `readForm` renvoie
+l’identifiant, par exemple `Europe/Paris`. `date-range`, `time-range` et
 `datetime-range` sont des types à part entière. Leur valeur est
 `{ start, end }`, chaque côté pouvant être `null`. `min` et `max` bornent
 les deux côtés, et la fin doit suivre le début.

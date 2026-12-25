@@ -274,7 +274,7 @@
   min-width: 0;
 }
 
-.jdf-form .jdf-combined-main > :is(input, select, textarea, .jdf-password-control, .jdf-select-api, .jdf-address, .jdf-dropzone, .jdf-phone, .jdf-unit, .jdf-dual, .jdf-trigger, .jdf-radio-options) {
+.jdf-form .jdf-combined-main > :is(input, select, textarea, .jdf-password-control, .jdf-select-api, .jdf-address, .jdf-dropzone, .jdf-phone, .jdf-calendar, .jdf-timezone, .jdf-unit, .jdf-dual, .jdf-trigger, .jdf-radio-options) {
   flex: 1 1 auto;
   width: 100%;
   min-width: 0;
@@ -1037,7 +1037,8 @@ input.jdf-select-api-panel-search:focus {
   overflow-y: auto;
 }
 
-.jdf-form .jdf-select-api:is([data-truncate="all"], [data-truncate="list"]) .jdf-select-api-options {
+.jdf-form .jdf-select-api:is([data-truncate="all"], [data-truncate="list"]) .jdf-select-api-options,
+.jdf-select-api-panel:is([data-truncate="all"], [data-truncate="list"]) .jdf-select-api-options {
   /* overflow:hidden drops the automatic minimum, so keep truncated rows at their text height. */
   grid-auto-rows: minmax(min-content, auto);
 }
@@ -1058,25 +1059,25 @@ input.jdf-select-api-panel-search:focus {
   font-weight: 650;
 }
 
-.jdf-form .jdf-select-api-title,
-.jdf-form .jdf-select-api-hint {
+.jdf-select-api-title,
+.jdf-select-api-hint {
   display: block;
   overflow-wrap: anywhere;
 }
 
-.jdf-form .jdf-select-api-hint,
-.jdf-form .jdf-select-api-details {
+.jdf-select-api-hint,
+.jdf-select-api-details {
   font-size: 0.875em;
 }
 
-.jdf-form .jdf-select-api-details {
+.jdf-select-api-details {
   display: grid;
   gap: 0.25rem;
   color: var(--jdf-muted, inherit);
   overflow-wrap: anywhere;
 }
 
-.jdf-form .jdf-select-api-details[hidden] {
+.jdf-select-api-details[hidden] {
   display: none;
 }
 
@@ -1113,7 +1114,9 @@ input.jdf-select-api-panel-search:focus {
 .jdf-form .jdf-select-api:is([data-truncate="all"], [data-truncate="choice"]) .jdf-tag > span,
 .jdf-form .jdf-select-api:is([data-truncate="all"], [data-truncate="choice"]) .jdf-select-api-details > span,
 .jdf-form .jdf-select-api:is([data-truncate="all"], [data-truncate="list"]) .jdf-select-api-options button,
-.jdf-form .jdf-select-api:is([data-truncate="all"], [data-truncate="list"]) .jdf-select-api-options :is(.jdf-select-api-title, .jdf-select-api-hint) {
+.jdf-form .jdf-select-api:is([data-truncate="all"], [data-truncate="list"]) .jdf-select-api-options :is(.jdf-select-api-title, .jdf-select-api-hint),
+.jdf-select-api-panel:is([data-truncate="all"], [data-truncate="list"]) .jdf-select-api-options button,
+.jdf-select-api-panel:is([data-truncate="all"], [data-truncate="list"]) .jdf-select-api-options :is(.jdf-select-api-title, .jdf-select-api-hint) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2169,7 +2172,8 @@ input.jdf-select-api-panel-search:focus {
   min-width: 0;
 }
 
-.jdf-form .jdf-phone:has(.jdf-phone-menu:not([hidden])) {
+.jdf-form .jdf-phone:has(.jdf-phone-menu:not([hidden])),
+.jdf-form .jdf-phone:has([aria-expanded="true"]) {
   z-index: 6;
 }
 
@@ -2277,6 +2281,174 @@ input.jdf-select-api-panel-search:focus {
 
 .jdf-form .jdf-phone:has(input:disabled) {
   opacity: 0.5;
+}
+
+.jdf-form .jdf-calendar,
+.jdf-form .jdf-timezone {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+}
+
+.jdf-form .jdf-calendar:has(.jdf-calendar-panel:not([hidden])),
+.jdf-form .jdf-timezone:has(.jdf-timezone-menu:not([hidden])),
+.jdf-form .jdf-calendar:has([aria-expanded="true"]),
+.jdf-form .jdf-timezone:has([aria-expanded="true"]) {
+  z-index: 6;
+}
+
+.jdf-form .jdf-calendar-value,
+.jdf-form .jdf-timezone-value {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.jdf-form .jdf-calendar-toggle,
+.jdf-form .jdf-timezone-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: var(--jdf-control-height);
+  margin: 0;
+  padding: 0 var(--jdf-padding-inline);
+  border: 0;
+  border-radius: 0;
+  appearance: none;
+  background: transparent;
+  color: var(--jdf-color);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.jdf-form .jdf-calendar-toggle [data-calendar-label],
+.jdf-form .jdf-timezone-toggle [data-timezone-label] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jdf-form .jdf-calendar-toggle:hover:not(:disabled),
+.jdf-form .jdf-timezone-toggle:hover:not(:disabled) {
+  background: var(--jdf-hover);
+}
+
+.jdf-form .jdf-calendar-toggle:disabled,
+.jdf-form .jdf-timezone-toggle:disabled {
+  cursor: not-allowed;
+}
+
+.jdf-calendar-panel,
+.jdf-timezone-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-width: 16.5rem;
+  padding: 0.55rem;
+}
+
+.jdf-calendar-panel[hidden],
+.jdf-timezone-menu[hidden] {
+  display: none;
+}
+
+.jdf-calendar-nav,
+.jdf-calendar-weekdays,
+.jdf-calendar-days {
+  display: grid;
+}
+
+.jdf-calendar-nav {
+  grid-template-columns: 2rem 1fr 2rem;
+  align-items: center;
+  text-align: center;
+}
+
+.jdf-calendar-nav button,
+.jdf-calendar-days button,
+.jdf-calendar-today {
+  min-height: 2rem;
+  border: 0;
+  border-radius: 0.3rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.jdf-calendar-weekdays,
+.jdf-calendar-days {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.15rem;
+  text-align: center;
+}
+
+.jdf-calendar-weekdays {
+  color: var(--jdf-muted, currentColor);
+  font-size: 0.75rem;
+}
+
+.jdf-calendar-days button[data-outside="true"] {
+  opacity: 0.45;
+}
+
+.jdf-calendar-days button[data-selected="true"] {
+  background: var(--jdf-focus-color, currentColor);
+  color: var(--jdf-background, canvas);
+}
+
+.jdf-calendar-days button:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.jdf-timezone-menu {
+  max-height: 16rem;
+  overflow: auto;
+  min-width: 18rem;
+  padding: 0;
+}
+
+.jdf-timezone-search {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  width: calc(100% - 0.7rem);
+  margin: 0.35rem;
+  background: transparent;
+}
+
+.jdf-timezone-option {
+  display: block;
+  width: 100%;
+  padding: 0.35rem 0.55rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.jdf-timezone-option[data-active="true"],
+.jdf-timezone-option[aria-selected="true"],
+.jdf-timezone-option:hover {
+  background: var(--jdf-hover, color-mix(in oklch, canvastext 8%, canvas));
 }
 
 .jdf-form .jdf-trigger {
@@ -2414,7 +2586,7 @@ input.jdf-select-api-panel-search:focus {
   transform: none;
 }
 
-.jdf-form .jdf-control-frame :is(input, select, textarea):not(.jdf-otp-box, .jdf-phone-search) {
+.jdf-form .jdf-control-frame :is(input, select, textarea):not(.jdf-otp-box, .jdf-phone-search, .jdf-calendar-value, .jdf-timezone-value, .jdf-timezone-search) {
   min-height: var(--jdf-control-height);
   padding: var(--jdf-padding-block) var(--jdf-padding-inline);
   border: 0;

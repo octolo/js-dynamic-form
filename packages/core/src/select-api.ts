@@ -19,6 +19,21 @@ function querySelect(root: ParentNode): HTMLSelectElement | null {
   return found instanceof HTMLSelectElement ? found : null;
 }
 
+function selectApiOwned(widget: HTMLElement, selector: string): Element | null {
+  const local = widget.querySelector(selector);
+  if (local) return local;
+  const trigger = widget.querySelector("[data-select-api-toggle], [data-select-api-search]");
+  const ids = (trigger?.getAttribute("aria-controls") ?? "").split(/\s+/).filter(Boolean);
+  for (const id of ids) {
+    const host = widget.ownerDocument.getElementById(id);
+    if (!host) continue;
+    if (host.matches(selector)) return host;
+    const found = host.querySelector(selector);
+    if (found) return found;
+  }
+  return null;
+}
+
 export function isTagsField(field: FieldView | undefined): boolean {
   return field?.appearance === "tags";
 }
@@ -265,7 +280,7 @@ function renderSelectionDetails(widget: HTMLElement, selected: readonly HTMLOpti
 }
 
 function searchValue(widget: HTMLElement): string {
-  const search = widget.querySelector("[data-select-api-search]");
+  const search = selectApiOwned(widget, "[data-select-api-search]");
   return search instanceof HTMLInputElement ? search.value.trim() : "";
 }
 
@@ -295,7 +310,7 @@ function skipSelectApiOption(option: HTMLOptionElement, tags: boolean): boolean 
 
 function renderSelectApiOptions(widget: HTMLElement): void {
   const select = querySelect(widget);
-  const list = widget.querySelector("[data-select-api-options]");
+  const list = selectApiOwned(widget, "[data-select-api-options]");
   if (!select || !(list instanceof HTMLElement)) return;
   const tags = isTagsWidget(widget);
   list.replaceChildren();
@@ -497,7 +512,7 @@ function selectApiPanelTrigger(widget: HTMLElement): HTMLElement | undefined {
 }
 
 function ensureSelectApiPanel(widget: HTMLElement): void {
-  const panel = widget.querySelector("[data-select-api-panel]");
+  const panel = selectApiOwned(widget, "[data-select-api-panel]");
   const trigger = selectApiPanelTrigger(widget);
   if (!(panel instanceof HTMLElement) || !trigger || panelPopover(panel)) return;
   mountPanel(panel, "Liste", widget, trigger);
@@ -540,19 +555,19 @@ function setSelectApiExpanded(widget: HTMLElement, expanded: boolean): void {
 }
 
 export function closeSelectApi(widget: HTMLElement): void {
-  const panel = widget.querySelector("[data-select-api-panel]");
+  const panel = selectApiOwned(widget, "[data-select-api-panel]");
   if (!(panel instanceof HTMLElement)) return;
   closePanel(panel);
   setSelectApiExpanded(widget, false);
 }
 
 function focusSelectApiSearch(widget: HTMLElement): void {
-  const search = widget.querySelector("[data-select-api-search]");
+  const search = selectApiOwned(widget, "[data-select-api-search]");
   if (search instanceof HTMLElement) search.focus();
 }
 
 export function openSelectApi(widget: HTMLElement): void {
-  const panel = widget.querySelector("[data-select-api-panel]");
+  const panel = selectApiOwned(widget, "[data-select-api-panel]");
   const form = widget.closest("form");
   const select = querySelect(widget);
   if (!(panel instanceof HTMLElement) || !(form instanceof HTMLFormElement) || select?.disabled) return;
@@ -571,7 +586,7 @@ export function openSelectApi(widget: HTMLElement): void {
 }
 
 export function toggleSelectApi(widget: HTMLElement): void {
-  const panel = widget.querySelector("[data-select-api-panel]");
+  const panel = selectApiOwned(widget, "[data-select-api-panel]");
   if (!(panel instanceof HTMLElement)) return;
   ensureSelectApiPanel(widget);
   if (panelPopover(panel)?.isOpen()) closeSelectApi(widget);
@@ -655,7 +670,7 @@ export function releaseSelectApi(form: HTMLFormElement): void {
     selectApiTokens.delete(widget);
     selectApiControllers.get(widget)?.abort();
     selectApiControllers.delete(widget);
-    const panel = widget.querySelector("[data-select-api-panel]");
+    const panel = selectApiOwned(widget, "[data-select-api-panel]");
     if (panel instanceof HTMLElement) destroyPanel(panel);
   }
 }

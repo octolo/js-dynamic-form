@@ -33,6 +33,7 @@ import { applyValidation, clearEditedFieldError, errorState, validateSubmission 
 import { applyVisibility } from "./visibility.ts";
 import { applyCheckedCopies, clearFieldElement, syncCopies } from "./write.ts";
 import { readFieldElement, syncClearActions } from "./read.ts";
+import { panelOwner } from "./panels.ts";
 import type { FieldServiceActionDetail } from "./types.ts";
 
 function activateServiceAction(target: Element): boolean {
@@ -78,8 +79,23 @@ function syncEditedControl(target: EventTarget | null): void {
   }
   const search = target instanceof Element ? target.closest("[data-select-api-search]") : null;
   if (!search) return;
-  const widget = search.closest("[data-select-api]");
+  const widget = search.closest("[data-select-api]") ?? ownerOfSelectApiPanel(search);
   querySelectApi(widget instanceof HTMLElement ? widget : null);
+}
+
+function ownerOfSelectApiPanel(target: Element): HTMLElement | null {
+  const panel = target.closest("[data-select-api-panel]");
+  if (!(panel instanceof HTMLElement)) return null;
+  const owner = panelOwner(panel);
+  return owner ?? null;
+}
+
+function eventBelongsToForm(form: HTMLFormElement, target: EventTarget | null): boolean {
+  if (!(target instanceof Node)) return false;
+  if (form.contains(target)) return true;
+  if (!(target instanceof Element)) return false;
+  const owner = ownerOfSelectApiPanel(target);
+  return Boolean(owner && form.contains(owner));
 }
 
 function onFormEdit(event: Event): void {
@@ -131,6 +147,32 @@ function tagSearchWidget(event: KeyboardEvent): HTMLElement | null {
   return widget instanceof HTMLElement && isTagsWidget(widget) ? widget : null;
 }
 
+function onPortaledFormEvent(form: HTMLFormElement, event: Event): void {
+  if (!eventBelongsToForm(form, event.target) || (event.target instanceof Node && form.contains(event.target))) {
+    return;
+  }
+  if (event instanceof MouseEvent && event.type === "click") {
+    onFormClick(form, event);
+    return;
+  }
+  if (event instanceof KeyboardEvent && event.type === "keydown") {
+    const tags = tagSearchWidget(event);
+    if (tags && handleTagKey(event, tags)) return;
+    if (event.key === "Escape") closeOnEscape(form);
+    return;
+  }
+  if (event.type === "input" || event.type === "change") {
+    if (form.hasAttribute("data-jdf-writing")) return;
+    syncEditedControl(event.target);
+    const cleared = event.target instanceof Element && clearEditedFieldError(form, event.target);
+    if (event.target instanceof Element) syncCopies(form, event.target);
+    syncClearActions(form);
+    applyVisibility(form);
+    if (!cleared && !errorState(form).showBuiltIn) return;
+    applyValidation(form);
+  }
+}
+
 function handleTagKey(event: KeyboardEvent, tags: HTMLElement): boolean {
   if (event.key === "Enter" && addFreeSelectApiTag(tags)) {
     event.preventDefault();
@@ -177,7 +219,7 @@ function selectApiWidget(target: Element): HTMLElement | null {
   if (nested instanceof HTMLElement) return nested;
   const panel = target.closest("[data-select-api-panel]");
   if (!(panel instanceof HTMLElement)) return null;
-  const owner = [...document.querySelectorAll("[data-select-api]")].find(widget =>
+  const owner = panelOwner(panel) ?? [...document.querySelectorAll("[data-select-api]")].find(widget =>
     widget instanceof HTMLElement && widget.contains(panel)
   );
   return owner instanceof HTMLElement ? owner : null;
@@ -286,12 +328,17 @@ function onFormClick(form: HTMLFormElement, event: MouseEvent): void {
 }
 
 export function bindFormEvents(form: HTMLFormElement): () => void {
+  const onPortaled = (event: Event) => onPortaledFormEvent(form, event);
   form.addEventListener("click", onRenderedClick);
   form.addEventListener("keydown", onFormKeydown);
   form.addEventListener("submit", onFormSubmit);
   form.addEventListener("input", onFormEdit);
   form.addEventListener("change", onFormEdit);
   form.addEventListener("reset", onFormReset);
+  form.ownerDocument.addEventListener("click", onPortaled);
+  form.ownerDocument.addEventListener("keydown", onPortaled);
+  form.ownerDocument.addEventListener("input", onPortaled);
+  form.ownerDocument.addEventListener("change", onPortaled);
   return () => {
     releaseTriggerFields(form);
     form.removeEventListener("click", onRenderedClick);
@@ -300,5 +347,9 @@ export function bindFormEvents(form: HTMLFormElement): () => void {
     form.removeEventListener("input", onFormEdit);
     form.removeEventListener("change", onFormEdit);
     form.removeEventListener("reset", onFormReset);
+    form.ownerDocument.removeEventListener("click", onPortaled);
+    form.ownerDocument.removeEventListener("keydown", onPortaled);
+    form.ownerDocument.removeEventListener("input", onPortaled);
+    form.ownerDocument.removeEventListener("change", onPortaled);
   };
 }

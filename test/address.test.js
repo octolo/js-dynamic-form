@@ -107,9 +107,19 @@ try {
     ]
   });
   const searches = [...form.querySelectorAll("[data-address-search]")];
+  const addressOption = (search) => {
+    const local = search.closest("[data-address]")?.querySelector("[data-address-option]");
+    if (local) return local;
+    const ids = (search.getAttribute("aria-controls") || "").split(/\\s+/).filter(Boolean);
+    for (const id of ids) {
+      const option = document.getElementById(id)?.querySelector("[data-address-option]");
+      if (option) return option;
+    }
+    return null;
+  };
   const waitForResult = async (search) => {
     for (let attempt = 0; attempt < 80; attempt += 1) {
-      if (search.closest("[data-address]").querySelector("[data-address-option]")) return;
+      if (addressOption(search)) return;
       await new Promise(resolve => setTimeout(resolve, 25));
     }
     throw new Error("Address result timeout");

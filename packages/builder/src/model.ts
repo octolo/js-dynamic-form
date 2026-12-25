@@ -310,6 +310,8 @@ export const TYPE_FIELD_KEYS = {
   number: ["min", "max", "step", "format", "currency"],
   range: ["min", "max", "step"],
   date: ["min", "max", "step"],
+  calendar: ["min", "max", "locale", "weekStartsOn"],
+  timezone: ["locale"],
   "date-range": ["min", "max"],
   "time-range": ["min", "max"],
   "datetime-range": ["min", "max"],

@@ -46,6 +46,26 @@ const form = renderForm(document.querySelector("#app"), { fields: [
 ] });
 const get = (name) => form.querySelector('[data-field="' + name + '"] [data-select-api]');
 const stack = get("stack"), below = get("below"), tags = get("tags"), tagsStack = get("tagsStack");
+const fromHost = (root, selector) => {
+  const owned = root.querySelector(selector);
+  if (owned) return owned;
+  const ids = [...root.querySelectorAll("[aria-controls]")].flatMap(node => (node.getAttribute("aria-controls") || "").split(/\\s+/)).filter(Boolean);
+  for (const id of ids) {
+    const host = document.getElementById(id);
+    if (!host) continue;
+    if (host.matches(selector)) return host;
+    const found = host.querySelector(selector);
+    if (found) return found;
+  }
+  return null;
+};
+const fromHostAll = (root, selector) => {
+  const owned = [...root.querySelectorAll(selector)];
+  if (owned.length) return owned;
+  const first = fromHost(root, selector);
+  if (!first) return [];
+  return [...(first.closest(".jso-popover") || first).querySelectorAll(selector)];
+};
 const wait = async (widget) => {
   const start = Date.now();
   while (widget.dataset.selectApiState === "loading" && Date.now() - start < 2000) await new Promise(resolve => setTimeout(resolve, 20));
@@ -53,11 +73,11 @@ const wait = async (widget) => {
 const choice = get("choice"), list = get("list");
 await Promise.all([wait(stack), wait(below), wait(tags), wait(tagsStack), wait(choice), wait(list)]);
 stack.querySelector("[data-select-api-toggle]").click();
-const stackPanel = stack.querySelector("[data-select-api-panel]");
+const stackPanel = fromHost(stack, "[data-select-api-panel]");
 const stackPopover = stackPanel.closest(".jso-popover");
 const stackPanelWidth = stackPopover.getBoundingClientRect().width;
 const stackWidgetWidth = stack.getBoundingClientRect().width;
-const option = stack.querySelector('[data-select-api-option="ada"]');
+const option = fromHost(stack, '[data-select-api-option="ada"]');
 const listTitle = option.querySelector(".jdf-select-api-title");
 const listHint = option.querySelector(".jdf-select-api-hint");
 const stackValue = stack.querySelector("[data-select-api-value]");
@@ -70,7 +90,7 @@ const stackedName = stack.querySelector("[data-select-api-toggle]").getAttribute
 const tagTitle = tagsStack.querySelector(".jdf-tag .jdf-select-api-title");
 const tagHint = tagsStack.querySelector(".jdf-tag .jdf-select-api-hint");
 const tagLines = tagHint.getBoundingClientRect().top >= tagTitle.getBoundingClientRect().bottom;
-below.querySelector('[data-select-api-option="ada"]').click();
+fromHost(below, '[data-select-api-option="ada"]').click();
 const belowValue = below.querySelector("[data-select-api-value]").textContent;
 const details = below.querySelector("[data-select-api-details]");
 const belowHint = details.textContent;
@@ -78,18 +98,18 @@ const belowPosition = details.getBoundingClientRect().top >= below.querySelector
 const surface = below.querySelector("[data-select-api-toggle]");
 const belowName = surface.getAttribute("aria-label");
 surface.click();
-const panelGap = below.querySelector("[data-select-api-panel]").getBoundingClientRect().top - surface.getBoundingClientRect().bottom;
+const panelGap = fromHost(below, "[data-select-api-panel]").getBoundingClientRect().top - surface.getBoundingClientRect().bottom;
 surface.click();
 const describedInitially = surface.getAttribute("aria-describedby");
 setFormErrors(form, { fields: { below: "Erreur" } });
 const describedWithError = surface.getAttribute("aria-describedby");
 clearFormErrors(form);
 const describedAfterClear = surface.getAttribute("aria-describedby");
-below.querySelector('[data-select-api-option="none"]').click();
+fromHost(below, '[data-select-api-option="none"]').click();
 const noHint = details.hidden;
-tags.querySelector('[data-select-api-option="ada"]').click();
+fromHost(tags, '[data-select-api-option="ada"]').click();
 await wait(tags);
-tags.querySelector('[data-select-api-option="grace"]').click();
+fromHost(tags, '[data-select-api-option="grace"]').click();
 await wait(tags);
 const tagsBefore = [...tags.querySelectorAll("[data-select-api-details] > span")].map(node => node.textContent);
 const search = tags.querySelector("[data-select-api-search]");
@@ -105,7 +125,7 @@ const measureClip = (widget) => {
   toggle.click();
   const value = widget.querySelector("[data-select-api-value]");
   const valueHint = value.querySelector(".jdf-select-api-hint");
-  const option = widget.querySelector('[data-select-api-option="ada"]');
+  const option = fromHost(widget, '[data-select-api-option="ada"]');
   const optionHint = option.querySelector(".jdf-select-api-hint");
   const state = {
     value: valueHint.scrollWidth > valueHint.clientWidth && value.title.startsWith("Ada —"),
@@ -216,6 +236,19 @@ const wait = async (container) => {
   }
 };
 await wait(form);
+const fromHost = (root, selector) => {
+  const owned = root.querySelector(selector);
+  if (owned) return owned;
+  const ids = [...root.querySelectorAll("[aria-controls]")].flatMap(node => (node.getAttribute("aria-controls") || "").split(/\\s+/)).filter(Boolean);
+  for (const id of ids) {
+    const host = document.getElementById(id);
+    if (!host) continue;
+    if (host.matches(selector)) return host;
+    const found = host.querySelector(selector);
+    if (found) return found;
+  }
+  return null;
+};
 const spacing = (container) => {
   const details = container.querySelector("[data-select-api-details]");
   const surface = container.querySelector("[data-select-api-toggle], .jdf-tags-control");
@@ -239,7 +272,7 @@ const initial = ["single", "tags", "services"].map(name => measure(field(name).q
 field("single").querySelector("[data-repeatable-field-add]").click();
 await wait(field("single"));
 const items = [...field("single").querySelectorAll("[data-repeatable-field-item]")];
-items[1].querySelector('[data-select-api-option="b"]').click();
+fromHost(items[1], '[data-select-api-option="b"]').click();
 const added = measure(items[1]);
 const valuesBefore = readForm(form).single;
 items[1].querySelector("[data-repeatable-field-remove]").click();
@@ -254,7 +287,7 @@ rowAdd.click();
 await wait(rowField);
 const emptyGap = addGap();
 const lastRowItem = rowField.querySelector("[data-repeatable-field-item]:last-child");
-lastRowItem.querySelector('[data-select-api-option="b"]').click();
+fromHost(lastRowItem, '[data-select-api-option="b"]').click();
 const secondSelectedGap = addGap();
 document.querySelector("#out").textContent = JSON.stringify({
   initial, added, valuesBefore, valuesAfter: readForm(form).single,
@@ -365,13 +398,34 @@ async function wait(widget) {
   }
 }
 
+const fromHost = (root, selector) => {
+  const owned = root.querySelector(selector);
+  if (owned) return owned;
+  const ids = [...root.querySelectorAll("[aria-controls]")].flatMap(node => (node.getAttribute("aria-controls") || "").split(/\\s+/)).filter(Boolean);
+  for (const id of ids) {
+    const host = document.getElementById(id);
+    if (!host) continue;
+    if (host.matches(selector)) return host;
+    const found = host.querySelector(selector);
+    if (found) return found;
+  }
+  return null;
+};
+const fromHostAll = (root, selector) => {
+  const owned = [...root.querySelectorAll(selector)];
+  if (owned.length) return owned;
+  const first = fromHost(root, selector);
+  if (!first) return [];
+  return [...(first.closest(".jso-popover") || first).querySelectorAll(selector)];
+};
+
 const person = form.querySelector('[data-field="person"] [data-select-api]');
 const remote = form.querySelector('[data-field="remote"] [data-select-api]');
 const city = form.querySelector('[data-field="city"] [data-select-api]');
 const missing = form.querySelector('[data-field="missing"] [data-select-api]');
 await Promise.all([wait(person), wait(remote), wait(city), wait(missing)]);
 const select = person.querySelector("select");
-const search = person.querySelector("[data-select-api-search]");
+const search = fromHost(person, "[data-select-api-search]");
 search.value = "grace";
 search.dispatchEvent(new Event("input", { bubbles: true }));
 await new Promise(resolve => setTimeout(resolve, 550));
@@ -379,10 +433,10 @@ const hidden = [...select.options].map(option => option.hidden);
 const afterLocal = calls.length;
 const toggle = person.querySelector("[data-select-api-toggle]");
 toggle.click();
-const localOpen = !person.querySelector("[data-select-api-panel]").hidden;
-const localChoices = [...person.querySelectorAll("[data-select-api-option]")].map(option => option.textContent);
-person.querySelector('[data-select-api-option="grace"]').click();
-const remoteSearch = remote.querySelector("[data-select-api-search]");
+const localOpen = !fromHost(person, "[data-select-api-panel]").hidden;
+const localChoices = fromHostAll(person, "[data-select-api-option]").map(option => option.textContent);
+fromHost(person, '[data-select-api-option="grace"]').click();
+const remoteSearch = fromHost(remote, "[data-select-api-search]");
 remote.querySelector("[data-select-api-toggle]").click();
 remoteSearch.value = "grace";
 remoteSearch.dispatchEvent(new Event("input", { bubbles: true }));
@@ -408,7 +462,7 @@ document.querySelector("#out").textContent = JSON.stringify({
   localChoices,
   value: readForm(form).person,
   buttonValue: person.querySelector("[data-select-api-value]").textContent,
-  localClosed: person.querySelector("[data-select-api-panel]").hidden,
+  localClosed: fromHost(person, "[data-select-api-panel]").hidden,
   remoteEarly,
   remoteUrl: calls.find(url => url.includes("q=grace")) ?? "",
   remoteLabels: [...remoteSelect.options].map(option => option.textContent),
@@ -526,8 +580,29 @@ function chips(widget) {
   return [...widget.querySelectorAll(".jdf-tag")].map(tag => tag.querySelector("span")?.textContent ?? "");
 }
 
+const fromHost = (root, selector) => {
+  const owned = root.querySelector(selector);
+  if (owned) return owned;
+  const ids = [...root.querySelectorAll("[aria-controls]")].flatMap(node => (node.getAttribute("aria-controls") || "").split(/\\s+/)).filter(Boolean);
+  for (const id of ids) {
+    const host = document.getElementById(id);
+    if (!host) continue;
+    if (host.matches(selector)) return host;
+    const found = host.querySelector(selector);
+    if (found) return found;
+  }
+  return null;
+};
+const fromHostAll = (root, selector) => {
+  const owned = [...root.querySelectorAll(selector)];
+  if (owned.length) return owned;
+  const first = fromHost(root, selector);
+  if (!first) return [];
+  return [...(first.closest(".jso-popover") || first).querySelectorAll(selector)];
+};
+
 function choices(widget) {
-  return [...widget.querySelectorAll("[data-select-api-option]")].map(option => option.textContent);
+  return fromHostAll(widget, "[data-select-api-option]").map(option => option.textContent);
 }
 
 const skills = form.querySelector('[data-field="skills"] [data-select-api]');
@@ -536,7 +611,7 @@ const remote = form.querySelector('[data-field="remote"] [data-select-api]');
 await Promise.all([wait(peopleWidget), wait(remote)]);
 const callsAfterLoad = calls.length;
 const initialSkills = chips(skills);
-skills.querySelector('[data-select-api-option="api"]').click();
+fromHost(skills, '[data-select-api-option="api"]').click();
 const addedSkills = readForm(form).skills;
 const addedChoices = choices(skills);
 skills.querySelector("[data-select-api-remove]").click();
@@ -545,7 +620,7 @@ const search = skills.querySelector("[data-select-api-search]");
 search.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true }));
 const clearedSkills = readForm(form).skills;
 const callsAfterLocal = calls.length;
-peopleWidget.querySelector('[data-select-api-option="grace"]').click();
+fromHost(peopleWidget, '[data-select-api-option="grace"]').click();
 const remoteSearch = remote.querySelector("[data-select-api-search]");
 remoteSearch.value = "zzzz";
 remoteSearch.dispatchEvent(new Event("input", { bubbles: true }));
@@ -633,7 +708,7 @@ const widget = form.querySelector("[data-select-api]");
 const start = Date.now();
 while (widget.dataset.selectApiState === "loading" && Date.now() - start < 2000) await new Promise(resolve => setTimeout(resolve, 20));
 widget.querySelector("[data-select-api-toggle]").click();
-const popover = form.querySelector("[data-select-api-panel]").closest(".jso-popover");
+const popover = document.querySelector("[data-select-api-panel]").closest(".jso-popover");
 document.querySelector("#out").textContent = JSON.stringify({
   theme: popover.dataset.jsoTheme,
   scheme: popover.dataset.jsoColorScheme,

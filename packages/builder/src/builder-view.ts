@@ -13,6 +13,8 @@ export const FIELD_TYPES = {
   number: "Nombre",
   range: "Curseur",
   date: "Date",
+  calendar: "Calendrier",
+  timezone: "Fuseau horaire",
   "date-range": "Intervalle de dates",
   "time-range": "Intervalle d’heures",
   "datetime-range": "Intervalle de date et heure",

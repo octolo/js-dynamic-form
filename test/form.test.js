@@ -1429,6 +1429,21 @@ test("formHTML sanitizes string styles, fetch URLs and address config", () => {
   );
 });
 
+test("formHTML renders calendar and timezone fields without a DOM", () => {
+  const html = formHTML({
+    fields: [
+      { type: "field", inputType: "calendar", name: "visit", label: "Visite", value: "2026-11-09", locale: "fr-FR", weekStartsOn: 1 },
+      { type: "field", inputType: "timezone", name: "zone", label: "Fuseau", value: "Europe/Paris", locale: "fr-FR" }
+    ]
+  });
+  assert.match(html, /data-widget="calendar"/);
+  assert.match(html, /data-calendar-toggle/);
+  assert.match(html, /value="2026-11-09"/);
+  assert.match(html, /data-widget="timezone"/);
+  assert.match(html, /data-timezone-toggle/);
+  assert.match(html, /value="Europe\/Paris"/);
+});
+
 test("service chrome keeps one frame and omits empty slots", () => {
   const html = formHTML({
     fields: [{

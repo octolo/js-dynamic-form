@@ -42,6 +42,8 @@ globalThis.JSDynamicFormPresetIndex = [
   ["input/range", "input", "range", "Range", "Slider."],
   ["input/color", "input", "color", "Color", "Color picker."],
   ["input/date", "input", "date", "Date", "Day, month and year."],
+  ["input/calendar", "input", "calendar", "Calendar", "Civil date chosen from a month grid."],
+  ["input/timezone", "input", "timezone", "Time zone", "IANA geographic time zone."],
   ["input/date-range", "input", "date-range", "Date range", "Start and end dates."],
   ["input/time-range", "input", "time-range", "Time range", "Start and end times."],
   ["input/datetime-range", "input", "datetime-range", "Date-time range", "Start and end date-times."],

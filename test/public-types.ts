@@ -23,6 +23,8 @@ import type {
   TimeRangeField,
   FormattedTextField,
   MeasuredField,
+  CalendarField,
+  TimezoneField,
   OtpField,
   PasswordField,
   RadioField,
@@ -169,6 +171,8 @@ const number = {
 
 const range = { type: "field", inputType: "range", name: "level", label: "Niveau", min: 0, max: 10 } satisfies MeasuredField;
 const date = { type: "field", inputType: "date", name: "day", label: "Jour", min: "2026-01-01" } satisfies MeasuredField;
+const calendar = { type: "field", inputType: "calendar", name: "visit", label: "Visite", value: "2026-11-09", weekStartsOn: 1 } satisfies CalendarField;
+const timezone = { type: "field", inputType: "timezone", name: "zone", label: "Fuseau", value: "Europe/Paris" } satisfies TimezoneField;
 const dateRange = {
   type: "field",
   inputType: "date-range",
@@ -503,6 +507,8 @@ void formatOnEmail;
 void autocompleteOnEmail;
 void otpOnSearch;
 void triggerField;
+void calendar;
+void timezone;
 void datedRole;
 void unknownInput;
 void unknownNode;

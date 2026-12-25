@@ -297,6 +297,19 @@ export interface MeasuredField extends FieldCommon {
   step?: string | number;
 }
 
+export interface CalendarField extends FieldCommon {
+  inputType: "calendar";
+  min?: string;
+  max?: string;
+  locale?: string;
+  weekStartsOn?: number;
+}
+
+export interface TimezoneField extends FieldCommon {
+  inputType: "timezone";
+  locale?: string;
+}
+
 export interface DateRangeField extends Omit<FieldCommon, "value"> {
   inputType: "date-range";
   value?: DateRangeValue | null;
@@ -510,6 +523,8 @@ export type FieldConfig =
   | FormattedTextField
   | PasswordField
   | MeasuredField
+  | CalendarField
+  | TimezoneField
   | DateRangeField
   | TimeRangeField
   | DateTimeRangeField

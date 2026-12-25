@@ -273,6 +273,8 @@ globalThis.JSDynamicFormPresets = {
         label: "Dates",
         fields: [
           { type: "field", inputType: "date", name: "date", label: "Date", value: "2026-11-09" },
+          { type: "field", inputType: "calendar", name: "visit", label: "Visite", value: "2026-11-09" },
+          { type: "field", inputType: "timezone", name: "zone", label: "Zone géographique", value: "Europe/Paris" },
           {
             type: "field",
             inputType: "date-range",
@@ -357,6 +359,16 @@ globalThis.JSDynamicFormPresets = {
             hintPath: "email",
             placeholder: "Choisir une personne",
             search: true
+          },
+          {
+            type: "field",
+            inputType: "selectapi",
+            name: "zoneSearch",
+            label: "Zone géographique",
+            url: "timezones.json",
+            value: "Europe/Paris",
+            search: true,
+            placeholder: "Rechercher un fuseau"
           },
           {
             type: "field",

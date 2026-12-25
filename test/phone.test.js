@@ -34,13 +34,27 @@ function typePhone(input, value) {
   input.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
+function fromHost(root, selector) {
+  const owned = root.querySelector(selector);
+  if (owned) return owned;
+  const ids = [...root.querySelectorAll("[aria-controls]")].flatMap(node => (node.getAttribute("aria-controls") || "").split(/\\s+/)).filter(Boolean);
+  for (const id of ids) {
+    const host = document.getElementById(id);
+    if (!host) continue;
+    if (host.matches(selector)) return host;
+    const found = host.querySelector(selector);
+    if (found) return found;
+  }
+  return null;
+}
+
 function pickCountry(input, query, iso) {
   const widget = rootOf(input);
   widget.querySelector("[data-phone-toggle]").click();
-  const search = widget.querySelector("[data-phone-search]");
+  const search = fromHost(widget, "[data-phone-search]");
   search.value = query;
   search.dispatchEvent(new Event("input", { bubbles: true }));
-  const option = widget.querySelector('[data-iso="' + iso + '"]');
+  const option = fromHost(widget, '[data-iso="' + iso + '"]');
   if (!option) return false;
   option.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
   return true;
@@ -94,10 +108,10 @@ try {
   };
 
   phoneRoot.querySelector("[data-phone-toggle]").click();
-  const search = phoneRoot.querySelector("[data-phone-search]");
+  const search = fromHost(phoneRoot, "[data-phone-search]");
   search.value = "cote";
   search.dispatchEvent(new Event("input", { bubbles: true }));
-  const ivoryCoast = Boolean(phoneRoot.querySelector('[data-iso="CI"]'));
+  const ivoryCoast = Boolean(fromHost(phoneRoot, '[data-iso="CI"]'));
   search.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
 
   const uk = field(form, "uk");
@@ -142,7 +156,7 @@ try {
     germany,
     britain,
     ivoryCoast,
-    menuClosed: phoneRoot.querySelector("[data-phone-menu]").hidden,
+    menuClosed: fromHost(phoneRoot, "[data-phone-menu]").hidden,
     unitedKingdom,
     hungary,
     states,

@@ -52,7 +52,7 @@ try {
   });
 
   await new Promise((resolve) => setTimeout(resolve, 50));
-  const search = form.querySelector("[data-select-api-search]");
+  const search = document.querySelector("[data-select-api-search]");
   search.value = "ada";
   search.dispatchEvent(new Event("input", { bubbles: true }));
   const before = calls.length;

@@ -8,6 +8,8 @@ const helpByType = {
   number: "Valeur numérique.",
   range: "Faites glisser le curseur.",
   date: "Jour, mois et année.",
+  calendar: "Date civile choisie dans une grille mensuelle.",
+  timezone: "Fuseau horaire IANA, par exemple Europe/Paris.",
   "date-range": "Début et fin.",
   "time-range": "Heure de début et de fin.",
   "datetime-range": "Date et heure de début et de fin.",
@@ -275,6 +277,51 @@ globalThis.JSDynamicFormPresets = {
     ]
   },
   date: datedPage("date", "Date", "2026-11-09"),
+  calendar: {
+    name: "Calendrier",
+    fields: [
+      pair("value", "calendar", "Calendrier", { value: "2026-11-09" }),
+      pair("bounded", "calendar", "Période autorisée", {
+        value: "2026-11-09",
+        min: "2026-11-01",
+        max: "2026-11-30",
+        help: "Seuls les jours de novembre 2026 sont proposés"
+      }, "Bornes"),
+      pair("sunday", "calendar", "Semaine dès dimanche", {
+        value: "2026-11-09",
+        weekStartsOn: 0,
+        help: "La grille commence le dimanche"
+      }, "Début de semaine"),
+      pair("english", "calendar", "Visit", {
+        value: "2026-11-09",
+        locale: "en-GB",
+        weekStartsOn: 1,
+        help: "Libellés en anglais"
+      }, "Locale"),
+    ]
+  },
+  timezone: {
+    name: "Fuseau horaire",
+    fields: [
+      pair("value", "timezone", "Fuseau horaire", { value: "Europe/Paris" }),
+      pair("tokyo", "timezone", "Autre zone", {
+        value: "Asia/Tokyo",
+        help: "La valeur canonique reste l’identifiant IANA"
+      }, "Valeur"),
+      pair("english", "timezone", "Time zone", {
+        value: "Europe/London",
+        locale: "en-GB",
+        help: "Libellé et décalage selon la locale"
+      }, "Locale"),
+      pair("api", "selectapi", "Zone géographique", {
+        url: "timezones.json",
+        value: "Europe/Paris",
+        search: true,
+        placeholder: "Rechercher un fuseau",
+        help: "Liste chargée puis filtrée pendant la saisie"
+      }, "Liste API"),
+    ]
+  },
   "date-range": {
     name: "Intervalle de dates",
     fields: [

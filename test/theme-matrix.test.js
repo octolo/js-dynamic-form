@@ -43,8 +43,21 @@ const sample = `(async () => {
     const text = field("text").querySelector("input");
     const classic = field("classic");
     const classicButton = classic.querySelector(".jdf-select-api-button");
-    const panel = classic.querySelector("[data-select-api-panel]");
-    const panelSearch = classic.querySelector(".jdf-select-api-panel-search");
+    const owned = (selector) => {
+      const local = classic.querySelector(selector);
+      if (local) return local;
+      const ids = (classicButton.getAttribute("aria-controls") || "").split(/\\s+/).filter(Boolean);
+      for (const id of ids) {
+        const host = document.getElementById(id);
+        if (!host) continue;
+        if (host.matches(selector)) return host;
+        const found = host.querySelector(selector);
+        if (found) return found;
+      }
+      return null;
+    };
+    const panel = owned("[data-select-api-panel]");
+    const panelSearch = owned(".jdf-select-api-panel-search");
     classicButton.click();
     const panelHeight = snap(panelSearch).height;
     classicButton.click();

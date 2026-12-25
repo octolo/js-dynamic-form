@@ -15,16 +15,17 @@ const sample = `(async () => {
   const view = document.defaultView;
   function read(theme) {
     const form = document.querySelector("[data-preview] form") || document.querySelector('form[name="contact"]') || document.querySelector("form");
-    const text = form.querySelector('input[type="text"], input[type="search"], input[type="password"], textarea');
+    const text = form.querySelector('input[type="text"], input[type="search"]:not([data-select-api-search]), input[type="password"], textarea');
     const frame = form.querySelector(".jdf-control-frame");
-    const surface = frame || text;
+    const choice = form.querySelector(".jdf-select-api-button");
+    const surface = frame || text || choice;
     surface.closest("[data-field]")?.classList.add("border");
     const row = form.querySelector("[data-row]");
     const block = form.querySelector("[data-block]");
     const fieldset = form.querySelector("fieldset");
     const repeater = form.querySelector("[data-repeater]");
     const disabled = form.querySelector("[data-repeater-add]:disabled, [data-repeater-remove]:disabled");
-    text.focus();
+    (text || choice || surface).focus();
     const focused = view.getComputedStyle(surface);
     const required = form.querySelector("[required]");
     if (required) {
