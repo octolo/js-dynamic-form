@@ -1,6 +1,6 @@
 {
   "name": "@octolo/js-dynamic-form-web-component",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Web Component wrapper for js-dynamic-form.",
   "repository": {
     "type": "git",
@@ -22,8 +22,8 @@
     "browser"
   ],
   "dependencies": {
-    "@octolo/js-dynamic-form": "^0.3.0",
-    "@octolo/js-overlay": "^0.8.0"
+    "@octolo/js-dynamic-form": "^0.3.1",
+    "@octolo/js-overlay": "^0.8.3"
   },
   "license": "MIT",
   "sideEffects": true
