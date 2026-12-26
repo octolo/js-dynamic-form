@@ -1,7 +1,7 @@
 # @octolo/js-dynamic-form-builder
 
-Constructeur visuel indépendant pour produire une configuration `@octolo/js-dynamic-form`.
-Il utilise `@octolo/js-dynamic-form` pour afficher l’aperçu réel.
+Standalone visual builder that produces a `@octolo/js-dynamic-form`
+configuration. It uses `@octolo/js-dynamic-form` to render the live preview.
 
 ```js
 import { createFormBuilder } from "@octolo/js-dynamic-form-builder";
@@ -24,7 +24,7 @@ const builder = createFormBuilder(document.querySelector("#builder"), {
 const config = builder.getConfig();
 ```
 
-L’élément racine émet aussi `formbuilder:change` après chaque modification :
+The root element also emits `formbuilder:change` after every edit:
 
 ```js
 document.querySelector("#builder").addEventListener("formbuilder:change", event => {
@@ -32,105 +32,101 @@ document.querySelector("#builder").addEventListener("formbuilder:change", event 
 });
 ```
 
-Le constructeur propose tous les types `input` HTML standards, ainsi que
-`textarea` et `select`. Les champs `radio` et `select` acceptent une liste
-d’options au format `valeur|label|selected`.
-L’option « Effaçable » active l’action d’effacement des champs compatibles,
-désactivée par défaut et visible uniquement lorsqu’une valeur existe.
-Le bouton « effaçable » de la barre de configuration active ou désactive cette
-option sur les champs du formulaire, y compris les champs imbriqués.
+The builder offers every standard HTML `input` type, plus `textarea` and
+`select`. `radio` and `select` fields accept an option list in
+`value|label|selected` form.
+The Clearable option enables the clear action on compatible fields. It is
+off by default and visible only when a value exists.
+The clearable button in the configuration bar enables or disables that
+option on the form fields, including nested fields.
 
-Pour `selectapi`, l’éditeur permet de choisir indépendamment la présentation
-des résultats et de la sélection. Le préréglage `inputs/selectapi.html`
-montre les sous-titres sur deux lignes et sous le champ, y compris en mode
-étiquettes.
+For `selectapi`, the editor can choose result and selection presentation
+independently. The `inputs/selectapi.html` preset shows two-line subtitles
+and subtitles below the field, including in tags mode.
 
-La structure commence par le formulaire de départ. Il ne peut pas être supprimé.
-Chaque ligne propose quatre actions : ajouter, modifier, déplacer et supprimer.
-Le bouton + ouvre le choix d’un input, d’un bloc, de colonnes, d’un fieldset,
-d’un formulaire, d’une ligne ou d’un séparateur. Sur le formulaire racine et
-dans une zone imbriquée, l’ajout se fait à l’intérieur. Sur un input ou un
-séparateur, l’ajout se fait juste après. Les flèches montent ou descendent
-l’élément parmi ses voisins.
-Ces zones s’imbriquent sans limite. Le texte d’un séparateur est facultatif
-et peut être à gauche, au milieu ou à droite.
-Les colonnes sont disponibles comme zone imbriquée ; leur nombre se règle
-dans l’éditeur et la grille s’adapte aux petits écrans avec le CSS du cœur.
+The structure starts with the initial form. It cannot be deleted.
+Each row offers four actions: add, edit, move, and delete.
+The + button opens the choice of an input, block, columns, fieldset, form,
+row, or separator. On the root form and inside a nested area, the add
+happens inside. On an input or separator, the add happens immediately after.
+Arrows move the element among its siblings.
+These areas nest without a limit. Separator text is optional and can sit on
+the left, center, or right.
+Columns are available as a nested area; their count is set in the editor
+and the grid adapts to small screens with the core CSS.
 
-Le préréglage `form/fieldset.html` montre plusieurs groupes avec légende,
-dont un contenant une ligne. Un fieldset est éditable comme les autres zones.
+The `form/fieldset.html` preset shows several groups with legends, including
+one that contains a row. A fieldset is editable like the other areas.
 
-L’option « Plusieurs valeurs » rend un champ répétable. Elle permet de régler
-le nombre minimum et maximum ainsi que les textes des boutons d’ajout et de
-suppression.
+The Multiple values option makes a field repeatable. It can set the minimum
+and maximum count and the add and remove button labels.
 
-Le panneau d’erreurs, à droite sous le titre Aperçu, est un formulaire de la
-librairie : trois lignes de trois cases. Elles simulent une réponse du serveur,
-par exemple un e-mail déjà utilisé. Le bouton vérifie les saisies. Ensuite,
-« Reset avec valeurs » remet les valeurs d’exemple après vérification. « Reset complet »
-efface toutes les valeurs, pas la structure, dès qu’il y a une donnée ou une erreur.
+The error panel, on the right under the Preview title, is a library form:
+three rows of three checkboxes. They simulate a server response, for example
+an email already in use. The button checks the inputs. Then
+“Reset with values” restores the sample values after validation. “Full reset”
+clears every value, not the structure, as soon as there is data or an error.
 
-`builder.destroy()` retire l’aperçu, puis le constructeur.
+`builder.destroy()` removes the preview, then the builder.
 
-`colorScheme` vaut `auto`, `light` ou `dark`. `auto` suit le système pour
-l’interface et l’aperçu. La liste Thème propose Défaut et Glass, et remplace
-la feuille `themes/*.css` déjà chargée par la page. Les couleurs `themeColor`, `themeTextColor` et
-`tooltipColor` ne sont écrites sur l’aperçu que lorsqu’elles sont fournies,
-ou modifiées dans la barre. Sans personnalisation, la palette CSS du thème
-reste active. Un changement émet `formbuilder:colorschemechange`.
+`colorScheme` is `auto`, `light`, or `dark`. `auto` follows the system for
+the interface and the preview. The Theme list offers Default and Glass, and
+replaces the `themes/*.css` stylesheet already loaded by the page. The
+`themeColor`, `themeTextColor`, and `tooltipColor` colors are written on the
+preview only when they are provided or changed in the bar. Without
+customization, the theme CSS palette stays active. A change emits
+`formbuilder:colorschemechange`.
 
-La palette permet de choisir une couleur principale et une couleur secondaire
-avec les champs couleur natifs. La principale définit le fond des champs ;
-la secondaire influence le texte et les accents. Chacune peut être utilisée
-seule : la secondaire sert alors aussi de fond. Les réglages facultatifs
-« Fond des champs », « Bordure », « Texte des champs », « Fond au survol » et
-« Texte au survol » prennent la priorité sur les couleurs générées. Ils
-utilisent eux aussi un champ couleur natif. Avant modification, les champs
-affichent les couleurs du thème ou les couleurs générées. Il n'y a pas de
-bouton de remise au défaut ; recréer le constructeur réinitialise la palette.
+The palette can choose a primary color and a secondary color with native
+color fields. Primary sets the field background; secondary influences text
+and accents. Each can be used alone: secondary is then also used as the
+background. Optional Field background, Border, Field text, Hover background,
+and Hover text settings take priority over generated colors. They also use a
+native color field. Before a change, the fields show the theme colors or the
+generated colors. There is no reset-to-default button; recreating the builder
+resets the palette.
 
-Les couleurs générées visent un contraste de 4,5:1 pour les textes, 3:1 pour
-la bordure et 1,5:1 pour le fond au survol ; les couleurs choisies manuellement
-ne sont pas corrigées. Les couleurs non personnalisées suivent le mode clair
-ou sombre, y compris automatiquement avec le système. Les réglages
-`themeColor`, `themeTextColor` (texte des labels) et `tooltipColor` restent
-disponibles.
+Generated colors target 4.5:1 contrast for text, 3:1 for the border, and
+1.5:1 for the hover background; manually chosen colors are not corrected.
+Uncustomized colors follow light or dark mode, including automatically with
+the system. The `themeColor`, `themeTextColor` (label text), and
+`tooltipColor` settings remain available.
 
-La palette est affichée séparément du JSON du formulaire. `builder.getPalette()`
-renvoie les variables CSS à appliquer dans `style` ; elles ne sont pas incluses
-dans `getConfig()`. Chaque changement notifie `onPaletteChange` et émet
-`formbuilder:palettechange` avec ces variables :
+The palette is shown separately from the form JSON. `builder.getPalette()`
+returns the CSS variables to apply in `style`; they are not included in
+`getConfig()`. Every change notifies `onPaletteChange` and emits
+`formbuilder:palettechange` with those variables:
 
 ```js
 const config = builder.getConfig();
 config.style = builder.getPalette();
 ```
 
-Le champ « Arrondi » règle le rayon de l'aperçu avec une longueur CSS unique
-(par exemple `0`, `4px` ou `0.25rem`). Laisser le champ vide rétablit les
-rayons par défaut. La valeur initiale se définit par `formOptions: { radius: "4px" }`.
-Utilisez `builder.getRadius()` et `builder.setRadius("4px")` pour la lire ou
-la modifier ; `builder.setRadius()` rétablit le défaut. L'événement
-`formbuilder:radiuschange` contient la valeur, ou `null` lors de la réinitialisation.
-Le champ « Bordure » règle l'épaisseur en pixels, à côté de l'arrondi.
-`builder.getBorderWidth()` et `builder.setBorderWidth("1px")` font de même ;
-`formOptions: { borderWidth: "1px" }` fixe la valeur initiale. L'événement
-`formbuilder:borderwidthchange` suit le même schéma.
-Le rayon et la bordure sont des options de rendu, distinctes du JSON retourné par `getConfig()`.
-Dans l’éditeur d’un élément, « Arrondi (px) » et « Bordure (px) » sont des champs
-numériques côte à côte. Une valeur vide conserve l’apparence courante ; une valeur
-renseignée n’applique l’override qu’à cet élément.
+The Radius field sets the preview radius with a single CSS length
+(for example `0`, `4px`, or `0.25rem`). Leaving the field empty restores the
+default radii. The initial value is set with `formOptions: { radius: "4px" }`.
+Use `builder.getRadius()` and `builder.setRadius("4px")` to read or change
+it; `builder.setRadius()` restores the default. The
+`formbuilder:radiuschange` event contains the value, or `null` on reset.
+The Border field sets the thickness in pixels, next to the radius.
+`builder.getBorderWidth()` and `builder.setBorderWidth("1px")` do the same;
+`formOptions: { borderWidth: "1px" }` sets the initial value. The
+`formbuilder:borderwidthchange` event follows the same pattern.
+Radius and border are render options, distinct from the JSON returned by
+`getConfig()`.
+In an element editor, Radius (px) and Border (px) are numeric fields side by
+side. An empty value keeps the current appearance; a filled value applies
+the override only to that element.
 
-Dans le dépôt, `presets/index.html` ouvre le navigateur unifié. Le sélecteur
-de composant distingue les formulaires et les inputs ; le sélecteur de
-préréglage charge la configuration correspondante. Les panneaux Builder,
-Playground et Code se combinent comme dans js-overlay. Le panneau Code
-propose JavaScript, HTML et FormData. Le sélecteur de
-framework génère les exemples Vanilla, React et Vue à partir de la
-configuration courante. Les options globales appliquent le thème, la taille,
-le rayon, la bordure, un preset de couleurs, ainsi que les réglages de champs :
-label, aide, infobulle, effaçable, répétable, période, unicode, désactivé et
-obligatoire. `preview: false` réutilise l’éditeur de structure sans monter
-l’aperçu interne, lorsque le Playground s’en charge.
-Les scripts classiques sont régénérés depuis la racine avec `npm run build`.
-Le CSS du cœur et celui du constructeur restent des imports explicites.
+In the repository, `presets/index.html` opens the unified browser. The
+component selector distinguishes forms and inputs; the preset selector loads
+the matching configuration. Builder, Playground, and Code panels combine as
+in js-overlay. The Code panel offers JavaScript, HTML, and FormData. The
+framework selector generates Vanilla, React, and Vue examples from the
+current configuration. Global options apply theme, size, radius, border, a
+color preset, and field settings: label, help, tooltip, clearable,
+repeatable, period, unicode, disabled, and required. `preview: false` reuses
+the structure editor without mounting the internal preview, when the
+Playground owns rendering.
+Classic scripts are regenerated from the root with `npm run build`.
+Core CSS and builder CSS remain explicit imports.

@@ -1,7 +1,7 @@
 {
   "name": "@octolo/js-dynamic-form-builder",
   "version": "0.4.0",
-  "description": "Visual config builder for js-dynamic-form.",
+  "description": "Visual builder for creating and previewing js-dynamic-form configurations.",
   "repository": {
     "type": "git",
     "url": "https://github.com/octolo/js-dynamic-form.git",

@@ -1,14 +1,14 @@
 # @octolo/js-dynamic-form-vue
 
-Composant Vue pour `@octolo/js-dynamic-form`. Vue est une `peerDependency` : elle
-n’est pas incluse dans ce paquet. Le cœur est monté dans `onMounted` et n’est
-pas touché pendant le rendu serveur.
+Vue component for `@octolo/js-dynamic-form`. Vue is a `peerDependency`: it is
+not included in this package. The core mounts in `onMounted` and is not
+touched during server rendering.
 
 ```bash
 npm install @octolo/js-dynamic-form @octolo/js-dynamic-form-vue @octolo/js-overlay-vue vue
 ```
 
-Le CSS du cœur reste à charger par l’application :
+The host application still loads the core CSS:
 
 ```js
 import "@octolo/js-dynamic-form/base.css";
@@ -29,21 +29,20 @@ import "@octolo/js-overlay/style.css";
 import { DynamicField, DynamicForm } from "@octolo/js-dynamic-form-vue";
 ```
 
-`change` reçoit les valeurs. `submit` reçoit les valeurs et le `SubmitEvent`.
-Le composant observe les références de `config` et `options`, sans parcours
-profond. Un changement détruit le formulaire puis le recrée. Le démontage
-appelle `destroyForm`.
+`change` receives the values. `submit` receives the values and the
+`SubmitEvent`. The component watches `config` and `options` references,
+without a deep walk. A change destroys the form and recreates it. Unmounting
+calls `destroyForm`.
 
-`DynamicField` crée un champ autonome. On peut lui passer la config complète
-avec `field`, ou utiliser les attributs du champ directement ; ces attributs
-surchargent les valeurs de `field`. `type` est un raccourci pour `inputType`.
-`change` émet la valeur du champ seul.
+`DynamicField` creates a standalone field. Pass the full config with `field`,
+or use field attributes directly; those attributes override `field` values.
+`type` is a shortcut for `inputType`. `change` emits the field value alone.
 
 ```vue
 <DynamicField
   type="select"
   name="countries"
-  label="Pays"
+  label="Country"
   :multiple="true"
   appearance="dual-list"
   :options="countries"
@@ -51,12 +50,12 @@ surchargent les valeurs de `field`. `type` est un raccourci pour `inputType`.
 />
 ```
 
-La liste multiple intégrée utilise `appearance="dual-list"` ; `widget` sert à
-enregistrer un widget personnalisé dans `options.widgets`. Comme `DynamicField`
-utilise un formulaire autonome pour initialiser les champs avancés, ne le placez
-pas dans un autre `<form>`. Pour les champs d’un formulaire existant, utilisez
-`DynamicForm` et sa propriété `config`.
-Les options globales de rendu (templates, messages, widgets) se passent avec
-`form-options`, pour ne pas les confondre avec les options d’un champ `select`.
+The built-in multiple list uses `appearance="dual-list"`. `widget` registers
+a custom widget in `options.widgets`. Because `DynamicField` uses a
+standalone form to initialize advanced fields, do not place it inside another
+`<form>`. For fields in an existing form, use `DynamicForm` and its `config`
+property.
+Global render options (templates, messages, widgets) go through
+`form-options`, so they are not confused with `select` field options.
 
-L’exemple du dépôt est `examples/vue/index.html`, après `npm run build`.
+The repository example is `examples/vue/index.html`, after `npm run build`.

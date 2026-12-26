@@ -1,8 +1,7 @@
 # @octolo/js-dynamic-form
 
-Monorepo du formulaire dynamique. Toutes les intégrations utilisent le même
-cœur : elles ne réimplémentent ni le rendu, ni la validation, ni la lecture
-des valeurs.
+Dynamic form monorepo. Every integration uses the same core: they do not
+reimplement rendering, validation, or value reading.
 
 ```text
 packages/core            @octolo/js-dynamic-form
@@ -16,32 +15,30 @@ examples/react
 examples/vue
 ```
 
-Le cœur s’installe avec `npm install @octolo/js-dynamic-form`. Il reste utilisable
-depuis JavaScript, sans TypeScript. Les déclarations accompagnent chaque
-paquet. Le guide des champs, des erreurs et des templates est dans
+Install the core with `npm install @octolo/js-dynamic-form`. It remains
+usable from JavaScript, without TypeScript. Declarations ship with every
+package. The field, error, and template guide is in
 [`packages/core/README.md`](packages/core/README.md).
 
-Le CSS n’est jamais injecté. Chaque page ou application le charge elle-même :
+CSS is never injected. Each page or application loads it itself:
 
 ```js
 import "@octolo/js-dynamic-form/style.css";
 import "@octolo/js-overlay/style.css";
 ```
 
-`style.css` importe la structure, le thème par défaut et Glass. Le thème se
-choisit avec `{ theme: "glass" }` ; `none` retire le thème visuel et conserve
-les surfaces des contrôles composés. `themeColor` et `themeTextColor`
-colorent aussi `none`. Le rayon et
-l’épaisseur de bordure des champs se règlent avec les options `radius` et
-`borderWidth` de `renderForm`, ou sur un nœud pour un override local.
+`style.css` imports the structure, the default theme, and Glass. Choose the
+theme with `{ theme: "glass" }`. `none` removes the visual theme and keeps
+the surfaces of compound controls. `themeColor` and `themeTextColor` also
+color `none`. Field radius and border width are set with the `radius` and
+`borderWidth` options of `renderForm`, or on a node for a local override.
 
-La configuration, les styles, les templates, les widgets et les URL distantes
-sont des entrées de confiance. Le détail est dans
-[`packages/core/README.md`](packages/core/README.md).
+Configuration, styles, templates, widgets, and remote URLs are trusted
+inputs. Details are in [`packages/core/README.md`](packages/core/README.md).
 
-## Commandes
+## Commands
 
-Depuis la racine du dépôt :
+From the repository root:
 
 ```bash
 npm install
@@ -54,58 +51,56 @@ npm run pack:check
 make audit
 ```
 
-`make audit` (ou `npm run audit`) enchaîne le contrôle des espaces Git, le
-lint, TypeScript avec les déclarations inutilisées, la complexité cognitive
-Biome (limite 15), un build, les tests Node avec le rapport de couverture
-expérimental, les tests Playwright, les dry-run de paquets et `npm audit`.
-Installez les dépendances et les navigateurs Playwright avant de le lancer.
-Utilisez Node 24, comme pour les builds CI.
+`make audit` (or `npm run audit`) runs the Git whitespace check, lint,
+TypeScript with unused declarations, Biome cognitive complexity (limit 15),
+one build, Node tests with the experimental coverage report, Playwright
+tests, package dry runs, and `npm audit`.
+Install dependencies and Playwright browsers before running it.
+Use Node 24, as for CI builds.
 
-L’audit continue après un échec et affiche un résumé final. Il renvoie un
-statut non nul si un contrôle échoue. Les tests et le contrôle des paquets
-sont ignorés si le build échoue, pour ne pas réutiliser d’anciens bundles.
-Le build régénère les bundles navigateur, les données de préréglages et les
-exemples. L’audit des dépendances exige l’accès au registre npm configuré
-et signale aussi les dépendances de développement ; il n’applique aucun
-correctif.
+The audit continues after a failure and prints a final summary. It returns a
+nonzero status if any check fails. Tests and package checks are skipped if
+the build fails, so stale bundles are not reused.
+The build regenerates browser bundles, preset data, and examples. Dependency
+auditing requires access to the configured npm registry and also reports
+development dependencies; it does not apply fixes.
 
-La couverture est informative et porte sur les tests Node. Le contrôle de
-complexité échoue sur les violations existantes sans modifier les sources.
-Sa configuration d’audit ne change pas la commande de lint habituelle.
+Coverage is informational and covers the Node tests. The complexity check
+fails on existing violations without changing the source. Its audit-only
+configuration does not change the normal lint command.
 
-Le développement et le build nécessitent Node.js 20.19+ ou 22.12+.
-Le paquet cœur reste compatible avec Node.js 18 et plus.
-Les tests navigateur couvrent Chromium, Firefox et WebKit, avec un contrôle
-automatisé d'accessibilité ciblé sur un formulaire représentatif. Ce contrôle
-ne remplace pas un audit manuel. `npm run coverage` mesure les modules exécutés
-par Node ; son échantillon navigateur est distinct et ne représente pas toute
-la suite navigateur.
+Development and builds require Node.js 20.19+ or 22.12+.
+The core package remains compatible with Node.js 18 and later.
+Browser tests cover Chromium, Firefox, and WebKit, with a targeted automated
+accessibility check on a representative form. That check does not replace a
+manual audit. `npm run coverage` measures modules executed by Node; its
+browser sample is separate and does not represent the full browser suite.
 
-`npm run build` produit, dans l’ordre, le cœur, le constructeur, le Web
-Component, React et Vue, puis les applications Vite React et Vue.
+`npm run build` produces, in order, the core, the builder, the Web
+Component, React, and Vue, then the React and Vue Vite applications.
 
-La page de préréglages s’ouvre directement, sans serveur :
+The preset page opens directly, without a server:
 
 - `packages/builder/presets/index.html`
 
-Elle reprend le même navigateur que js-overlay : choix du composant, du
-préréglage et du framework (Vanilla, React, Vue), panneaux Builder /
-Playground / Code, et options globales avec presets de style.
+It reuses the same browser as js-overlay: component, preset, and framework
+choice (Vanilla, React, Vue), Builder / Playground / Code panels, and global
+options with style presets.
 
-`packages/core/browser`, `packages/builder/browser` et
-`packages/web-component/browser` ne sont pas ignorés. Lorsqu’ils sont présents,
-l’exemple vanilla, l’exemple Web Component et les préréglages fonctionnent en
-`file://` sans nouveau build.
+`packages/core/browser`, `packages/builder/browser`, and
+`packages/web-component/browser` are not ignored. When they are present,
+the vanilla example, the Web Component example, and the presets work from
+`file://` without a new build.
 
-Le serveur de développement de la démo se lance avec `npm run dev`.
-React et Vue restent aussi disponibles comme applications Vite via
-`npm run dev:react` et `npm run dev:vue`. Le détail est dans
+The demo development server starts with `npm run dev`.
+React and Vue are also available as Vite apps through
+`npm run dev:react` and `npm run dev:vue`. Details are in
 [`examples/README.md`](examples/README.md).
 
-## Publication npm
+## npm publishing
 
-Les cinq paquets sont publiés ensemble par GitHub Actions, en commençant par
-le cœur. Pour une première publication manuelle :
+The five packages are published together by GitHub Actions, starting with
+the core. For a first manual publish:
 
 ```bash
 npm test
@@ -116,33 +111,33 @@ npm publish --workspace=@octolo/js-dynamic-form-vue --access public
 npm publish --workspace=@octolo/js-dynamic-form-web-component --access public
 ```
 
-Après avoir poussé le workflow sur GitHub, configurez pour chaque paquet npm
-**Settings → Trusted Publisher → GitHub Actions** : organisation `octolo`,
-dépôt `js-dynamic-form`, fichier `publish.yml`, avec **Allow npm publish**.
-Une nouvelle configuration doit réussir une publication dans les deux jours.
-Protégez les tags de publication contre la création non autorisée.
+After pushing the workflow to GitHub, configure each npm package under
+**Settings → Trusted Publisher → GitHub Actions**: organization `octolo`,
+repository `js-dynamic-form`, file `publish.yml`, with **Allow npm publish**.
+A new configuration must publish successfully within two days.
+Protect release tags against unauthorized creation.
 
-Pour une nouvelle version, donnez la même version aux cinq paquets, mettez à
-jour leurs dépendances au cœur et le lockfile, puis committez et poussez les
-changements. Créez et poussez ensuite un tag correspondant, par exemple :
+For a new version, give all five packages the same version, update their
+core dependencies and the lockfile, then commit and push the changes.
+Then create and push a matching tag, for example:
 
 ```bash
 git tag v0.4.0
 git push origin v0.4.0
 ```
 
-La version stable du tag doit correspondre à celle des cinq paquets et ne pas
-être déjà publiée. Les autres paquets doivent dépendre du cœur à cette version.
+The stable tag version must match all five packages and must not already be
+published. The other packages must depend on the core at that version.
 
-## Intégrations
+## Integrations
 
-| Paquet | Rôle |
+| Package | Role |
 | --- | --- |
-| [`@octolo/js-dynamic-form`](packages/core/README.md) | Rendu, validation, valeurs |
-| [`@octolo/js-dynamic-form-builder`](packages/builder/README.md) | Constructeur visuel |
+| [`@octolo/js-dynamic-form`](packages/core/README.md) | Rendering, validation, values |
+| [`@octolo/js-dynamic-form-builder`](packages/builder/README.md) | Visual builder |
 | [`@octolo/js-dynamic-form-web-component`](packages/web-component/README.md) | `<js-dynamic-form>`, `<js-dynamic-field>` |
 | [`@octolo/js-dynamic-form-react`](packages/react/README.md) | `DynamicForm`, `DynamicField` |
-| [`@octolo/js-dynamic-form-vue`](packages/vue/README.md) | Composant Vue |
+| [`@octolo/js-dynamic-form-vue`](packages/vue/README.md) | Vue component |
 
-React et Vue sont des `peerDependencies`. Ils ne sont pas inclus dans les
-fichiers publiés de leurs paquets.
+React and Vue are `peerDependencies`. They are not included in the published
+files of their packages.

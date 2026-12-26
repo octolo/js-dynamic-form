@@ -1,8 +1,8 @@
 # @octolo/js-dynamic-form-web-component
 
-Élément HTML pour `@octolo/js-dynamic-form`. Le rendu, la validation et la lecture des
-valeurs restent ceux du cœur. L’élément n’utilise pas de Shadow DOM : le CSS
-du cœur s’applique tel quel, et il faut le charger explicitement.
+HTML element for `@octolo/js-dynamic-form`. Rendering, validation, and value
+reading stay with the core. The element does not use Shadow DOM: core CSS
+applies as-is and must be loaded explicitly.
 
 ```bash
 npm install @octolo/js-dynamic-form @octolo/js-dynamic-form-web-component
@@ -19,7 +19,7 @@ npm install @octolo/js-dynamic-form @octolo/js-dynamic-form-web-component
   const form = document.querySelector("js-dynamic-form");
   form.config = {
     fields: [
-      { type: "field", inputType: "text", name: "name", label: "Nom", required: true }
+      { type: "field", inputType: "text", name: "name", label: "Name", required: true }
     ]
   };
   form.addEventListener("formchange", (event) => console.log(event.detail));
@@ -29,26 +29,26 @@ npm install @octolo/js-dynamic-form @octolo/js-dynamic-form-web-component
 </script>
 ```
 
-`options.colorScheme` accepte `auto`, `light` ou `dark`. `auto` suit le système.
-Les autres options restent des propriétés JavaScript : l’élément n’expose pas
-d’attribut `color-scheme`.
+`options.colorScheme` accepts `auto`, `light`, or `dark`. `auto` follows the
+system. Other options remain JavaScript properties: the element does not
+expose a `color-scheme` attribute.
 
-`config` vaut `undefined` tant qu’aucune configuration n’a été affectée. Chaque
-lecture renvoie cette même référence, sans créer d’objet. Affecter une nouvelle
-référence remplace le formulaire. Affecter `{ fields: [] }` affiche un
-formulaire vide. `values` relit les valeurs. `setErrors` et `clearErrors`
-délèguent au cœur. `setErrors(response, adapter)` accepte aussi une fonction
-qui convertit une réponse externe en `{ form, fields }`. Rien n’est affiché
-tant que `config` est `undefined`.
-Retirer l’élément détruit le formulaire rendu. La configuration affectée est
-conservée et le formulaire est recréé si l’élément revient dans le document.
+`config` is `undefined` until a configuration has been assigned. Each read
+returns that same reference, without creating an object. Assigning a new
+reference replaces the form. Assigning `{ fields: [] }` shows an empty form.
+`values` reads the values. `setErrors` and `clearErrors` delegate to the
+core. `setErrors(response, adapter)` also accepts a function that converts an
+external response into `{ form, fields }`. Nothing is displayed while
+`config` is `undefined`.
+Removing the element destroys the rendered form. The assigned configuration
+is kept and the form is recreated if the element returns to the document.
 
-`<js-dynamic-field>` monte un champ seul. `field` reçoit la configuration du
-champ, `formOptions` les options globales de rendu. `fieldchange` émet la
-valeur du champ, et `value` la relit. Affecter la même référence ne recrée pas
-le champ. Une configuration invalide lève une `TypeError` et laisse l’élément
-inchangé. Le champ possède son propre `<form>` : placez l’élément dans un
-conteneur quelconque, pas dans un autre formulaire.
+`<js-dynamic-field>` mounts a single field. `field` receives the field
+configuration, `formOptions` the global render options. `fieldchange` emits
+the field value, and `value` reads it. Assigning the same reference does not
+recreate the field. An invalid configuration throws a `TypeError` and leaves
+the element unchanged. The field owns its own `<form>`: place the element in
+any container, not inside another form.
 
 ```html
 <js-dynamic-field id="search"></js-dynamic-field>
@@ -58,12 +58,12 @@ conteneur quelconque, pas dans un autre formulaire.
     type: "field",
     inputType: "search",
     name: "query",
-    label: "Recherche"
+    label: "Search"
   };
   search.addEventListener("fieldchange", (event) => console.log(event.detail));
 </script>
 ```
 
-Une page `file://` peut charger `@octolo/js-dynamic-form/browser.js`, puis
-`@octolo/js-dynamic-form-web-component/browser.js`. L’exemple du dépôt est
+A `file://` page can load `@octolo/js-dynamic-form/browser.js`, then
+`@octolo/js-dynamic-form-web-component/browser.js`. The repository example is
 `examples/web-component/index.html`.

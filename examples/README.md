@@ -1,29 +1,28 @@
-# Exemples
+# Examples
 
-Les quatre exemples affichent volontairement le même formulaire afin de
-comparer les API d’intégration.
+The four examples intentionally render the same form so the integration APIs
+can be compared.
 
-- `vanilla` utilise directement les fonctions de `js-dynamic-form`.
-- `web-component` utilise l’élément `<js-dynamic-form>`. `<js-dynamic-field>` monte un champ seul.
-- `react` est une application Vite utilisant le composant `DynamicForm`. `DynamicField` monte un champ seul.
-- `vue` est une application Vite utilisant un Single-File Component.
+- `vanilla` uses the `js-dynamic-form` functions directly.
+- `web-component` uses the `<js-dynamic-form>` element. `<js-dynamic-field>` mounts a single field.
+- `react` is a Vite app that uses the `DynamicForm` component. `DynamicField` mounts a single field.
+- `vue` is a Vite app that uses a Single-File Component.
 
-Après `npm install`, les applications peuvent être lancées depuis la racine :
+After `npm install`, the apps can be started from the root:
 
 ```bash
 npm run dev:react
 npm run dev:vue
 ```
 
-Chaque commande construit d’abord les paquets locaux nécessaires, puis démarre
-le serveur Vite correspondant. Les exemples Vanilla et Web Component peuvent
-être ouverts directement en `file://` lorsque les bundles `browser` sont
-présents.
+Each command first builds the required local packages, then starts the
+matching Vite server. The Vanilla and Web Component examples can be opened
+directly from `file://` when the `browser` bundles are present.
 
-Le préréglage Services (`#form/preferences`) est accessible depuis
-`packages/builder/presets/index.html`. Il montre des champs
-e-mail avec autant de services iconiques que l’on veut, à gauche ou à droite.
-La préférence, le démarchage et la vérification n’y sont que des exemples.
-Les symboles Unicode, Material Symbols et Font Awesome y sont présentés
-séparément. Les bibliothèques externes sont chargées par la page, sans
-devenir des dépendances de `js-dynamic-form`.
+The Services preset (`#form/preferences`) is available from
+`packages/builder/presets/index.html`. It shows email fields with as many
+icon services as needed, on the left or the right.
+Preference, outreach, and verification are only examples there.
+Unicode symbols, Material Symbols, and Font Awesome are shown separately.
+External libraries are loaded by the page and do not become
+`js-dynamic-form` dependencies.

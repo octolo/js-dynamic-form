@@ -1,15 +1,15 @@
 # @octolo/js-dynamic-form-react
 
-Composant React pour `@octolo/js-dynamic-form`. React et React DOM sont des
-`peerDependencies` : ils ne sont pas inclus dans ce paquet. Le composant
-monte le cœur dans un effet client et ne lit ni `window` ni `document`
-pendant le rendu serveur.
+React component for `@octolo/js-dynamic-form`. React and React DOM are
+`peerDependencies`: they are not included in this package. The component
+mounts the core in a client effect and does not read `window` or `document`
+during server rendering.
 
 ```bash
 npm install @octolo/js-dynamic-form @octolo/js-dynamic-form-react @octolo/js-overlay-react react react-dom
 ```
 
-Le CSS du cœur reste à charger par l’application :
+The host application still loads the core CSS:
 
 ```js
 import "@octolo/js-dynamic-form/base.css";
@@ -29,27 +29,26 @@ import { DynamicField, DynamicForm } from "@octolo/js-dynamic-form-react";
 />
 ```
 
-Une nouvelle référence de `config` ou de `options` détruit le formulaire puis
-le recrée. Le démontage appelle `destroyForm`.
+A new `config` or `options` reference destroys the form and recreates it.
+Unmounting calls `destroyForm`.
 
-`DynamicField` monte un champ seul. `field` reçoit la configuration complète,
-et les autres propriétés la surchargent. `type` est un raccourci pour
-`inputType`. `onChange` reçoit la valeur du champ. `formOptions` porte les
-options globales de rendu. Le champ possède son propre `<form>` : placez-le
-dans un conteneur quelconque, pas dans un autre formulaire.
+`DynamicField` mounts a single field. `field` receives the full configuration,
+and the other properties override it. `type` is a shortcut for `inputType`.
+`onChange` receives the field value. `formOptions` carries global render
+options. The field owns its own `<form>`: place it in any container, not
+inside another form.
 
 ```tsx
 <DynamicField
   type="search"
   name="query"
-  label="Recherche"
-  placeholder="Rechercher"
+  label="Search"
+  placeholder="Search"
   onChange={(value) => {}}
 />
 ```
 
-Une nouvelle référence de `field` ou de `formOptions`, ou une propriété de
-champ différente, détruit le champ puis le recrée. Le rendu serveur reste un
-div vide.
+A new `field` or `formOptions` reference, or a different field property,
+destroys the field and recreates it. Server rendering stays an empty div.
 
-L’exemple du dépôt est `examples/react/index.html`, après `npm run build`.
+The repository example is `examples/react/index.html`, after `npm run build`.
