@@ -1,6 +1,6 @@
 {
   "name": "@octolo/js-dynamic-form-web-component",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "HTML custom elements for js-dynamic-form configs and standalone fields.",
   "repository": {
     "type": "git",
@@ -22,8 +22,8 @@
     "browser"
   ],
   "dependencies": {
-    "@octolo/js-dynamic-form": "^0.4.0",
-    "@octolo/js-overlay": "^0.8.5"
+    "@octolo/js-dynamic-form": "^0.4.1",
+    "@octolo/js-overlay": "^0.8.6"
   },
   "license": "MIT",
   "sideEffects": true

@@ -122,8 +122,8 @@ core dependencies and the lockfile, then commit and push the changes.
 Then create and push a matching tag, for example:
 
 ```bash
-git tag v0.4.0
-git push origin v0.4.0
+git tag v0.4.1
+git push origin v0.4.1
 ```
 
 The stable tag version must match all five packages and must not already be

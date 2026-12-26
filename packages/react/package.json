@@ -1,6 +1,6 @@
 {
   "name": "@octolo/js-dynamic-form-react",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "React components for rendering js-dynamic-form configs and standalone fields.",
   "repository": {
     "type": "git",
@@ -20,8 +20,8 @@
     "dist"
   ],
   "dependencies": {
-    "@octolo/js-dynamic-form": "^0.4.0",
-    "@octolo/js-overlay-react": "^0.8.5"
+    "@octolo/js-dynamic-form": "^0.4.1",
+    "@octolo/js-overlay-react": "^0.8.6"
   },
   "peerDependencies": {
     "react": ">=18",
