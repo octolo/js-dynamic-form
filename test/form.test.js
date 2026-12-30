@@ -1482,3 +1482,13 @@ test("service chrome keeps one frame and omits empty slots", () => {
   assert.doesNotMatch(html, /jdf-combined-services-left/);
   assert.match(html, /jdf-combined-services-right/);
 });
+
+test("a mistyped country or language is reported instead of removing the limit", () => {
+  const phone = countries => formHTML({ fields: [{ type: "field", inputType: "tel", name: "phone", label: "Phone", format: "phone", countries }] });
+  const language = languages => formHTML({ fields: [{ type: "field", inputType: "language", name: "language", label: "Language", languages }] });
+  assert.throws(() => phone(["FR", "ZZ"]), /Unknown phone country ZZ/);
+  assert.throws(() => language(["fr_FR"]), /Invalid language tag fr_FR/);
+  assert.match(phone([]), /data-default-country="FR"/);
+  assert.match(phone(["be"]), /data-default-country="BE"/);
+  assert.match(language(["fr", "en"]), /data-widget="language"/);
+});

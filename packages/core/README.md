@@ -369,15 +369,17 @@ the symbol side; without this option, the usual placement is kept.
 emoji flag) and normalizes the number to E.164: with FR +33,
 `06 12 34 56 78` becomes `+33612345678`. `country` sets the default
 country, otherwise `FR`. `countries: ["FR", "BE"]` limits the picker to these
-countries, in this order; a number from another one is then invalid. The other formats return a decimal amount, a
+countries, in this order; a number from another one is then invalid. Countries
+that share a calling code are not told apart: with `["US"]`, a Canadian
+number (+1) is accepted. An unknown code throws a `TypeError`. The other formats return a decimal amount, a
 decimal percentage, or an uppercase IBAN without spaces. `calendar` opens a
 Gregorian month grid and `readForm` returns a civil date `YYYY-MM-DD`.
 `timezone` chooses an IANA zone and `readForm` returns the identifier, for
 example `Europe/Paris`. `language` chooses a BCP 47 language tag. Each language is
 written in its own name ("Français", "English"), with its region only when
 the tag has one: `fr-CA` gives "Français (Canada)". `languages` limits the
-choices and sets their order; without it, the field offers every language the
-browser can name. `readForm` returns the tag as it is written in `languages`.
+choices and sets their order; without it, the field offers the common languages that the
+browser can name. An invalid tag throws a `TypeError`. `readForm` returns the tag as it is written in `languages`.
 `flags: true` adds the flag of the main country of each language, and
 `flags: { en: "GB" }` chooses it. Flags are emojis: Windows usually
 shows two letters instead. The phone, time zone, and language pickers show

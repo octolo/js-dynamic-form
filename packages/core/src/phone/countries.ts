@@ -306,10 +306,15 @@ export function countryMatches(country: PhoneCountry, query: string): boolean {
     || country.dial.startsWith(dial);
 }
 
-/** The countries of `codes`, in that order. Without any known code, every country. */
+/** The countries of `codes`, in that order. Without any code, every country. */
 export function offeredCountries(codes: readonly string[] | undefined): readonly PhoneCountry[] {
-  const offered = new Set(codes?.map(countryByIso).filter(country => country !== undefined));
-  return offered.size ? [...offered] : phoneCountries;
+  if (!codes?.length) return phoneCountries;
+  const offered = codes.map(code => {
+    const country = countryByIso(code);
+    if (!country) throw new TypeError(`Unknown phone country ${code}`);
+    return country;
+  });
+  return [...new Set(offered)];
 }
 
 function matchCountry(digits: string, preferred: PhoneCountry | undefined, offered: readonly PhoneCountry[]): PhoneCountry | undefined {

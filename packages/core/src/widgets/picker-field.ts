@@ -52,8 +52,10 @@ export function pickerField(options: PickerFieldOptions): FormWidget {
   function render(context: TemplateContext): string {
     const slots = context.renderServiceSlots ? widgetSlots(context.renderServiceSlots) : { left: "", right: "" };
     const listId = pickerId(name);
-    const locale = escapeHtml(fieldLocale(context.field));
-    return `<span class="jdf-picker jdf-${name} jdf-control-frame" data-${name} data-locale="${locale}">${slots.left}<input class="jdf-picker-value jdf-${name}-value" type="text" data-picker-value tabindex="-1" autocomplete="off"${context.attributes ?? ""}><button type="button" class="jdf-picker-toggle jdf-${name}-toggle" data-${name}-toggle aria-haspopup="listbox" aria-expanded="false" aria-controls="${listId}"><span class="jdf-picker-label" data-${name}-label></span><span aria-hidden="true">▾</span></button>${slots.right}${pickerMenu(name, listId, context.labels?.search || "Rechercher")}</span>`;
+    const locale = fieldLocale(context.field);
+    // A wrong configuration fails here, also when the page is rendered on a server.
+    options.source(context.field, locale);
+    return `<span class="jdf-picker jdf-${name} jdf-control-frame" data-${name} data-locale="${escapeHtml(locale)}">${slots.left}<input class="jdf-picker-value jdf-${name}-value" type="text" data-picker-value tabindex="-1" autocomplete="off"${context.attributes ?? ""}><button type="button" class="jdf-picker-toggle jdf-${name}-toggle" data-${name}-toggle aria-haspopup="listbox" aria-expanded="false" aria-controls="${listId}"><span class="jdf-picker-label" data-${name}-label></span><span aria-hidden="true">▾</span></button>${slots.right}${pickerMenu(name, listId, context.labels?.search || "Rechercher")}</span>`;
   }
 
   function mount(context: WidgetContext): () => void {

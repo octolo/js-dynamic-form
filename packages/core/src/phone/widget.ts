@@ -61,8 +61,10 @@ function paintCountry(option: HTMLElement, country: PhoneCountry): void {
     span.textContent = text;
     return span;
   };
+  const flag = flagMark(country.iso);
+  flag.classList.add("jdf-phone-flag");
   option.append(
-    flagMark(country.iso),
+    flag,
     part("jdf-phone-name", country.name),
     part("jdf-phone-iso", country.iso),
     part("jdf-phone-dial", `+${country.dial}`)

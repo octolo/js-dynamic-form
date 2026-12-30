@@ -1,4 +1,4 @@
-import { destroyForm, readForm, renderForm, setFormErrors, validateForm } from "@octolo/js-dynamic-form";
+import { destroyForm, formHTML, readForm, renderForm, setFormErrors, validateForm } from "@octolo/js-dynamic-form";
 import type { FormConfig, FormNode } from "@octolo/js-dynamic-form";
 import { cloneConfig, publishedConfig, writeOwn } from "./model.ts";
 import type { BuilderView, EditableNode, ErrorPreset } from "./types.ts";
@@ -223,6 +223,8 @@ interface PreviewNode {
   type?: string;
   inputType?: string;
   appearance?: string;
+  countries?: readonly string[];
+  languages?: readonly string[];
   tristate?: boolean;
   multiple?: boolean;
   label?: string;
@@ -249,6 +251,20 @@ function warnInvalidDualList(node: PreviewNode, issues: string[]): void {
   delete node.appearance;
 }
 
+/** A mistyped country or language must not stop the preview. */
+function warnUnknownCodes(node: PreviewNode, issues: string[]): void {
+  for (const key of ["countries", "languages"] as const) {
+    if (!node[key]) continue;
+    try {
+      formHTML({ fields: [{ ...node }] } as FormConfig);
+    } catch (error) {
+      if (!(error instanceof TypeError)) throw error;
+      issues.push(`${node.label || node.name || "Champ"} : ${error.message}. Tous les choix sont affichés.`);
+      delete node[key];
+    }
+  }
+}
+
 export function normalizePreview(config: FormConfig): { config: FormConfig; issues: string[] } {
   const issues: string[] = [];
   const copy = JSON.parse(JSON.stringify(config)) as FormConfig;
@@ -261,6 +277,7 @@ export function normalizePreview(config: FormConfig): { config: FormConfig; issu
       if (Array.isArray(node.fields)) visit(node.fields);
       if (node.type === "repeater" && Array.isArray(node.form?.fields)) visit(node.form.fields);
       warnInvalidDualList(node, issues);
+      warnUnknownCodes(node, issues);
     }
   };
   visit((copy.fields ?? []) as PreviewNode[]);

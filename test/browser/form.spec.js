@@ -334,6 +334,7 @@ test("phone field can be limited to some countries", async ({ page }) => {
   await page.locator("[data-phone-toggle]").click();
   await expect(page.locator("[data-phone-search]")).toBeHidden();
   await expect(page.locator(".jdf-phone-name")).toHaveText(["Belgique", "France"]);
+  await expect(page.locator(".jdf-phone-option .jdf-phone-flag")).toHaveCount(2);
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");
   await number.fill("0470 12 34 56");
