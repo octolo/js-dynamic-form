@@ -12,6 +12,7 @@ import { formatWidget } from "./format.ts";
 import { dateRangeWidget } from "./interval.ts";
 import { otpWidget } from "./otp.ts";
 import { calendarWidget } from "./calendar.ts";
+import { languageWidget } from "./language.ts";
 import { timezoneWidget } from "./timezone.ts";
 
 interface AppearanceField {
@@ -38,6 +39,9 @@ interface AppearanceField {
   searchable?: boolean;
   format?: string;
 }
+
+/** Input types drawn by the widget of the same name. */
+const OWN_WIDGET = new Set(["address", "calendar", "timezone", "language", "date-range", "time-range", "datetime-range"]);
 
 function checkboxWidgetName(field: AppearanceField): string {
   if (field.inputType !== "checkbox") return "";
@@ -73,10 +77,7 @@ export function fieldWidgetName(field: AppearanceField): string {
   const checkbox = checkboxWidgetName(field);
   if (checkbox) return checkbox;
   if (field.inputType === "radio" && field.appearance === "button") return "radio-button";
-  if (field.inputType === "address") return "address";
-  if (field.inputType === "calendar") return "calendar";
-  if (field.inputType === "timezone") return "timezone";
-  if (field.inputType === "date-range" || field.inputType === "time-range" || field.inputType === "datetime-range") return field.inputType;
+  if (field.inputType && OWN_WIDGET.has(field.inputType)) return field.inputType;
   const text = textWidgetName(field);
   if (text) return text;
   if (field.inputType === "file" && field.appearance === "dropzone") return "file-dropzone";
@@ -107,6 +108,7 @@ export const builtInWidgets: Record<string, FormWidget> = {
   address: addressWidget,
   calendar: calendarWidget,
   timezone: timezoneWidget,
+  language: languageWidget,
   "date-range": dateRangeWidget,
   "time-range": dateRangeWidget,
   "datetime-range": dateRangeWidget,

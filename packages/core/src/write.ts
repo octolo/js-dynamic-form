@@ -114,7 +114,7 @@ function writeTextControl(element: HTMLElement, input: FormControl, value: FormV
   if (!(input instanceof HTMLInputElement) && !(input instanceof HTMLTextAreaElement)) return;
   input.value = value == null ? "" : String(value);
   paintOtp(element, input.value);
-  if (input.hasAttribute("data-format")) notify(input);
+  if (input.hasAttribute("data-format") || input.hasAttribute("data-picker-value")) notify(input);
 }
 
 function writePrimary(element: HTMLElement, value: FormValue): void {

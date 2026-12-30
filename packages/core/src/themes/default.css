@@ -201,12 +201,13 @@
   gap: 0.5rem;
 }
 
-.jdf-form:where(:not([data-jdf-theme="none"])) .jdf-phone-toggle:focus-visible {
+.jdf-form:where(:not([data-jdf-theme="none"])) .jdf-phone-toggle:focus-visible,
+.jdf-form:where(:not([data-jdf-theme="none"])) .jdf-picker-toggle:focus-visible {
   outline: 2px solid var(--jdf-focus-color);
   outline-offset: 2px;
 }
 
-.jdf-form:where(:not([data-jdf-theme="none"])) .jdf-phone-search {
+.jdf-form:where(:not([data-jdf-theme="none"])) .jdf-picker-search {
   border: 1px solid var(--jdf-border-soft);
   border-radius: var(--jdf-radius);
   background: color-mix(in oklch, var(--jdf-color) 8%, var(--jdf-background));

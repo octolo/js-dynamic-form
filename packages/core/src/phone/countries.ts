@@ -1,3 +1,5 @@
+import { foldText } from "../text.ts";
+
 // ISO 3166-1 alpha-2 territories and their E.164 calling codes.
 // `trunk` is the national prefix stripped before the subscriber number.
 // It stays empty when the country has no trunk prefix, or when that prefix
@@ -294,30 +296,26 @@ export function defaultPhoneCountry(): PhoneCountry {
   return country;
 }
 
-export function flagEmoji(iso: string): string {
-  const code = iso.trim().toUpperCase();
-  if (!/^[A-Z]{2}$/.test(code)) return "";
-  return String.fromCodePoint(...[...code].map(letter => 127397 + letter.charCodeAt(0)));
-}
-
-function fold(value: string): string {
-  return value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("fr");
-}
-
 export function countryMatches(country: PhoneCountry, query: string): boolean {
-  const folded = fold(query.trim());
+  const folded = foldText(query.trim());
   if (!folded) return true;
   const dial = folded.replace(/^\+/, "");
   if (country.iso === "GB" && (folded === "uk" || folded === "angleterre")) return true;
-  return fold(country.name).includes(folded)
+  return foldText(country.name).includes(folded)
     || country.iso.toLocaleLowerCase("fr").includes(folded)
     || country.dial.startsWith(dial);
 }
 
-function matchCountry(digits: string, preferred: PhoneCountry | undefined): PhoneCountry | undefined {
+/** The countries of `codes`, in that order. Without any known code, every country. */
+export function offeredCountries(codes: readonly string[] | undefined): readonly PhoneCountry[] {
+  const offered = new Set(codes?.map(countryByIso).filter(country => country !== undefined));
+  return offered.size ? [...offered] : phoneCountries;
+}
+
+function matchCountry(digits: string, preferred: PhoneCountry | undefined, offered: readonly PhoneCountry[]): PhoneCountry | undefined {
   for (let length = Math.min(3, digits.length); length >= 1; length -= 1) {
     const prefix = digits.slice(0, length);
-    const matches = phoneCountries.filter(country => country.dial === prefix);
+    const matches = offered.filter(country => country.dial === prefix);
     if (!matches.length) continue;
     if (preferred && matches.some(country => country.iso === preferred.iso)) return preferred;
     return matches.find(country => MAIN.has(country.iso)) ?? matches[0];
@@ -338,17 +336,17 @@ function stripTrunk(country: PhoneCountry, nsn: string): string {
   return nsn;
 }
 
-export function parsePhone(text: string, selected: PhoneCountry): PhoneParts {
+export function parsePhone(text: string, selected: PhoneCountry, offered: readonly PhoneCountry[] = phoneCountries): PhoneParts {
   const compact = text.replace(/[\s()./-]/g, "");
   if (compact.startsWith("+") || compact.startsWith("00")) {
     const digits = compact.replace(/^\+/, "").replace(/^00/, "").replace(/\D/g, "");
-    const country = matchCountry(digits, selected);
+    const country = matchCountry(digits, selected, offered);
     if (!country) return { country: selected, nsn: "", pending: digits };
     return { country, nsn: stripTrunk(country, digits.slice(country.dial.length)), pending: "" };
   }
   let digits = compact.replace(/\D/g, "");
   if (selected.dial === "1" && digits.startsWith("011") && digits.length > 3) {
-    return parsePhone(`+${digits.slice(3)}`, selected);
+    return parsePhone(`+${digits.slice(3)}`, selected, offered);
   }
   digits = stripTrunk(selected, digits);
   return { country: selected, nsn: digits, pending: "" };
@@ -378,7 +376,7 @@ export function phoneCanonical(parts: PhoneParts): string {
 }
 
 export function phoneValidity(parts: PhoneParts): string {
-  if (parts.pending) return "Indicatif pays incomplet.";
+  if (parts.pending) return matchCountry(parts.pending, undefined, phoneCountries) ? "Ce pays n’est pas proposé." : "Indicatif pays incomplet.";
   if (!parts.nsn) return "";
   const length = parts.country.dial.length + parts.nsn.length;
   if (length > E164_MAX || parts.nsn.length < 4) return "Le numéro ne respecte pas le format E.164.";

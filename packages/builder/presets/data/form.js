@@ -275,6 +275,7 @@ globalThis.JSDynamicFormPresets = {
           { type: "field", inputType: "date", name: "date", label: "Date", value: "2026-11-09" },
           { type: "field", inputType: "calendar", name: "visit", label: "Visite", value: "2026-11-09" },
           { type: "field", inputType: "timezone", name: "zone", label: "Zone géographique", value: "Europe/Paris" },
+          { type: "field", inputType: "language", name: "language", label: "Langue", value: "fr", languages: ["fr", "en"] },
           {
             type: "field",
             inputType: "date-range",

@@ -264,3 +264,80 @@ test("supports keyboard navigation and has no detectable form accessibility viol
   const results = await new AxeBuilder({ page }).include("form").analyze();
   expect(results.violations).toEqual([]);
 });
+
+const renderFields = (page, fields) => page.evaluate((config) => {
+  window.form = window.JSDynamicForm.renderForm(document.querySelector("#app"), { fields: config });
+}, fields);
+const readFields = page => page.evaluate(() => window.JSDynamicForm.readForm(window.form));
+
+test("language field offers only the configured languages, without a search", async ({ page }) => {
+  await renderFields(page, [
+    { type: "field", inputType: "language", name: "language", label: "Language", value: "fr", languages: ["fr", "en", "fr-CA"], required: true }
+  ]);
+  const toggle = page.locator("[data-language-toggle]");
+  await expect(toggle).toHaveAccessibleName("Language, Français");
+  await toggle.click();
+  await expect(page.getByRole("option")).toHaveText(["Français", "English", "Français (Canada)"]);
+  await expect(page.locator("[data-language-search]")).toBeHidden();
+  await expect(page.getByRole("option", { selected: true })).toHaveText("Français");
+
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations.filter(({ id }) => !["page-has-heading-one", "region"].includes(id))).toEqual([]);
+
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(toggle).toHaveAccessibleName("Language, English");
+  await expect(toggle).toBeFocused();
+  expect(await readFields(page)).toEqual({ language: "en" });
+
+  await toggle.click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("option")).toHaveCount(0);
+  await expect(toggle).toBeFocused();
+});
+
+test("language field follows written values and rejects the ones it does not offer", async ({ page }) => {
+  await renderFields(page, [
+    { type: "field", inputType: "language", name: "language", label: "Language", languages: ["fr-ca", "en"], required: true }
+  ]);
+  const label = page.locator("[data-language-label]");
+  const state = () => page.evaluate(() => window.JSDynamicForm.validateForm(window.form));
+  const write = language => page.evaluate(value => window.JSDynamicForm.writeForm(window.form, { language: value }), language);
+  expect(await state()).toBe(false);
+  await write("fr-CA");
+  await expect(label).toHaveText("Français (Canada)");
+  expect(await state()).toBe(true);
+  await write("de");
+  expect(await state()).toBe(false);
+});
+
+test("language field without a list searches own and translated names", async ({ page }) => {
+  await renderFields(page, [
+    { type: "field", inputType: "language", name: "language", label: "Language", locale: "en", flags: { en: "GB" }, value: "en" }
+  ]);
+  await expect(page.locator("[data-language-label]")).toHaveText("🇬🇧English");
+  await page.locator("[data-language-toggle]").click();
+  const search = page.locator("[data-language-search]");
+  await expect(search).toBeFocused();
+  await search.fill("german");
+  await expect(page.getByRole("option")).toHaveText(["🇩🇪Deutsch"]);
+  await search.fill("francais");
+  await page.getByRole("option").first().click();
+  expect(await readFields(page)).toEqual({ language: "fr" });
+});
+
+test("phone field can be limited to some countries", async ({ page }) => {
+  await renderFields(page, [
+    { type: "field", inputType: "tel", name: "phone", label: "Phone", format: "phone", countries: ["BE", "FR"], value: "+33612345678" }
+  ]);
+  const number = page.locator('[name="phone"]');
+  await page.locator("[data-phone-toggle]").click();
+  await expect(page.locator("[data-phone-search]")).toBeHidden();
+  await expect(page.locator(".jdf-phone-name")).toHaveText(["Belgique", "France"]);
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  await number.fill("0470 12 34 56");
+  expect(await readFields(page)).toEqual({ phone: "+32470123456" });
+  await number.fill("+44 7911 123456");
+  expect(await number.evaluate(input => input.validationMessage)).toBe("Ce pays n’est pas proposé.");
+});

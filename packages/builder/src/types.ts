@@ -107,6 +107,9 @@ export interface EditableNode {
   format?: string;
   currency?: string;
   country?: string;
+  countries?: readonly string[];
+  languages?: readonly string[];
+  flags?: boolean | Readonly<Record<string, string>>;
   freeValue?: boolean;
   length?: number | string;
   mode?: string;

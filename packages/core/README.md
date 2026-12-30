@@ -353,6 +353,7 @@ change returned values; without `hintPath`, only the title is shown.
 { type: "field", inputType: "text", name: "iban", label: "IBAN", format: "iban" }
 { type: "field", inputType: "calendar", name: "visit", label: "Visit", value: "2026-11-09", weekStartsOn: 1 }
 { type: "field", inputType: "timezone", name: "zone", label: "Time zone", value: "Europe/Paris" }
+{ type: "field", inputType: "language", name: "language", label: "Language", value: "en", languages: ["en", "fr"] }
 { type: "field", inputType: "date-range", name: "stay", label: "Stay", value: { start: "2026-11-09", end: "2026-11-16" } }
 { type: "field", inputType: "time-range", name: "shift", label: "Hours", value: { start: "09:00", end: "12:30" } }
 { type: "field", inputType: "datetime-range", name: "slot", label: "Slot", value: { start: "2026-11-09T09:00", end: "2026-11-09T12:30" } }
@@ -367,11 +368,20 @@ the symbol side; without this option, the usual placement is kept.
 `format: "phone"` adds a searchable country picker (ISO 3166-1 alpha-2,
 emoji flag) and normalizes the number to E.164: with FR +33,
 `06 12 34 56 78` becomes `+33612345678`. `country` sets the default
-country, otherwise `FR`. The other formats return a decimal amount, a
+country, otherwise `FR`. `countries: ["FR", "BE"]` limits the picker to these
+countries, in this order; a number from another one is then invalid. The other formats return a decimal amount, a
 decimal percentage, or an uppercase IBAN without spaces. `calendar` opens a
 Gregorian month grid and `readForm` returns a civil date `YYYY-MM-DD`.
 `timezone` chooses an IANA zone and `readForm` returns the identifier, for
-example `Europe/Paris`. `date-range`, `time-range`, and `datetime-range`
+example `Europe/Paris`. `language` chooses a BCP 47 language tag. Each language is
+written in its own name ("Français", "English"), with its region only when
+the tag has one: `fr-CA` gives "Français (Canada)". `languages` limits the
+choices and sets their order; without it, the field offers every language the
+browser can name. `readForm` returns the tag as it is written in `languages`.
+`flags: true` adds the flag of the main country of each language, and
+`flags: { en: "GB" }` chooses it. Flags are emojis: Windows usually
+shows two letters instead. The phone, time zone, and language pickers show
+their search box from 8 choices. `date-range`, `time-range`, and `datetime-range`
 are first-class types. Their value is `{ start, end }`, and each side can
 be `null`. `min` and `max` bound both sides, and the end must follow the
 start.

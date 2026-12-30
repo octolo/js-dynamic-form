@@ -254,8 +254,11 @@ function collectDateRangeError(fields: Map<string, string[]>, input: FormControl
   return true;
 }
 
-function collectPhoneError(fields: Map<string, string[]>, input: FormControl): boolean {
-  if (!(input instanceof HTMLInputElement) || input.dataset.format !== "phone") return false;
+/** Errors that the phone and list pickers set on their own value. */
+function collectPickerError(fields: Map<string, string[]>, input: FormControl): boolean {
+  if (!(input instanceof HTMLInputElement)) return false;
+  const listed = input.hasAttribute("data-picker-value") && input.validity.customError;
+  if (input.dataset.format !== "phone" && !listed) return false;
   if (input.disabled || !input.validationMessage) return false;
   addFieldMessage(fields, input.name, input.validationMessage);
   return true;
@@ -347,7 +350,7 @@ function collectBuiltIn(form: HTMLFormElement, state: FormState): NormalizedErro
     if (collectAddressError(state, fields, input)) continue;
     if (collectDateRangeError(fields, input)) continue;
     if (skipsControl(input)) continue;
-    if (collectPhoneError(fields, input)) continue;
+    if (collectPickerError(fields, input)) continue;
     collectControlOrRadio(form, state, fields, input, seen);
   }
   collectSameAs(form, state, fields);
