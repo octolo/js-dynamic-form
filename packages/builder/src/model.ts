@@ -482,8 +482,13 @@ function saveOffered(node: EditableNode, data: FormData, key: "countries" | "lan
 }
 
 function saveFlags(node: EditableNode, data: FormData): void {
-  if (node.inputType !== "language" || !data.has("flags")) delete node.flags;
-  else node.flags ||= true;
+  if (node.inputType !== "language" || !data.has("flags")) {
+    delete node.flags;
+    return;
+  }
+  const countries = [...String(data.get("flagCountries") ?? "").matchAll(/([\w-]+)\s*:\s*([a-z]{2})\b/gi)]
+    .map(([, tag = "", country = ""]) => [tag, country.toUpperCase()]);
+  node.flags = countries.length ? Object.fromEntries(countries) : true;
 }
 
 function saveOtp(node: EditableNode, data: FormData): void {

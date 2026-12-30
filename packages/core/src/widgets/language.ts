@@ -29,8 +29,10 @@ function knownLanguages(): readonly string[] {
 
 function languageFlag(tag: string, flags: unknown): string {
   if (!flags) return "";
-  const chosen = typeof flags === "object" ? (flags as Record<string, unknown>)[tag] : undefined;
-  if (typeof chosen === "string") return chosen;
+  if (typeof flags === "object") {
+    const chosen = Object.entries(flags).find(([key]) => canonicalTag(key) === canonicalTag(tag));
+    if (typeof chosen?.[1] === "string") return chosen[1];
+  }
   return new Intl.Locale(tag).maximize().region ?? "";
 }
 

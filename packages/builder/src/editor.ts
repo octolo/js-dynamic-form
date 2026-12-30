@@ -402,11 +402,13 @@ export function colorFieldForm(node: EditableNode) {
 }
 
 export function languageFieldForm(node: EditableNode) {
+  const countries = typeof node.flags === "object" ? Object.entries(node.flags).map(([tag, country]) => `${tag}:${country}`).join(", ") : "";
   return [
     textInput("placeholder", "Placeholder", node.placeholder),
     textInput("value", "Valeur initiale", node.value, 'placeholder="fr"'),
     textInput("languages", "Langues proposées", node.languages?.join(", "), 'placeholder="fr, en, fr-CA ou vide = toutes"'),
     checkboxInput("flags", "Afficher un drapeau", Boolean(node.flags)),
+    textInput("flagCountries", "Pays des drapeaux", countries, 'placeholder="en:GB, ou vide = pays principal"'),
     readonlyBox(node)
   ].join("");
 }

@@ -327,6 +327,13 @@ test("language field without a list searches own and translated names", async ({
   expect(await readFields(page)).toEqual({ language: "fr" });
 });
 
+test("language flags ignore the case of the tags", async ({ page }) => {
+  await renderFields(page, [
+    { type: "field", inputType: "language", name: "language", label: "Language", languages: ["fr-ca"], flags: { "fr-CA": "BE" }, value: "fr-ca" }
+  ]);
+  await expect(page.locator("[data-language-label]")).toHaveText("🇧🇪Français (Canada)");
+});
+
 test("phone field can be limited to some countries", async ({ page }) => {
   await renderFields(page, [
     { type: "field", inputType: "tel", name: "phone", label: "Phone", format: "phone", countries: ["BE", "FR"], value: "+33612345678" }

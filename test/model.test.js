@@ -142,7 +142,7 @@ test("saveField serializes autocomplete, formats, date range and tag limits", as
   saveField(phone, phoneData);
   assert.deepEqual(cleanField(phone).countries, ["FR", "BE"]);
 
-  const language = { type: "field", inputType: "language", flags: { en: "GB" } };
+  const language = { type: "field", inputType: "language" };
   const languageData = new FormData();
   languageData.set("inputType", "language");
   languageData.set("label", "Langue");
@@ -150,8 +150,11 @@ test("saveField serializes autocomplete, formats, date range and tag limits", as
   languageData.set("languages", "fr, en");
   languageData.set("flags", "on");
   saveField(language, languageData);
+  assert.equal(cleanField(language).flags, true);
+  languageData.set("flagCountries", "en:gb, pt-BR: BR");
+  saveField(language, languageData);
   assert.deepEqual(cleanField(language).languages, ["fr", "en"]);
-  assert.deepEqual(cleanField(language).flags, { en: "GB" });
+  assert.deepEqual(cleanField(language).flags, { en: "GB", "pt-BR": "BR" });
   languageData.delete("flags");
   languageData.set("languages", "");
   saveField(language, languageData);
