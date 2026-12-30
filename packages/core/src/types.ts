@@ -286,6 +286,8 @@ export interface FormattedTextField extends Omit<TextField, "inputType"> {
   unitPosition?: "left" | "right";
   /** ISO 3166-1 alpha-2 country used when format is "phone". Defaults to FR. */
   country?: string;
+  /** Countries offered when format is "phone", in this order. Defaults to all of them. */
+  countries?: readonly string[];
   min?: string | number;
   max?: string | number;
   step?: string | number;
@@ -321,6 +323,16 @@ export interface CalendarField extends FieldCommon {
 
 export interface TimezoneField extends FieldCommon {
   inputType: "timezone";
+  locale?: string;
+}
+
+export interface LanguageField extends FieldCommon {
+  inputType: "language";
+  /** BCP 47 tags offered, in this order, such as "fr", "en" or "fr-CA". Defaults to every language the browser can name. */
+  languages?: readonly string[];
+  /** Show a flag. `true` uses the main country of each language; an object chooses it, such as `{ en: "GB" }`. */
+  flags?: boolean | Readonly<Record<string, string>>;
+  /** Language in which names can also be searched. The names shown are always in their own language. */
   locale?: string;
 }
 
@@ -539,6 +551,7 @@ export type FieldConfig =
   | MeasuredField
   | CalendarField
   | TimezoneField
+  | LanguageField
   | DateRangeField
   | TimeRangeField
   | DateTimeRangeField

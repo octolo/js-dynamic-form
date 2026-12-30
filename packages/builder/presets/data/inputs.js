@@ -10,6 +10,7 @@ const helpByType = {
   date: "Jour, mois et année.",
   calendar: "Date civile choisie dans une grille mensuelle.",
   timezone: "Fuseau horaire IANA, par exemple Europe/Paris.",
+  language: "Langue écrite dans son propre nom.",
   "date-range": "Début et fin.",
   "time-range": "Heure de début et de fin.",
   "datetime-range": "Date et heure de début et de fin.",
@@ -260,6 +261,11 @@ globalThis.JSDynamicFormPresets = {
       value: "+33612345678",
       help: "Sélecteur de pays ISO et numéro E.164. Le 0 national est retiré."
     }, "Format"),
+    pair("limited", "tel", "Quelques pays", {
+      format: "phone",
+      countries: ["FR", "BE", "CH"],
+      help: "Seuls ces pays sont proposés, sans recherche"
+    }, "Pays proposés"),
       ]),
   url: textPage("url", "URL", "https://exemple.fr", "https://exemple.fr"),
   number: {
@@ -320,6 +326,23 @@ globalThis.JSDynamicFormPresets = {
         placeholder: "Rechercher un fuseau",
         help: "Liste chargée puis filtrée pendant la saisie"
       }, "Liste API"),
+    ]
+  },
+  language: {
+    name: "Langue",
+    fields: [
+      pair("value", "language", "Langue", { value: "fr", help: "Toutes les langues connues du navigateur" }),
+      pair("limited", "language", "Français ou anglais", {
+        value: "fr",
+        languages: ["fr", "en"],
+        help: "Deux choix, sans recherche"
+      }, "Langues proposées"),
+      pair("flags", "language", "Avec drapeaux", {
+        value: "fr-CA",
+        languages: ["fr", "fr-CA", "en"],
+        flags: { en: "GB" },
+        help: "Le drapeau de l’anglais est choisi, les autres suivent la langue"
+      }, "Drapeaux"),
     ]
   },
   "date-range": {

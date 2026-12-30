@@ -15,6 +15,7 @@ export const FIELD_TYPES = {
   date: "Date",
   calendar: "Calendrier",
   timezone: "Fuseau horaire",
+  language: "Langue",
   "date-range": "Intervalle de dates",
   "time-range": "Intervalle d’heures",
   "datetime-range": "Intervalle de date et heure",

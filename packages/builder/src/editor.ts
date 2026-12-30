@@ -124,6 +124,7 @@ function formatForm(node: EditableNode, canFormat: boolean, appearance: string):
   return [
     `<label>Format<select name="format" data-format><option value="">Aucun</option>${selectedOption("phone", node.format, "Téléphone")}${selectedOption("currency", node.format, "Montant")}${selectedOption("percent", node.format, "Pourcentage")}${selectedOption("iban", node.format, "IBAN")}</select></label>`,
     node.format === "phone" ? textInput("country", "Pays ISO", node.country || "", 'placeholder="FR" maxlength="2" autocapitalize="characters"') : "",
+    node.format === "phone" ? textInput("countries", "Pays proposés", node.countries?.join(", "), 'placeholder="FR, BE, CH ou vide = tous"') : "",
     node.format === "currency" ? textInput("currency", "Devise", node.currency || "EUR", 'placeholder="EUR"') : ""
   ].join("");
 }
@@ -400,6 +401,18 @@ export function colorFieldForm(node: EditableNode) {
   return textInput("value", "Couleur initiale", node.value || "#000000", 'type="color"');
 }
 
+export function languageFieldForm(node: EditableNode) {
+  const countries = typeof node.flags === "object" ? Object.entries(node.flags).map(([tag, country]) => `${tag}:${country}`).join(", ") : "";
+  return [
+    textInput("placeholder", "Placeholder", node.placeholder),
+    textInput("value", "Valeur initiale", node.value, 'placeholder="fr"'),
+    textInput("languages", "Langues proposées", node.languages?.join(", "), 'placeholder="fr, en, fr-CA ou vide = toutes"'),
+    checkboxInput("flags", "Afficher un drapeau", Boolean(node.flags)),
+    textInput("flagCountries", "Pays des drapeaux", countries, 'placeholder="en:GB, ou vide = pays principal"'),
+    readonlyBox(node)
+  ].join("");
+}
+
 export function imageFieldForm(node: EditableNode) {
   return [
     textInput("src", "URL de l’image", node.src, 'type="url" required'),
@@ -451,6 +464,7 @@ export const typeForms = {
   file: fileFieldForm,
   checkbox: checkboxFieldForm,
   color: colorFieldForm,
+  language: languageFieldForm,
   image: imageFieldForm,
   hidden: valueFieldForm,
   button: valueFieldForm,

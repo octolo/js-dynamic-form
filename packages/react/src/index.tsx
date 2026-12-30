@@ -69,7 +69,7 @@ export function DynamicForm({ config, options, className, onChange, onSubmit, fo
 const fieldTypes = new Set([
   "text", "email", "search", "tel", "url", "password", "number", "range", "date",
   "datetime-local", "month", "week", "time", "date-range", "time-range",
-  "datetime-range", "color", "file", "hidden", "radio", "checkbox", "select",
+  "datetime-range", "calendar", "timezone", "language", "color", "file", "hidden", "radio", "checkbox", "select",
   "selectapi", "address", "textarea", "button", "submit", "reset", "trigger", "image"
 ]);
 

@@ -301,10 +301,10 @@ export const COMMON_FIELD_KEYS = new Set([
 ]);
 
 export const TYPE_FIELD_KEYS = {
-  text: ["pattern", "minLength", "maxLength", "appearance", "format", "currency", "country", "freeValue", "options", "length", "mode"],
+  text: ["pattern", "minLength", "maxLength", "appearance", "format", "currency", "country", "countries", "freeValue", "options", "length", "mode"],
   email: ["pattern", "minLength", "maxLength"],
   search: ["pattern", "minLength", "maxLength", "appearance", "freeValue", "options"],
-  tel: ["pattern", "minLength", "maxLength", "format", "currency", "country"],
+  tel: ["pattern", "minLength", "maxLength", "format", "currency", "country", "countries"],
   url: ["pattern", "minLength", "maxLength"],
   password: ["pattern", "minLength", "maxLength", "revealable"],
   number: ["min", "max", "step", "format", "currency"],
@@ -312,6 +312,7 @@ export const TYPE_FIELD_KEYS = {
   date: ["min", "max", "step"],
   calendar: ["min", "max", "locale", "weekStartsOn"],
   timezone: ["locale"],
+  language: ["languages", "flags", "locale"],
   "date-range": ["min", "max"],
   "time-range": ["min", "max"],
   "datetime-range": ["min", "max"],
@@ -474,6 +475,22 @@ function savePhoneCountry(node: EditableNode, data: FormData): void {
   node.country = iso === "UK" ? "GB" : iso;
 }
 
+function saveOffered(node: EditableNode, data: FormData, key: "countries" | "languages", offered: boolean): void {
+  const codes = offered ? String(data.get(key) ?? "").split(/[\s,]+/).filter(Boolean) : [];
+  if (codes.length) node[key] = codes;
+  else delete node[key];
+}
+
+function saveFlags(node: EditableNode, data: FormData): void {
+  if (node.inputType !== "language" || !data.has("flags")) {
+    delete node.flags;
+    return;
+  }
+  const countries = [...String(data.get("flagCountries") ?? "").matchAll(/([\w-]+)\s*:\s*([a-z]{2})\b/gi)]
+    .map(([, tag = "", country = ""]) => [tag, country.toUpperCase()]);
+  node.flags = countries.length ? Object.fromEntries(countries) : true;
+}
+
 function saveOtp(node: EditableNode, data: FormData): void {
   if (node.inputType !== "text" || node.appearance !== "otp") {
     delete node.length;
@@ -493,6 +510,9 @@ export function saveAdvancedText(node: EditableNode, data: FormData) {
   if (node.format === "currency" && currency) node.currency = currency;
   else delete node.currency;
   savePhoneCountry(node, data);
+  saveOffered(node, data, "countries", node.format === "phone");
+  saveOffered(node, data, "languages", node.inputType === "language");
+  saveFlags(node, data);
   if (textual && node.appearance === "autocomplete" && data.has("freeValue")) node.freeValue = true;
   else if (node.inputType !== "selectapi") delete node.freeValue;
   saveOtp(node, data);
