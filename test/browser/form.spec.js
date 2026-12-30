@@ -350,3 +350,28 @@ test("phone field can be limited to some countries", async ({ page }) => {
   await number.fill("+44 7911 123456");
   expect(await number.evaluate(input => input.validationMessage)).toBe("Ce pays n’est pas proposé.");
 });
+
+test("time zone field rejects an unknown zone and stays usable after being hidden", async ({ page }) => {
+  await renderFields(page, [
+    { type: "field", inputType: "checkbox", name: "show", label: "Show", checked: true },
+    { type: "field", inputType: "timezone", name: "zone", label: "Zone", value: "Europe/Paris", visibleWhen: { field: "show", equals: true } }
+  ]);
+  const toggle = page.locator("[data-timezone-toggle]");
+  const valid = () => page.evaluate(() => window.JSDynamicForm.validateForm(window.form));
+  const write = zone => page.evaluate(value => window.JSDynamicForm.writeForm(window.form, { zone: value }), zone);
+  expect(await valid()).toBe(true);
+  await write("Mars/Olympus");
+  expect(await valid()).toBe(false);
+
+  await page.getByLabel("Show").uncheck();
+  await expect(toggle).toBeHidden();
+  await write("Europe/London");
+  await page.getByLabel("Show").check();
+  await expect(toggle).toBeEnabled();
+  await expect(page.locator("[data-timezone-label]")).toContainText("Europe/London");
+  await toggle.click();
+  await page.locator("[data-timezone-search]").fill("tokyo");
+  await page.getByRole("option").first().click();
+  expect(await readFields(page)).toEqual({ show: true, zone: "Asia/Tokyo" });
+  expect(await valid()).toBe(true);
+});
