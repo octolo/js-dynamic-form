@@ -319,8 +319,9 @@ test("language field without a list searches own and translated names", async ({
   await page.locator("[data-language-toggle]").click();
   const search = page.locator("[data-language-search]");
   await expect(search).toBeFocused();
-  await search.fill("german");
-  await expect(page.getByRole("option")).toHaveText(["🇩🇪Deutsch"]);
+  // Browsers do not all name the same languages: this word must match a single one.
+  await search.fill("japanese");
+  await expect(page.getByRole("option")).toHaveText(["🇯🇵日本語"]);
   await search.fill("francais");
   await page.getByRole("option").first().click();
   expect(await readFields(page)).toEqual({ language: "fr" });
